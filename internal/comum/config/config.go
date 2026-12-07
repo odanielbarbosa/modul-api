@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"os"
 	"strconv"
 	"strings"
@@ -80,6 +81,40 @@ type Config struct {
 	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
+	// Fonte do acumulado dos índices da Gestão de Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
+	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
+	FonteDosIndices string
+	URLDosIndices   string
+
+	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
+	Cognitivo Cognitivo
+}
+
+// Cognitivo é a configuração do modul.cognitivo do Java:
+//   - PedidosPorDia (MODUL_COGNITIVO_COTA_DIARIA, padrão 200): trava técnica por dia da empresa com a licença;
+//   - PedidosDeAjudaPorDia (MODUL_COGNITIVO_AJUDA_POR_DIA, padrão 20): cota diária da empresa sem a licença;
+//   - FranquiaPadraoPorMes (MODUL_COGNITIVO_FRANQUIA_PADRAO, padrão 150, pode ser 0): saldo da Lia por mês sem plano;
+//   - preços para o custo estimado (MODUL_COGNITIVO_PRECO_ENTRADA_USD 0.30, MODUL_COGNITIVO_PRECO_SAIDA_USD 2.50,
+//     MODUL_COGNITIVO_COTACAO_DOLAR 5.40), decimais em texto;
+//   - Provedor (MODUL_COGNITIVO_PROVEDOR): gemini (padrão) ou deepseek; a chave do escolhido liga o assistente;
+//   - Gemini: GEMINI_API_KEY, MODUL_COGNITIVO_MODELO (gemini-flash-latest), MODUL_COGNITIVO_MODELO_RESERVA
+//     (gemini-flash-lite-latest; definida e vazia = sem reserva), MODUL_COGNITIVO_GEMINI_URL;
+//   - DeepSeek: DEEPSEEK_API_KEY, MODUL_COGNITIVO_DEEPSEEK_MODELO (deepseek-chat), MODUL_COGNITIVO_DEEPSEEK_URL.
+type Cognitivo struct {
+	PedidosPorDia        int
+	PedidosDeAjudaPorDia int
+	FranquiaPadraoPorMes int
+	PrecoEntradaUSD      string
+	PrecoSaidaUSD        string
+	CotacaoDolar         string
+	Provedor             string
+	GeminiChave          string
+	GeminiModelo         string
+	GeminiModeloReserva  string
+	GeminiURL            string
+	DeepSeekChave        string
+	DeepSeekModelo       string
+	DeepSeekURL          string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -105,6 +140,8 @@ func Carregar() (Config, error) {
 		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
 		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
 		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
+		FonteDosIndices:   texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
+		URLDosIndices:     texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
@@ -139,6 +176,9 @@ func Carregar() (Config, error) {
 	if c.Ambiente == "prod" && c.URLDoApp == "" {
 		erros = append(erros, errors.New("MODUL_APP_URL é obrigatória em prod (links dos e-mails)"))
 	}
+
+	c.Cognitivo, err = carregarCognitivo()
+	erros = append(erros, err)
 
 	if len(c.SegredoDoJWT) < 32 {
 		erros = append(erros, errors.New("JWT_SECRET precisa ter pelo menos 32 caracteres (256 bits)"))
@@ -201,4 +241,68 @@ func lista(nome string) []string {
 		}
 	}
 	return itens
+}
+
+// carregarCognitivo lê o modul.cognitivo, com os padrões do application.yml do Java.
+func carregarCognitivo() (Cognitivo, error) {
+	c := Cognitivo{
+		Provedor:            strings.ToLower(texto("MODUL_COGNITIVO_PROVEDOR", "gemini")),
+		GeminiChave:         strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
+		GeminiModelo:        texto("MODUL_COGNITIVO_MODELO", "gemini-flash-latest"),
+		GeminiModeloReserva: textoQuePodeSerVazio("MODUL_COGNITIVO_MODELO_RESERVA", "gemini-flash-lite-latest"),
+		GeminiURL:           texto("MODUL_COGNITIVO_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
+		DeepSeekChave:       strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
+		DeepSeekModelo:      texto("MODUL_COGNITIVO_DEEPSEEK_MODELO", "deepseek-chat"),
+		DeepSeekURL:         texto("MODUL_COGNITIVO_DEEPSEEK_URL", "https://api.deepseek.com"),
+	}
+	var erros []error
+	var err error
+	c.PedidosPorDia, err = inteiro("MODUL_COGNITIVO_COTA_DIARIA", 200)
+	erros = append(erros, err)
+	c.PedidosDeAjudaPorDia, err = inteiro("MODUL_COGNITIVO_AJUDA_POR_DIA", 20)
+	erros = append(erros, err)
+	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_COGNITIVO_FRANQUIA_PADRAO", 150)
+	erros = append(erros, err)
+	c.PrecoEntradaUSD, err = decimal("MODUL_COGNITIVO_PRECO_ENTRADA_USD", "0.30", false)
+	erros = append(erros, err)
+	c.PrecoSaidaUSD, err = decimal("MODUL_COGNITIVO_PRECO_SAIDA_USD", "2.50", false)
+	erros = append(erros, err)
+	c.CotacaoDolar, err = decimal("MODUL_COGNITIVO_COTACAO_DOLAR", "5.40", true)
+	erros = append(erros, err)
+	if c.Provedor != "gemini" && c.Provedor != "deepseek" {
+		erros = append(erros, fmt.Errorf("MODUL_COGNITIVO_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor))
+	}
+	return c, errors.Join(erros...)
+}
+
+// textoQuePodeSerVazio: ausente = padrão; definida e vazia = vazio (ex.: sem modelo reserva).
+func textoQuePodeSerVazio(nome, padrao string) string {
+	if v, ok := os.LookupEnv(nome); ok {
+		return strings.TrimSpace(v)
+	}
+	return padrao
+}
+
+// inteiroOuZero é o inteiro que aceita 0 (@PositiveOrZero).
+func inteiroOuZero(nome string, padrao int) (int, error) {
+	v := texto(nome, "")
+	if v == "" {
+		return padrao, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return padrao, fmt.Errorf("%s deve ser um número inteiro maior ou igual a zero, não %q", nome, v)
+	}
+	return n, nil
+}
+
+// decimal lê um número decimal (sem ponto flutuante: fica como texto), maior ou igual a zero ou, com positivo,
+// maior que zero.
+func decimal(nome, padrao string, positivo bool) (string, error) {
+	v := texto(nome, padrao)
+	r, ok := new(big.Rat).SetString(v)
+	if !ok || strings.ContainsAny(v, "/eE") || r.Sign() < 0 || (positivo && r.Sign() == 0) {
+		return padrao, fmt.Errorf("%s deve ser um número decimal como %s, não %q", nome, padrao, v)
+	}
+	return v, nil
 }

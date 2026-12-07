@@ -56,6 +56,14 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_S3_CHAVE` / `MODUL_S3_SEGREDO` | — (cadeia padrão da AWS) | credenciais do serviço de arquivos |
 | `MODUL_APP_URL` | — | URL pública do front (link dos e-mails de aviso) |
 | `MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS` | 20 | prazo de cada requisição |
+| `MODUL_COGNITIVO_PROVEDOR` | gemini | provedor da Lia: `gemini` ou `deepseek` (a chave do escolhido liga o assistente) |
+| `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` | — | chaves dos provedores (só no `.env` da VPS; vazia = Lia desligada) |
+| `MODUL_COGNITIVO_MODELO` / `MODUL_COGNITIVO_MODELO_RESERVA` | gemini-flash-latest / gemini-flash-lite-latest | modelo do Gemini e o reserva (definida e vazia = sem reserva) |
+| `MODUL_COGNITIVO_GEMINI_URL` | https://generativelanguage.googleapis.com/v1beta | base da API do Gemini |
+| `MODUL_COGNITIVO_DEEPSEEK_MODELO` / `MODUL_COGNITIVO_DEEPSEEK_URL` | deepseek-chat / https://api.deepseek.com | modelo e base da DeepSeek |
+| `MODUL_COGNITIVO_COTA_DIARIA` / `MODUL_COGNITIVO_AJUDA_POR_DIA` | 200 / 20 | pedidos à Lia por dia e empresa, com e sem a licença |
+| `MODUL_COGNITIVO_FRANQUIA_PADRAO` | 150 | saldo da Lia por mês da empresa cujo plano não diz |
+| `MODUL_COGNITIVO_PRECO_ENTRADA_USD` / `MODUL_COGNITIVO_PRECO_SAIDA_USD` / `MODUL_COGNITIVO_COTACAO_DOLAR` | 0.30 / 2.50 / 5.40 | preço por milhão de tokens e cotação, para o custo estimado |
 
 ## Estrutura
 
@@ -71,5 +79,6 @@ internal/comum/...      fundação compartilhada (sem regra de negócio)
   tenant                EmpresaID (só nasce do token)
   catalogo              módulos e acessos (a matriz de permissões)
 internal/plataforma     usuários, empresas, sessão de login, setup e a conferência do token
+internal/cognitivo      a Lia (ModulAI Cognitivo): ajuda, propostas de ação, cota, saldo do mês e pacotes
 internal/<modulo>       os próximos módulos
 ```

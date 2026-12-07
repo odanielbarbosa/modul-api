@@ -40,3 +40,15 @@ func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, 
 	}
 	return m.licencas.ItensDoCadastro(ctx, empresa, catalogo.Licenciaveis(), fim)
 }
+
+// UsuariosDaEmpresa lista os usuários da empresa (para os destinatários dos avisos da Gestão de Contratos).
+func (m *Modulo) UsuariosDaEmpresa(ctx context.Context, e tenant.EmpresaID) ([]Usuario, error) {
+	return m.usuarios.daEmpresa(ctx, e)
+}
+
+// RazaoSocial devolve a razão social da empresa (qualquer situação); falso = a empresa não existe (para a gestão do
+// saldo da Lia no módulo cognitivo).
+func (m *Modulo) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
+	e, ok, err := m.empresas.buscar(ctx, empresa.String())
+	return e.RazaoSocial, ok, err
+}

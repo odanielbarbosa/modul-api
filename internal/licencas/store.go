@@ -69,6 +69,8 @@ type Plano struct {
 	Padrao           bool     `dynamodbav:"padrao"`
 	CriadoEm         int64    `dynamodbav:"criadoEm"`
 	Versao           int64    `dynamodbav:"versao"`
+	// PedidosDaLiaPorMes é o saldo de pedidos da Lia que o plano dá por mês; nil = o padrão do ambiente.
+	PedidosDaLiaPorMes *int `dynamodbav:"pedidosDaLiaPorMes,omitempty"`
 }
 
 func (p Plano) incluiModulo(codigo string) bool { return slices.Contains(p.Modulos, codigo) }

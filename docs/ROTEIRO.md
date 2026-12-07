@@ -257,13 +257,77 @@ Notas da 3 (arquivos):
 - Testes: `comum/arquivostest` sobe o mesmo Garage via testcontainers (`S3_TESTE_ENDPOINT` usa um já rodando).
 - Backup: a pasta do volume `s3_data` entra no cron da VPS junto com a do DynamoDB.
 
-## Fase 4: Gestão de Contratos
+## Fase 4: Gestão de Contratos ✅
 
-- [ ] Contratos (CRUD, encerrar, renovar), anexos no S3 local e a rotina diária
+- [x] Contratos: `GET/POST /gestao-contratos/contratos` (filtros e página), `GET/PUT/DELETE /{id}`, `encerrar`, `renovar`
+- [x] Reajuste (`GET /{id}/reajuste` com a sugestão do índice acumulado, `POST /reajustes`), `POST /aditivos`,
+  `GET /alteracoes` (histórico)
+- [x] Anexos em PDF no S3 local: `GET/POST /{id}/anexos`, `GET/DELETE /{id}/anexos/{anexoId}` (até 20, 10 MB)
+- [x] Ligação com a Gestão Financeira: obra conferida, `GET/POST /{id}/lancamentos` (parcelas no financeiro) e
+  cancelar as contas futuras ao encerrar, pelo `internal/financeiro/api`
+- [x] Rotina diária (7h de São Paulo, com trava): renovação automática, aviso de vencimento e aviso de reajuste por
+  e-mail pela fila; destinatários pela plataforma (ativos com `CONTRATOS_EDITAR` + o e-mail de aviso do contrato)
+- [x] Licença `CONTRATOS` pelo `internal/licencas/api`, limpeza na exclusão da empresa, tudo ligado no `cmd/api/main.go`
+
+Notas da 4 (módulo `internal/contratos`, tabela `contratos`):
+- **Chaves** (partição `EMPRESA#<id>`): `CONTRATO#<id>` (a parte e o último aviso enviado vão dentro do item),
+  `ALTERACAO#<contrato>#<criadoEm>#<id>` (histórico em ordem), `ANEXO#<contrato>#<id>` (metadado; o PDF fica no S3
+  em `<empresa>/contratos/<id>`), `ANEXOS#<contrato>` (contador: o limite de 20 é condição da transação) e
+  `SEQ#CONTRATO` (o número sem buraco, na mesma transação do contrato novo).
+- **GSI1 esparso** da rotina: chave global `CONTRATOS#ROTINA`, ordenada por `<empresa>#<contrato>`; só os contratos
+  abertos com data de fim ou com valor e índice de reajuste. Encerrar tira o contrato do índice.
+- **Financeiro**: o contratos só importa `internal/financeiro/api` (`NomeDaObra`, `LancarParcelasDoContrato`,
+  `LancamentosDoContrato`, `CancelarContasDoContratoDepoisDe`), implementado em `internal/financeiro/contratos.go`
+  (as contas guardam `contratoId`; a listagem aceita o filtro `contratoId`). Sem a licença da Gestão Financeira,
+  as contas vêm zeradas e lançar dá 422 `CONTRATOS.FINANCEIRO_INDISPONIVEL`, como no Java.
+- **Índices**: série do Banco Central (SGS 433/189/188), 5 s de prazo, cache de 12 h (falha: 10 min);
+  `MODUL_CONTRATOS_INDICES_FONTE=exemplo` usa a série fixa (testes e dev sem rede). O acumulado segue o
+  `BigDecimal` do Java (DECIMAL64, arredondado a 2 casas).
+- **Dinheiro e percentual** em inteiros (centavos; percentual × 10⁴); a leitura do JSON imita o `BigDecimal`
+  (`@Digits`, escala, `toPlainString`) para dar os mesmos erros e o mesmo texto.
+
+Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em casos de borda):
+- Os e-mails da rotina vão para a fila na mesma transação do contrato (um contrato por vez; no Java, uma transação
+  por empresa). Um conflito de versão com uma edição no mesmo instante pula o contrato até o dia seguinte.
+- O filtro "vence em até 365 dias" da rotina é feito em memória sobre o GSI esparso.
+- Encerrar com `cancelarContasFuturas` cancela as contas no financeiro depois de gravar o contrato, não na mesma
+  transação (são tabelas de módulos diferentes).
+- Lançar no financeiro usa trava (do DynamoDB, entre cópias, e local, dentro da cópia) no lugar do
+  `SELECT ... FOR UPDATE`: espera até 10 s e depois responde 409 `COMUM.CONFLITO`.
+- A listagem lê os contratos da empresa e filtra, ordena e pagina em memória (o volume por empresa é pequeno).
+- O 413 do anexo acima de 10 MB sai depois de conferir o contrato (no Spring, antes do controller).
+- A versão só sobe quando o contrato muda (como o JPA); `PUT` igual não grava. Instantes com precisão de
+  milissegundos.
+- Fora desta fase: a demonstração (`DemonstracaoDaGestaoDeContratos`) e as ações/ajudas da Lia sobre contratos
+  (fase 5).
 
 ## Fase 5: Lia
 
-- [ ] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
+- [x] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
+- [x] Saldo da Lia (franquia do mês do plano, `pedidosDaLiaPorMes`) e pacotes extras, com as rotas da gestão do
+  ModulAI: `GET /operacao/empresas/{empresaId}/lia` e `POST /operacao/empresas/{empresaId}/lia/pacotes`
+- [x] Provedores Gemini (repete o "ocupado", vai ao reserva no tempo esgotado) e DeepSeek, com as mesmas variáveis
+
+Notas da 5:
+- Tabela `cognitivo` (GSI1): `USO#<dia>` (pedidos e tokens de entrada/saída, TTL de 400 dias; GSI1 = `USO` /
+  `dia#empresa`, para o Console ler o período), `FRANQUIA#<AAAA-MM>` (só o que foi gasto; o tamanho vem do plano) e
+  `PACOTE#<id>` (valor em centavos). Reservar a cota, gastar a franquia e gastar o pacote são `UpdateItem` com
+  condição (o upsert com `WHERE` do Java); o pacote escolhido é o que vence antes e, se outro pedido levou o último
+  dele, tenta o seguinte (o `SKIP LOCKED`). O texto do pedido nunca é gravado.
+- Plano ganhou `pedidosDaLiaPorMes` (opcional, ≥ 0) e o catálogo o recurso `GESTAO_DO_NEGOCIO` (Gestão do ModulAI),
+  como no Java. A limpeza da empresa excluída apaga a partição dela na tabela `cognitivo`.
+- O catálogo de ajuda e de ações e os esquemas dos Commands foram copiados do Java (`catalogo_dados.go`,
+  `esquemas.go`): ao mudar um texto ou um Command, mudar aqui também.
+- O prazo da requisição é 20 s e o Gemini pode levar 12 + 1 + 12 s (principal e reserva): da reserva da cota em
+  diante o `interpretar` segue sem o cancelamento do prazo (`context.WithoutCancel`), para responder e devolver a
+  cota e o saldo se o provedor falhar. O `WriteTimeout` do servidor (60 s) continua valendo.
+- Diferenças do Java: os tópicos e as ações do Estoque (`ESTOQUE.*`) não aparecem enquanto o catálogo do Go não tiver
+  o módulo ESTOQUE (o Java também esconde módulo que não existe); as rotas da gestão da Lia exigem, além do acesso,
+  ser o operador da plataforma (como as de licenças); o 400 de `valor` negativo do pacote sai junto com os outros
+  campos inválidos; os números que o modelo manda em `valores` saem como o Jackson escreve (decimal como double:
+  `130.50` → `130.5`).
+- Fica para depois: o front da gestão no `modul-operacao` (as rotas já existem aqui) e a aba de custo do Console
+  (`UsoEntre` e `Precos` já estão no módulo, esperando o Console de Operação).
 
 ## Fase 6: virada
 
@@ -279,7 +343,7 @@ Notas da 3 (arquivos):
 
 Um por vez, em Go:
 
-1. **Novidades que estavam no Java:** o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`), e o que mais tiver ficado parado.
+1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
 3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
 4. `POST /erros-front` (erros do front para o console).
