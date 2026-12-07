@@ -1,6 +1,6 @@
 # Roteiro da migração para Go + DynamoDB
 
-O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. Cada item vira um commit ou um PR e só é marcado quando tem teste passando. O plano completo, com a modelagem e os riscos, está em `propostas/PLANO-GO-DYNAMODB.md`.
+O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. Cada item vira um commit ou um PR e só é marcado quando tem teste passando. O plano completo, com a modelagem e os riscos, está em `propostas/PLANO-GO-DYNAMODB.md`. As regras de modelagem estão em `docs/MODELAGEM.md`.
 
 **Regra de ouro:** o front não muda. Mesma rota, mesmo JSON e mesmo `codigo` de erro. O gabarito são os snapshots `docs/openapi/*.json` do `modul-backend`.
 
@@ -15,6 +15,7 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 | Gestão de clientes e leads | Ficam para depois da virada. |
 | Comprovantes e anexos | Continuam na VPS, num serviço compatível com S3 rodando no próprio compose. O código usa a API do S3, então ir para o S3 da AWS depois é só trocar o endereço. |
 | Backup | Continua onde está: o cron de backup da VPS. A pasta do DynamoDB Local e a do S3 local entram nele. |
+| Banco em produção (07/12/2026) | DynamoDB Local na VPS, sem AWS por enquanto. Modelagem do jeito do DynamoDB (agregado no item, coleções na partição da empresa, cópia em vez de junção, totais na gravação): `docs/MODELAGEM.md`. |
 
 ## Como portar uma rota
 
@@ -94,7 +95,8 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 - [ ] Ensaio numa cópia do banco de produção
 - [ ] e2e do front contra o Go
 - [ ] Esconder no front as telas que ainda não existem no Go (operação, atividade, clientes, leads), para não mostrar erro
-- [ ] `docker-compose.prod.yml` com `dynamodb`, S3 local e `api`; backup e teste de restauração das duas pastas
+- [ ] `docker-compose.prod.yml` com `dynamodb` (memória limitada), S3 local e `api`
+- [ ] Backup consistente do SQLite do DynamoDB Local e do S3 local no cron da VPS, mais a exportação em JSON das tabelas; teste de restauração
 - [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar
 
 ## Depois da virada (anotado para não esquecer)
