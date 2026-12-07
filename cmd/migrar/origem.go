@@ -29,6 +29,10 @@ func abrirOrigem(ctx context.Context, url, empresa string) (*origem, error) {
 	// Mesmo que o usuário tenha permissão de escrita, nada aqui grava.
 	cfg.RuntimeParams["default_transaction_read_only"] = "on"
 	cfg.RuntimeParams["application_name"] = "modul-migrar"
+	// O modul_app do Java tem statement_timeout de 15 s e idle_in_transaction de 30 s: a leitura do retrato inteiro
+	// pode passar disso numa base grande.
+	cfg.RuntimeParams["statement_timeout"] = "0"
+	cfg.RuntimeParams["idle_in_transaction_session_timeout"] = "0"
 	conn, err := pgx.ConnectConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("conexão com o Postgres: %w", err)
