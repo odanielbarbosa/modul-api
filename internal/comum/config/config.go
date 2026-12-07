@@ -61,6 +61,9 @@ type Config struct {
 	ChaveDoS3    string
 	SegredoDoS3  string
 
+	// URL pública do front (MODUL_APP_URL), para os links dos e-mails.
+	URLDoApp string
+
 	// Token do POST /setup (MODUL_SETUP_TOKEN). Vazio = setup desligado.
 	TokenDeSetup string
 	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
@@ -89,6 +92,7 @@ func Carregar() (Config, error) {
 		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
 		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
 		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
+		URLDoApp:          os.Getenv("MODUL_APP_URL"),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error

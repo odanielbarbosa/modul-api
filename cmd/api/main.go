@@ -13,11 +13,13 @@ import (
 	"time"
 
 	"github.com/odanielbarbosa/modul-api/internal/app"
+	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/financeiro"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -57,7 +59,20 @@ func rodar() error {
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
 		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
 	})
-	modulos := []app.Modulo{modPlataforma}
+	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{
+		Endereco: cfg.EnderecoDoS3, Regiao: cfg.RegiaoDoS3, Bucket: cfg.BucketDoS3,
+		ChaveDeAcesso: cfg.ChaveDoS3, Segredo: cfg.SegredoDoS3,
+	})
+	if err != nil {
+		return err
+	}
+	// Licenças, usuários e e-mail ainda não existem nesta branch: libera o módulo, não acha destinatário e só
+	// registra o e-mail no log (ver docs/ROTEIRO.md, fase 3).
+	modFinanceiro := financeiro.Novo(financeiro.Deps{
+		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
+		Licencas: financeiro.LiberaTudo{}, Usuarios: financeiro.SemUsuarios{}, Correio: correioNoLog{},
+	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
+	modulos := []app.Modulo{modPlataforma, modFinanceiro}
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -83,6 +98,7 @@ func rodar() error {
 	}
 
 	go deps.Fila.Rodar(ctx, 5*time.Second)
+	modFinanceiro.Rodar(ctx)
 
 	falhas := make(chan error, 2)
 	for _, s := range []*http.Server{publica, gestao} {
@@ -122,4 +138,12 @@ func garantirTabelas(ctx context.Context, c *dynamo.Cliente, tabelas []dynamo.De
 		case <-time.After(espera):
 		}
 	}
+}
+
+// correioNoLog é o correio enquanto o envio de e-mail (fase 1b) não chega: só registra no log.
+type correioNoLog struct{}
+
+func (correioNoLog) Enviar(ctx context.Context, _, assunto, _ string) error {
+	slog.InfoContext(ctx, "e-mail não enviado (sem serviço de e-mail)", "assunto", assunto)
+	return nil
 }
