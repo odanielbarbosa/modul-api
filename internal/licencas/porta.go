@@ -1,0 +1,170 @@
+package licencas
+
+import (
+	"context"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/licencas/api"
+)
+
+// A implementação de api.Licencas, para os outros módulos.
+
+// EmpresaTemAcessoAoModulo diz se o módulo está no plano da empresa ou com licença vigente hoje. Guarda a resposta por até 60 s.
+func (m *Modulo) EmpresaTemAcessoAoModulo(ctx context.Context, e tenant.EmpresaID, modulo string) (bool, error) {
+	if !e.Valida() {
+		return false, nil
+	}
+	codigo := strings.ToUpper(strings.TrimSpace(modulo))
+	return m.acesso.obter(e.String()+"|"+codigo, func() (bool, error) {
+		c, _, err := m.s.lerContratacao(ctx, e, false)
+		if err != nil {
+			return false, err
+		}
+		if l, ok := c.Licencas[codigo]; ok && l.Vigente(m.hoje()) {
+			return true, nil
+		}
+		plano, ok, err := m.planoDa(ctx, c)
+		return ok && plano.incluiModulo(codigo), err
+	})
+}
+
+// ModuloLigado diz que o módulo não está desligado pelo ambiente nem pelo operador (só vale para módulo que ele pode desligar).
+func (m *Modulo) ModuloLigado(ctx context.Context, modulo string) (bool, error) {
+	definicao, ok := catalogo.Buscar(modulo)
+	if !ok {
+		return true, nil
+	}
+	if m.ambiente[definicao.Codigo] {
+		return false, nil
+	}
+	if !definicao.DesligavelPeloOperador() {
+		return true, nil
+	}
+	desligados, err := m.desligadosPeloOperador(ctx)
+	if err != nil {
+		return false, err
+	}
+	_, desligado := desligados[definicao.Codigo]
+	return !desligado, nil
+}
+
+func (m *Modulo) desligadosPeloOperador(ctx context.Context) (map[string]desligado, error) {
+	return m.desligado.obter(struct{}{}, func() (map[string]desligado, error) { return m.s.listarDesligados(ctx) })
+}
+
+// ItensDaEmpresaNova implementa api.Licencas.ItensDaEmpresaNova.
+func (m *Modulo) ItensDaEmpresaNova(ctx context.Context, e tenant.EmpresaID, informados []string) (api.EmpresaNova, error) {
+	agora := m.relogio.Agora().UnixMilli()
+	c := contratacao{Licencas: map[string]Licenca{}}
+	var extras []types.TransactWriteItem
+	modulos := informados
+	codigos := informados
+	if len(informados) == 0 {
+		padrao, ok, err := m.s.buscarPadrao(ctx)
+		if err != nil {
+			return api.EmpresaNova{}, err
+		}
+		if ok {
+			c.PlanoID, c.PlanoAtribuidoEm = padrao.ID, agora
+			extras = append(extras, m.s.conferirPlanoAtivo(padrao.ID))
+			modulos, codigos = padrao.Modulos, nil
+		} else {
+			modulos = catalogo.PadraoNoContrato()
+			codigos = modulos
+		}
+	}
+	if len(codigos) > 0 {
+		k, err := m.novoContrato(ctx, e, &c, codigos, "", agora)
+		if err != nil {
+			return api.EmpresaNova{}, err
+		}
+		extras = append(extras, k)
+	}
+	put, err := m.s.putDaContratacao(e, c, false)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	return api.EmpresaNova{
+		Itens: append([]types.TransactWriteItem{{Put: put}}, extras...), Modulos: append([]string(nil), modulos...),
+	}, nil
+}
+
+// ItensDoCadastro monta o trial do cadastro, como o CadastroUseCase do Java: um contrato com os módulos até fim
+// (AAAA-MM-DD, inclusive) e o plano padrão, se houver (o que fica depois do trial). Modulos = os do trial mais os do
+// plano.
+func (m *Modulo) ItensDoCadastro(ctx context.Context, e tenant.EmpresaID, modulos []string, fim string) (api.EmpresaNova, error) {
+	agora := m.relogio.Agora().UnixMilli()
+	c := contratacao{Licencas: map[string]Licenca{}}
+	k, err := m.novoContrato(ctx, e, &c, modulos, fim, agora)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	extras := []types.TransactWriteItem{k}
+	liberados := append([]string(nil), modulos...)
+	padrao, ok, err := m.s.buscarPadrao(ctx)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	if ok {
+		c.PlanoID, c.PlanoAtribuidoEm = padrao.ID, agora
+		extras = append(extras, m.s.conferirPlanoAtivo(padrao.ID))
+		for _, p := range padrao.Modulos {
+			if !slices.Contains(liberados, p) {
+				liberados = append(liberados, p)
+			}
+		}
+		sort.Strings(liberados)
+	}
+	put, err := m.s.putDaContratacao(e, c, false)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	return api.EmpresaNova{Itens: append([]types.TransactWriteItem{{Put: put}}, extras...), Modulos: liberados}, nil
+}
+
+// novoContrato valida os módulos (de negócio), põe uma licença por módulo na contratação e devolve o item do
+// contrato. fim vazio = sem expiração.
+func (m *Modulo) novoContrato(ctx context.Context, e tenant.EmpresaID, c *contratacao, modulos []string, fim string,
+	agora int64) (types.TransactWriteItem, error) {
+	var codigos []string
+	for _, nome := range modulos {
+		codigo, err := m.exigirModuloDeNegocio(ctx, nome)
+		if err != nil {
+			return types.TransactWriteItem{}, err
+		}
+		codigos = append(codigos, codigo)
+	}
+	k := contrato{ID: uuid.NewString(), Status: ContratoAtivo, InicioVigencia: m.hoje(), FimVigencia: fim, CriadoEm: agora}
+	for _, codigo := range codigos {
+		c.Licencas[codigo] = Licenca{Modulo: codigo, ContratoID: k.ID, Status: LicencaAtiva, Validade: fim, CriadaEm: agora}
+	}
+	return m.s.putDoContrato(e, k)
+}
+
+// LimiteDeUsuarios devolve o limite do plano da empresa; nil = sem limite.
+func (m *Modulo) LimiteDeUsuarios(ctx context.Context, e tenant.EmpresaID) (*int, error) {
+	c, _, err := m.s.lerContratacao(ctx, e, false)
+	if err != nil {
+		return nil, err
+	}
+	plano, ok, err := m.planoDa(ctx, c)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return plano.LimiteDeUsuarios, nil
+}
+
+// planoDa é o plano da contratação, se ela tem um.
+func (m *Modulo) planoDa(ctx context.Context, c contratacao) (Plano, bool, error) {
+	if c.PlanoID == "" {
+		return Plano{}, false, nil
+	}
+	return m.s.buscarPlano(ctx, c.PlanoID)
+}

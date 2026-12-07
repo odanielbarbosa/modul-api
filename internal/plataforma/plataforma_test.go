@@ -17,6 +17,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamotest"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
@@ -28,6 +29,8 @@ type ambiente struct {
 	h       http.Handler
 	m       *Modulo
 	relogio *relogio.Fixo
+	fila    *fila.Fila
+	caixa   *caixaDeEmails
 }
 
 func montar(t *testing.T) *ambiente {
@@ -39,11 +42,13 @@ func montar(t *testing.T) *ambiente {
 	}
 	c := dynamotest.Cliente(t, app.Tabelas(&Modulo{})...)
 	d := app.NovasDeps(c, r, emissor)
-	m := Novo(Deps{Dynamo: c, Relogio: r, Emissor: emissor, Limites: d.Limites},
-		Config{TokenDeSetup: tokenDeSetup, CookieSeguro: true})
+	m := Novo(Deps{Dynamo: c, Relogio: r, Emissor: emissor, Limites: d.Limites, Fila: d.Fila},
+		Config{TokenDeSetup: tokenDeSetup, CookieSeguro: true, URLDoApp: urlDoApp})
 	m.senhas.custo = 4 // BCrypt rápido nos testes
 	h := app.Handler(d, app.Opcoes{Conferencia: m, RotaComSenhaProvisoria: m.RotaComSenhaProvisoria}, m)
-	return &ambiente{t: t, h: h, m: m, relogio: r}
+	a := &ambiente{t: t, h: h, m: m, relogio: r, fila: d.Fila}
+	a.prepararEmails()
+	return a
 }
 
 type pedido struct {

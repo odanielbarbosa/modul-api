@@ -51,10 +51,35 @@ type Config struct {
 	CaminhoDoCookie       string
 	CookieSeguro          bool
 
+	// Serviço de arquivos compatível com S3 (comprovantes e anexos):
+	//   - EnderecoDoS3 (MODUL_S3_ENDPOINT): na VPS, o Garage do compose; vazio = S3 da AWS;
+	//   - RegiaoDoS3 (MODUL_S3_REGIAO, padrão AWS_REGION) e BucketDoS3 (MODUL_S3_BUCKET, padrão modul);
+	//   - ChaveDoS3 e SegredoDoS3 (MODUL_S3_CHAVE, MODUL_S3_SEGREDO): vazias = credenciais padrão da AWS.
+	EnderecoDoS3 string
+	RegiaoDoS3   string
+	BucketDoS3   string
+	ChaveDoS3    string
+	SegredoDoS3  string
+
 	// Token do POST /setup (MODUL_SETUP_TOKEN). Vazio = setup desligado.
 	TokenDeSetup string
 	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
 	GoogleClientID string
+
+	// E-mail transacional, com as variáveis do Java (Spring Mail): SMTP em SPRING_MAIL_HOST, SPRING_MAIL_PORT (padrão
+	// 587, STARTTLS), SPRING_MAIL_USERNAME e SPRING_MAIL_PASSWORD; remetente em MODUL_EMAIL_REMETENTE (padrão
+	// no-reply@modul.com.br). Sem host, os e-mails só vão para o log (em prod a API não sobe).
+	EmailHost      string
+	EmailPorta     int
+	EmailUsuario   string
+	EmailSenha     string
+	EmailRemetente string
+	// URL pública do front (MODUL_APP_URL), base dos links dos e-mails. Obrigatória em prod; em dev,
+	// http://localhost:4200.
+	URLDoApp string
+	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
+	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
+	ModulosDesligados []string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -75,7 +100,13 @@ func Carregar() (Config, error) {
 		CaminhoDoCookie:   texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
 		TokenDeSetup:      os.Getenv("MODUL_SETUP_TOKEN"),
 		GoogleClientID:    texto("MODUL_GOOGLE_CLIENT_ID", ""),
+		ModulosDesligados: lista("MODUL_MODULOS_DESLIGADOS"),
+		EnderecoDoS3:      os.Getenv("MODUL_S3_ENDPOINT"),
+		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
+		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
+		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
 	}
+	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
 	erros = append(erros, err)
@@ -91,6 +122,23 @@ func Carregar() (Config, error) {
 	erros = append(erros, err)
 	c.CriarTabelas, err = booleano("MODUL_CRIAR_TABELAS", c.EnderecoDoDynamo != "")
 	erros = append(erros, err)
+	c.EmailHost = texto("SPRING_MAIL_HOST", "")
+	c.EmailPorta, err = inteiro("SPRING_MAIL_PORT", 587)
+	erros = append(erros, err)
+	c.EmailUsuario = texto("SPRING_MAIL_USERNAME", "")
+	c.EmailSenha = os.Getenv("SPRING_MAIL_PASSWORD")
+	c.EmailRemetente = texto("MODUL_EMAIL_REMETENTE", "no-reply@modul.com.br")
+	c.URLDoApp = strings.TrimSuffix(texto("MODUL_APP_URL", ""), "/")
+	if c.URLDoApp == "" && c.Ambiente == "dev" {
+		c.URLDoApp = "http://localhost:4200"
+	}
+	if c.Ambiente == "prod" && c.EmailHost == "" {
+		erros = append(erros, errors.New("e-mail sem servidor SMTP em prod: defina SPRING_MAIL_HOST (e "+
+			"SPRING_MAIL_USERNAME/SPRING_MAIL_PASSWORD), senão os e-mails transacionais não saem"))
+	}
+	if c.Ambiente == "prod" && c.URLDoApp == "" {
+		erros = append(erros, errors.New("MODUL_APP_URL é obrigatória em prod (links dos e-mails)"))
+	}
 
 	if len(c.SegredoDoJWT) < 32 {
 		erros = append(erros, errors.New("JWT_SECRET precisa ter pelo menos 32 caracteres (256 bits)"))

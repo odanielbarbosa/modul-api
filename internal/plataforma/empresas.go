@@ -38,6 +38,8 @@ type Empresa struct {
 	TermosVersao    string `dynamodbav:"termosVersao,omitempty"`
 	TermosAceitosEm int64  `dynamodbav:"termosAceitosEm,omitempty"`
 	Versao          int64  `dynamodbav:"versao"`
+	// ExclusaoPedidaEm: quando o operador pediu a exclusão definitiva (situação EXCLUINDO).
+	ExclusaoPedidaEm int64 `dynamodbav:"exclusaoPedidaEm,omitempty"`
 }
 
 // empresas guarda as empresas na tabela plataforma:

@@ -49,7 +49,7 @@ type respostaDoSetup struct {
 // Protegido pelo header X-Setup-Token (= MODUL_SETUP_TOKEN); sem a variável, desligado. Uma marca gravada na mesma
 // transação garante o uso único, mesmo com dois pedidos ao mesmo tempo.
 //
-// As licenças dos módulos entram na fase 2 (hoje a resposta só diz quais seriam).
+// O contrato e as licenças dos módulos (os pedidos ou o padrão) entram na mesma transação.
 func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	if err := m.consumir(ctx, limitePublico, "setup|"+web.IPDoCliente(r)); err != nil {
@@ -100,13 +100,17 @@ func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 		SenhaHash: hash, Acessos: NormalizarAcessos(catalogo.TodosOsAcessos()), Situacao: UsuarioAtivo,
 		CriadoEm: agora, EmailConfirmadoEm: agora,
 	}
+	nova, err := m.licencasDaEmpresaNova(ctx, tenant.DoCadastro(idDaEmpresa), pedido.Modulos)
+	if err != nil {
+		return err
+	}
 
 	// O domínio livre pode ser tomado entre a leitura e a gravação: tenta de novo com o próximo.
 	for tentativa := 0; ; tentativa++ {
 		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
 			return err
 		}
-		err = m.gravarSetup(r, empresa, tenant.DoCadastro(idDaEmpresa), operador)
+		err = m.gravarSetup(r, empresa, tenant.DoCadastro(idDaEmpresa), operador, nova.Itens...)
 		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
 			break
 		}
@@ -114,16 +118,12 @@ func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	modulos := pedido.Modulos
-	if len(modulos) == 0 {
-		modulos = []string{"GESTAO_FINANCEIRA"} // o contrato padrão do catálogo
-	}
-	return web.JSON(w, http.StatusCreated, respostaDoSetup{EmpresaID: empresa.ID, Email: email, Modulos: modulos})
+	return web.JSON(w, http.StatusCreated, respostaDoSetup{EmpresaID: empresa.ID, Email: email, Modulos: nova.Modulos})
 }
 
 var errDominioOcupado = errors.New("domínio ocupado")
 
-func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.EmpresaID, operador Usuario) error {
+func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.EmpresaID, operador Usuario, licencas ...types.TransactWriteItem) error {
 	marca := chave(dynamo.Global("SISTEMA"), "META")
 	marca["inicializadoEm"] = numero(empresa.CriadaEm)
 	itens := []types.TransactWriteItem{{Put: &types.Put{
@@ -137,7 +137,7 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	if err != nil {
 		return err
 	}
-	itens = append(append(itens, daEmpresa...), doUsuario...)
+	itens = append(append(append(itens, daEmpresa...), doUsuario...), licencas...)
 	_, err = m.c.Transacao(r.Context(), &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	// Qual condição falhou, pela posição: 0 marca, 1 CNPJ, 2 domínio, 4 e-mail.
 	switch indiceRecusado(err) {

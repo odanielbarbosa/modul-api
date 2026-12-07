@@ -1,0 +1,517 @@
+package financeiro
+
+import (
+	"context"
+	"crypto/md5" //nolint:gosec // G501: não é segurança, é o UUID v3 do Java (desempate da ordem)
+	"net/http"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+// filtro da listagem (o LancamentoFiltro do Java); vazio = sem filtro.
+type filtro struct {
+	tipo, situacao string
+	inicio, fim    Data
+	obra           string
+	semObra        bool
+	contraparte    string
+	categoria      string
+}
+
+func (f filtro) aceitaObra(obra string) bool {
+	if f.semObra {
+		return obra == ""
+	}
+	return f.obra == "" || f.obra == obra
+}
+
+func (f filtro) aceita(l Lancamento) bool {
+	return (f.tipo == "" || l.Tipo == f.tipo) && (f.situacao == "" || l.Situacao == f.situacao) &&
+		f.aceitaObra(l.ObraID) && (f.contraparte == "" || l.ContraparteID == f.contraparte) &&
+		(f.categoria == "" || strings.EqualFold(f.categoria, l.Categoria))
+}
+
+// lerFiltro lê os parâmetros na ordem em que o Java os confere.
+func lerFiltro(q *consulta) (filtro, error) {
+	tipo, situacao := q.texto("tipo"), q.texto("situacao")
+	f := filtro{inicio: q.data("inicio", false), fim: q.data("fim", false), obra: q.uuid("obraId"),
+		contraparte: q.uuid("contraparteId"), categoria: strings.TrimSpace(q.texto("categoria"))}
+	semObra := q.booleano("semObra")
+	if q.err != nil {
+		return f, q.err
+	}
+	f.semObra = semObra != nil && *semObra
+	var err error
+	if strings.TrimSpace(tipo) != "" {
+		if f.tipo, err = tipoDeLancamento(tipo); err != nil {
+			return f, err
+		}
+	}
+	if strings.TrimSpace(situacao) != "" {
+		if f.situacao, err = situacaoDoLancamento(situacao); err != nil {
+			return f, err
+		}
+	}
+	if f.obra != "" && f.semObra {
+		return f, dadosInvalidos("Filtre por obraId ou por semObra, não pelos dois.")
+	}
+	return f, nil
+}
+
+// faixa é a condição de SK dos lançamentos com vencimento entre as datas (vazias = sem limite).
+func faixa(inicio, fim Data) (de, ate string) {
+	de, ate = "LANC#", "LANC#~"
+	if !inicio.Zero() {
+		de = "LANC#" + inicio.String()
+	}
+	if !fim.Zero() {
+		ate = "LANC#" + fim.String() + "#~"
+	}
+	return de, ate
+}
+
+// lancamentosDoPeriodo lê os lançamentos com vencimento no período: pelo índice da obra ou da contraparte quando o
+// filtro tem uma delas, senão pela partição da empresa. Os outros filtros são aplicados aqui.
+func (m *Modulo) lancamentosDoPeriodo(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Lancamento, error) {
+	if !f.inicio.Zero() && !f.fim.Zero() && f.inicio.Depois(f.fim) {
+		return nil, nil
+	}
+	de, ate := faixa(f.inicio, f.fim)
+	in := &dynamodb.QueryInput{
+		KeyConditionExpression: aws.String("PK = :pk AND SK BETWEEN :de AND :ate"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pk": s(dynamo.DaEmpresa(e)), ":de": s(de), ":ate": s(ate),
+		},
+		ConsistentRead: aws.Bool(true),
+	}
+	indice := 0
+	pk := ""
+	switch {
+	case f.obra != "":
+		indice, pk = 1, pkPorObra(e, f.obra)
+	case f.contraparte != "":
+		indice, pk = 2, pkPorContraparte(e, f.contraparte)
+	}
+	if indice > 0 {
+		nome, a, b := dynamo.Indice(indice)
+		in.IndexName, in.ConsistentRead = aws.String(nome), nil
+		in.KeyConditionExpression = aws.String(a + " = :pk AND " + b + " BETWEEN :de AND :ate")
+		in.ExpressionAttributeValues[":pk"] = s(pk)
+	}
+	itens, err := m.consultar(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	var todos []Lancamento
+	if err := attributevalue.UnmarshalListOfMaps(itens, &todos); err != nil {
+		return nil, err
+	}
+	filtrados := todos[:0]
+	for _, l := range todos {
+		if f.aceita(l) {
+			filtrados = append(filtrados, l)
+		}
+	}
+	return filtrados, nil
+}
+
+// horizonteDaProjecao é o último dia do mês daqui a 24 meses.
+func horizonteDaProjecao(hoje Data) Data { return hoje.MaisMeses(24).UltimoDoMes() }
+
+// projetar é o ProjecaoDeRecorrentes do Java: as ocorrências das regras ativas do mês corrente até o fim pedido
+// (sem fim: um ano; nunca além do horizonte), menos as já lançadas. Só quando o filtro aceita PENDENTE.
+func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Lancamento, error) {
+	if f.situacao != "" && f.situacao != Pendente {
+		return nil, nil
+	}
+	regras, err := m.recorrentes(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	ativas := regras[:0]
+	for _, r := range regras {
+		if r.Ativo {
+			ativas = append(ativas, r)
+		}
+	}
+	if len(ativas) == 0 {
+		return nil, nil
+	}
+	hoje := m.hoje()
+	inicio := hoje.PrimeiroDoMes()
+	if !f.inicio.Zero() && !f.inicio.Antes(inicio) {
+		inicio = f.inicio
+	}
+	fim := hoje.MaisMeses(12)
+	if !f.fim.Zero() {
+		fim = f.fim
+	}
+	if h := horizonteDaProjecao(hoje); fim.Depois(h) {
+		fim = h
+	}
+	if inicio.Depois(fim) {
+		return nil, nil
+	}
+	lancados, err := m.lancamentosDoPeriodo(ctx, e, filtro{inicio: inicio, fim: fim})
+	if err != nil {
+		return nil, err
+	}
+	efetivadas := map[string]bool{}
+	for _, l := range lancados {
+		if l.RecorrenteID != "" {
+			efetivadas[l.RecorrenteID+"@"+l.DataVencimento] = true
+		}
+	}
+	sort.Slice(ativas, func(i, j int) bool { return ativas[i].ID < ativas[j].ID })
+	var projetadas []Lancamento
+	for _, r := range ativas {
+		if (f.tipo != "" && r.Tipo != f.tipo) || !f.aceitaObra(r.ObraID) ||
+			(f.contraparte != "" && r.ContraparteID != f.contraparte) ||
+			(f.categoria != "" && !strings.EqualFold(f.categoria, r.Categoria)) {
+			continue
+		}
+		de, ate := inicio, fim
+		if vi := dataGravada(r.VigenciaInicio); de.Antes(vi) {
+			de = vi
+		}
+		if vf := dataGravada(r.VigenciaFim); !vf.Zero() && ate.Depois(vf) {
+			ate = vf
+		}
+		if de.Depois(ate) {
+			continue
+		}
+		for _, data := range datasProjetadas(r, de, ate) {
+			chave := r.ID + "@" + data.String()
+			if efetivadas[chave] {
+				continue
+			}
+			projetadas = append(projetadas, Lancamento{
+				ID: idSintetico(chave), Tipo: r.Tipo, Valor: r.Valor, Descricao: r.Descricao, CategoriaID: r.CategoriaID,
+				Categoria: r.Categoria, Situacao: Pendente, DataVencimento: data.String(), CriadoEm: r.CriadoEm,
+				RecorrenteID: r.ID, ObraID: r.ObraID, ObraNome: r.ObraNome, ContraparteID: r.ContraparteID,
+				ContraparteNome: r.ContraparteNome, projetada: true,
+			})
+		}
+	}
+	return projetadas, nil
+}
+
+// idSintetico é o UUID.nameUUIDFromBytes do Java (MD5, versão 3): o desempate da ordem igual ao de lá.
+func idSintetico(chave string) string {
+	h := md5.Sum([]byte(chave)) //nolint:gosec // G401: idem, só identificador
+	h[6] = h[6]&0x0f | 0x30
+	h[8] = h[8]&0x3f | 0x80
+	return uuid.UUID(h).String()
+}
+
+func datasProjetadas(r Recorrente, inicio, fim Data) []Data {
+	base := dataGravada(r.DataBase)
+	var datas []Data
+	cabe := func(d Data) {
+		if !d.Antes(inicio) && !d.Depois(fim) {
+			datas = append(datas, d)
+		}
+	}
+	switch r.Periodicidade {
+	case Mensal:
+		for mes := inicio.PrimeiroDoMes(); !mes.Depois(fim); mes = mes.MaisMeses(1) {
+			cabe(novaData(mes.Ano(), mes.Mes(), min(base.Dia(), diasNoMes(mes.Ano(), mes.Mes()))))
+		}
+	case Anual:
+		for ano := inicio.Ano(); ano <= fim.Ano(); ano++ {
+			cabe(novaData(ano, base.Mes(), min(base.Dia(), diasNoMes(ano, base.Mes()))))
+		}
+	}
+	return datas
+}
+
+// ordenar é o comparador do Java: o campo (na direção pedida) e o id, sempre crescente, no empate.
+func ordenar(lista []Lancamento, p Paginacao) {
+	sort.SliceStable(lista, func(i, j int) bool {
+		a, b := lista[i], lista[j]
+		var c int
+		switch p.Campo {
+		case "descricao":
+			c = compararTexto(a.Descricao, b.Descricao)
+		case "categoria":
+			c = compararTexto(a.Categoria, b.Categoria)
+		case "tipo":
+			c = strings.Compare(a.Tipo, b.Tipo)
+		case "situacao":
+			c = strings.Compare(a.Situacao, b.Situacao)
+		case "valor":
+			c = compararInteiros(int64(a.Valor), int64(b.Valor))
+		case "numero":
+			switch {
+			case a.projetada && b.projetada:
+			case a.projetada:
+				c = 1
+			case b.projetada:
+				c = -1
+			default:
+				c = compararInteiros(a.Numero, b.Numero)
+			}
+		default:
+			c = strings.Compare(a.DataVencimento, b.DataVencimento)
+		}
+		if p.Decrescente {
+			c = -c
+		}
+		if c == 0 {
+			return a.ID < b.ID
+		}
+		return c < 0
+	})
+}
+
+const limiteDaMescla = 10_000
+
+var ordenaveisDosLancamentos = []string{"numero", "dataVencimento", "valor", "descricao", "categoria", "tipo", "situacao"}
+
+// listarLancamentos lista os lançamentos do filtro, com as ocorrências projetadas dos recorrentes misturadas na
+// ordem pedida. Mesmo contrato do Java (página e tamanho); por dentro, a Query percorre as páginas do DynamoDB.
+func (m *Modulo) listarLancamentos(w http.ResponseWriter, r *http.Request) error {
+	q := lerConsulta(r)
+	f, err := lerFiltro(q)
+	if err != nil {
+		return err
+	}
+	pag := q.paginacao(ordenaveisDosLancamentos, "dataVencimento,desc")
+	if q.err != nil {
+		return q.err
+	}
+	e := empresa(r)
+	ctx := r.Context()
+	projetadas, err := m.projetar(ctx, e, f)
+	if err != nil {
+		return err
+	}
+	if len(projetadas) > 0 && pag.deslocamento()+pag.Tamanho > limiteDaMescla {
+		return dadosInvalidos("Com ocorrências de recorrentes no período, a listagem vai só até o item " +
+			strconv.Itoa(limiteDaMescla) + ". Estreite o período ou os filtros para ver os seguintes.")
+	}
+	reais, err := m.lancamentosDoPeriodo(ctx, e, f)
+	if err != nil {
+		return err
+	}
+	todos := slices.Concat(reais, projetadas)
+	ordenar(todos, pag)
+	pagina := paginar(todos, pag)
+	resposta := Pagina[respostaDoLancamento]{Itens: make([]respostaDoLancamento, 0, len(pagina.Itens)),
+		Pagina: pagina.Pagina, Tamanho: pagina.Tamanho, TotalItens: pagina.TotalItens, TotalPaginas: pagina.TotalPaginas}
+	for _, l := range pagina.Itens {
+		resposta.Itens = append(resposta.Itens, deLancamento(e, l))
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+const limiteDaExportacao = 10_000
+
+// exportarLancamentos devolve o CSV (Excel em português: ";" e vírgula decimal) dos lançamentos do filtro, sem
+// as projeções, por vencimento.
+func (m *Modulo) exportarLancamentos(w http.ResponseWriter, r *http.Request) error {
+	q := lerConsulta(r)
+	f, err := lerFiltro(q)
+	if err != nil {
+		return err
+	}
+	lista, err := m.lancamentosDoPeriodo(r.Context(), empresa(r), f)
+	if err != nil {
+		return err
+	}
+	if len(lista) > limiteDaExportacao {
+		return regra("EXPORTACAO_GRANDE_DEMAIS", "São mais de "+strconv.Itoa(limiteDaExportacao)+
+			" lançamentos. Escolha um período menor para exportar.")
+	}
+	ordenar(lista, Paginacao{Campo: "dataVencimento"})
+	w.Header().Set("Content-Type", "text/csv;charset=UTF-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="lancamentos-`+m.hoje().String()+`.csv"`)
+	w.WriteHeader(http.StatusOK)
+	_, err = w.Write([]byte(planilha(lista)))
+	return err
+}
+
+// bom é a marca UTF-8 no começo do CSV (o Excel só reconhece os acentos com ela).
+const bom = string(rune(0xFEFF))
+
+const cabecalhoDaPlanilha = "Número;Tipo;Situação;Vencimento;Pagamento;Descrição;Categoria;" +
+	"Fornecedor ou cliente;Centro de custo;Parcela;Valor;Comprovantes"
+
+func planilha(lista []Lancamento) string {
+	var b strings.Builder
+	b.WriteString(bom + cabecalhoDaPlanilha + "\r\n")
+	for _, l := range lista {
+		tipo := "Despesa"
+		if l.Tipo == Receita {
+			tipo = "Receita"
+		}
+		parcela := ""
+		if l.ParcelamentoID != "" {
+			parcela = strconv.Itoa(l.Parcela) + "/" + strconv.Itoa(l.Parcelas)
+		}
+		campos := []string{
+			strconv.FormatInt(l.Numero, 10), tipo, situacaoNaPlanilha(l.Situacao), dataNaPlanilha(l.DataVencimento),
+			dataNaPlanilha(l.DataPagamento), celula(l.Descricao), celula(l.Categoria), celula(l.ContraparteNome),
+			celula(l.ObraNome), parcela, l.Valor.planilha(), strconv.FormatInt(l.QuantidadeDeAnexos, 10),
+		}
+		b.WriteString(strings.Join(campos, ";") + "\r\n")
+	}
+	return b.String()
+}
+
+func situacaoNaPlanilha(s string) string {
+	switch s {
+	case Pago:
+		return "Pago"
+	case Cancelado:
+		return "Cancelado"
+	}
+	return "Pendente"
+}
+
+func dataNaPlanilha(gravada string) string {
+	d := dataGravada(gravada)
+	if d.Zero() {
+		return ""
+	}
+	return d.t.Format("02/01/2006")
+}
+
+// celula põe o texto entre aspas e neutraliza fórmula (=, +, -, @, tab e CR no começo viram texto com ').
+func celula(texto string) string {
+	if texto == "" {
+		return ""
+	}
+	if strings.ContainsRune("=+-@\t\r", rune(texto[0])) {
+		texto = "'" + texto
+	}
+	return `"` + strings.ReplaceAll(texto, `"`, `""`) + `"`
+}
+
+const periodoMaximoEmAnos = 5
+
+type respostaDoFluxo struct {
+	TotalReceitas Dinheiro `json:"totalReceitas"`
+	TotalDespesas Dinheiro `json:"totalDespesas"`
+	Saldo         Dinheiro `json:"saldo"`
+}
+
+// fluxoDeCaixa soma receitas e despesas (sem as canceladas, com as projeções) com vencimento no período. Soma na
+// leitura (o Java também): o período é livre e não há resumo mensal gravado.
+func (m *Modulo) fluxoDeCaixa(w http.ResponseWriter, r *http.Request) error {
+	q := lerConsulta(r)
+	inicio, fim, obra := q.data("inicio", true), q.data("fim", true), q.uuid("obraId")
+	if q.err != nil {
+		return q.err
+	}
+	if anosEntre(inicio, fim) >= periodoMaximoEmAnos {
+		return dadosInvalidos("O período do fluxo de caixa pode ter no máximo " + strconv.Itoa(periodoMaximoEmAnos) + " anos.")
+	}
+	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, obra)
+	if err != nil {
+		return err
+	}
+	var resposta respostaDoFluxo
+	for _, l := range todos {
+		if l.Tipo == Receita {
+			resposta.TotalReceitas += l.Valor
+		} else {
+			resposta.TotalDespesas += l.Valor
+		}
+	}
+	resposta.Saldo = resposta.TotalReceitas - resposta.TotalDespesas
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+// doPeriodoComProjecoes são os lançamentos não cancelados do período e as ocorrências projetadas.
+func (m *Modulo) doPeriodoComProjecoes(ctx context.Context, e tenant.EmpresaID, inicio, fim Data, obra string) ([]Lancamento, error) {
+	f := filtro{inicio: inicio, fim: fim, obra: obra}
+	if inicio.Depois(fim) {
+		return nil, nil
+	}
+	reais, err := m.lancamentosDoPeriodo(ctx, e, f)
+	if err != nil {
+		return nil, err
+	}
+	validos := reais[:0]
+	for _, l := range reais {
+		if l.Situacao != Cancelado {
+			validos = append(validos, l)
+		}
+	}
+	projetadas, err := m.projetar(ctx, e, f)
+	if err != nil {
+		return nil, err
+	}
+	return append(validos, projetadas...), nil
+}
+
+type respostaDoTotalPorCategoria struct {
+	Categoria  string   `json:"categoria"`
+	Tipo       string   `json:"tipo"`
+	Pago       Dinheiro `json:"pago"`
+	Pendente   Dinheiro `json:"pendente"`
+	Total      Dinheiro `json:"total"`
+	Quantidade int64    `json:"quantidade"`
+}
+
+// porCategoria soma por categoria e tipo (pago e pendente, com as projeções), maior total primeiro.
+func (m *Modulo) porCategoria(w http.ResponseWriter, r *http.Request) error {
+	q := lerConsulta(r)
+	inicio, fim, obra := q.data("inicio", true), q.data("fim", true), q.uuid("obraId")
+	if q.err != nil {
+		return q.err
+	}
+	if inicio.Depois(fim) {
+		return dadosInvalidos("O início do período não pode ser depois do fim.")
+	}
+	if anosEntre(inicio, fim) >= periodoMaximoEmAnos {
+		return dadosInvalidos("O período pode ter no máximo " + strconv.Itoa(periodoMaximoEmAnos) + " anos.")
+	}
+	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, obra)
+	if err != nil {
+		return err
+	}
+	porChave := map[string]*respostaDoTotalPorCategoria{}
+	var ordem []string
+	for _, l := range todos {
+		chave := l.Tipo + "|" + strings.ToLower(l.Categoria)
+		t := porChave[chave]
+		if t == nil {
+			t = &respostaDoTotalPorCategoria{Categoria: l.Categoria, Tipo: l.Tipo}
+			porChave[chave] = t
+			ordem = append(ordem, chave)
+		}
+		if l.Situacao == Pago {
+			t.Pago += l.Valor
+		} else {
+			t.Pendente += l.Valor
+		}
+		t.Quantidade++
+	}
+	resposta := make([]respostaDoTotalPorCategoria, 0, len(ordem))
+	for _, chave := range ordem {
+		t := porChave[chave]
+		t.Total = t.Pago + t.Pendente
+		resposta = append(resposta, *t)
+	}
+	sort.SliceStable(resposta, func(i, j int) bool {
+		if resposta[i].Total != resposta[j].Total {
+			return resposta[i].Total > resposta[j].Total
+		}
+		return strings.ToLower(resposta[i].Categoria) < strings.ToLower(resposta[j].Categoria)
+	})
+	return web.JSON(w, http.StatusOK, resposta)
+}
