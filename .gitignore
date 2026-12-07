@@ -1,0 +1,9 @@
+/api
+/api.exe
+*.out
+coverage.*
+.env
+.env.*
+!.env.exemplo
+.idea/
+.vscode/

@@ -1,0 +1,6 @@
+.git
+.github
+*.md
+docker-compose.yml
+.golangci.yml
+**/*_test.go

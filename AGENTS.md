@@ -1,0 +1,26 @@
+# Regras do modul-api
+
+Backend do ModulAI em Go + DynamoDB. Código, nomes e mensagens em português.
+
+## Contrato
+- O contrato HTTP é o do `modul-backend` Java (snapshot em `docs/openapi` de lá). Rota, campo, código de erro e enum iguais; mudar contrato segue a regra das duas releases.
+- Erro sempre como ProblemDetail (`application/problem+json`) com `codigo` (`MODULO.MOTIVO`). Handler devolve `error`; use `erros.Novo(tipo, codigo, mensagem)`, nunca escreva status à mão.
+- POST/PATCH autenticados exigem `Idempotency-Key`. Handler que devolve segredo chama `idempotencia.MarcarSensivel`.
+
+## Multiempresa (substitui o RLS do Postgres)
+- Chave de dado de empresa só por `dynamo.DaEmpresa(empresa, ...)`. Escrever `"EMPRESA#"` fora de `comum/dynamo/chave.go` quebra o teste de arquitetura.
+- `tenant.EmpresaID` vem do token (`auth`) ou de `tenant.ParaOperador` em rota de operador. Nunca de parâmetro do cliente.
+- Toda escrita passa por `dynamo.Cliente` (`Gravar`, `Atualizar`, `Excluir`, `Transacao`), não pelo `API` cru: é isso que a idempotência usa para saber se houve efeito.
+
+## Módulos
+- Um pacote por módulo em `internal/<modulo>`, que implementa `app.Modulo` (`Tabelas`, `Rotas`). Outro módulo só importa o subpacote `api` dele; `comum` não importa módulo.
+- Uma tabela por módulo (PK/SK + GSIs), TTL no atributo `expiraEm`.
+- Hora só pelo `relogio.Relogio` (nada de `time.Now` fora dele).
+
+## Antes de entregar
+```
+gofmt -l .
+go vet ./...
+MODUL_TESTE_EXIGE_DOCKER=1 go test ./...
+```
+Teste de repositório roda contra o DynamoDB Local (`dynamotest.Cliente`), não contra mock.

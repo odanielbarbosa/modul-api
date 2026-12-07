@@ -1,0 +1,116 @@
+// Package app monta a API: dependências comuns, tabelas, rotas dos módulos e a cadeia de middlewares. O main só
+// lê a configuração e sobe os servidores; os testes montam a mesma API com o DynamoDB Local.
+package app
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum"
+	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
+	"github.com/odanielbarbosa/modul-api/internal/comum/idempotencia"
+	"github.com/odanielbarbosa/modul-api/internal/comum/limite"
+	"github.com/odanielbarbosa/modul-api/internal/comum/metricas"
+	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/comum/trava"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+// Deps são as dependências comuns que os módulos recebem.
+type Deps struct {
+	Dynamo   *dynamo.Cliente
+	Relogio  relogio.Relogio
+	Emissor  *auth.Emissor
+	Fila     *fila.Fila
+	Travas   *trava.Travas
+	Limites  *limite.Limites
+	Metricas *metricas.Metricas
+}
+
+// Modulo é um módulo de negócio ou de plataforma: declara as tabelas e registra as rotas.
+type Modulo interface {
+	Tabelas() []dynamo.DefinicaoDeTabela
+	Rotas(rt *web.Roteador)
+}
+
+// Opcoes da montagem.
+type Opcoes struct {
+	Conferencia            auth.Conferencia
+	RotaComSenhaProvisoria auth.RotaComSenhaProvisoria
+	OrigensDoCORS          []string
+	TempoDaRequisicao      time.Duration
+}
+
+// NovasDeps cria as dependências comuns.
+func NovasDeps(c *dynamo.Cliente, r relogio.Relogio, emissor *auth.Emissor) Deps {
+	return Deps{
+		Dynamo: c, Relogio: r, Emissor: emissor,
+		Fila: fila.Nova(c, r), Travas: trava.Novas(c, r), Limites: limite.Novos(c, r), Metricas: metricas.Novas(),
+	}
+}
+
+// Tabelas devolve todas as tabelas: a comum e as dos módulos.
+func Tabelas(modulos ...Modulo) []dynamo.DefinicaoDeTabela {
+	tabelas := []dynamo.DefinicaoDeTabela{comum.Tabela}
+	for _, m := range modulos {
+		tabelas = append(tabelas, m.Tabelas()...)
+	}
+	return tabelas
+}
+
+// Handler monta a API pública. Ordem dos middlewares, de fora para dentro: request id, log de acesso, recuperação
+// de pânico, tempo limite, CORS, autenticação, idempotência e o roteador.
+func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
+	rt := web.NovoRoteador()
+	for _, m := range modulos {
+		m.Rotas(rt)
+	}
+	conferencia := o.Conferencia
+	if conferencia == nil {
+		conferencia = auth.RecusaTudo{}
+	}
+	tempo := o.TempoDaRequisicao
+	if tempo == 0 {
+		tempo = 20 * time.Second
+	}
+	return web.Encadear(rt,
+		web.RequestID,
+		web.LogDeAcesso(d.Metricas.Medir),
+		web.Recuperar,
+		web.TempoLimite(tempo),
+		web.CORS(o.OrigensDoCORS),
+		auth.Autenticar(d.Emissor, conferencia, o.RotaComSenhaProvisoria),
+		idempotencia.Nova(d.Dynamo, d.Relogio).Middleware,
+	)
+}
+
+// HandlerDeGestao serve a saúde e as métricas, na porta de gestão (fora do Caddy).
+//   - GET /saude: o processo está de pé (liveness);
+//   - GET /saude/pronto: o banco responde (readiness);
+//   - GET /metrics: Prometheus.
+func HandlerDeGestao(d Deps) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /saude", func(w http.ResponseWriter, _ *http.Request) {
+		_ = web.JSON(w, http.StatusOK, map[string]string{"status": "UP"})
+	})
+	mux.HandleFunc("GET /saude/pronto", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancelar := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancelar()
+		_, err := d.Dynamo.API.DescribeTable(ctx, &dynamodb.DescribeTableInput{
+			TableName: aws.String(d.Dynamo.Tabela(comum.Tabela.Nome)),
+		})
+		if err != nil {
+			_ = web.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "DOWN", "banco": "indisponível"})
+			return
+		}
+		_ = web.JSON(w, http.StatusOK, map[string]string{"status": "UP"})
+	})
+	mux.Handle("GET /metrics", d.Metricas.Handler())
+	return mux
+}

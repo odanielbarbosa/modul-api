@@ -1,0 +1,31 @@
+# Ambiente de desenvolvimento: DynamoDB Local (dados em volume) e a API.
+#   docker compose up -d dynamodb      só o banco (a API roda com `go run ./cmd/api`, ver README)
+#   docker compose up -d --build       banco e API em container
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
+    user: root # o volume nasce do root; o DynamoDB Local precisa gravar nele
+    ports:
+      - "8000:8000"
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
+    mem_limit: 512m
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - dynamodb
+    environment:
+      MODUL_AMBIENTE: dev
+      JWT_SECRET: ${JWT_SECRET:-desenvolvimento-local-com-pelo-menos-64-caracteres-0123456789abcdef}
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      MODUL_CORS_ALLOWED_ORIGINS: http://localhost:4200
+    ports:
+      - "8081:8081"
+      - "8082:8082"
+    mem_limit: 256m
+
+volumes:
+  dynamodb_data:

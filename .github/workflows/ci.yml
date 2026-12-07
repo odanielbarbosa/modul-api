@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Lint e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Formatação (gofmt)
+        run: |
+          fora=$(gofmt -l .)
+          if [ -n "$fora" ]; then echo "Arquivos fora do gofmt:"; echo "$fora"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+      - name: Testes (com o DynamoDB Local via Testcontainers)
+        env:
+          MODUL_TESTE_EXIGE_DOCKER: "1"
+        run: go test -race -count=1 ./...
+
+  imagem:
+    name: Build da imagem
+    runs-on: ubuntu-latest
+    needs: testes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: docker build
+        run: docker build --build-arg VERSAO=${{ github.sha }} -t modul-api:${{ github.sha }} .
