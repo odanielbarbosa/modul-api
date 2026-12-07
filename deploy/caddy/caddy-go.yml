@@ -1,0 +1,100 @@
+# Caddy da VIRADA: o mesmo Caddyfile do compose do Java (deploy/docker-compose.prod.yml do modul-backend, main de
+# 07/12/2026), com UMA diferença: a /api/* dos três domínios (app, operacao. e console.) vai para a API Go
+# (modul-api:8081) em vez do Java (modul-backend:8081). Front, operacao., console., recursos. (Beszel) e os sites de
+# /opt/caddy-sites ficam iguais.
+#
+# É um arquivo de sobreposição do compose do Java: o /opt/modul/docker-compose.prod.yml NÃO é editado.
+#   aplicar:      bash /opt/modul-api/deploy/virada/04-caddy-para-o-go.sh   (confere que só a /api muda e recria o caddy)
+#   VOLTAR ATRÁS: bash /opt/modul-api/deploy/virada/VOLTAR-PARA-O-JAVA.sh  (sobe o Java e recria o caddy sem isto)
+#
+# Atenção: qualquer "docker compose -f docker-compose.prod.yml up -d caddy" em /opt/modul SEM este arquivo volta a
+# /api para o Java. Depois da virada, o caddy só se recria pelo 04-caddy-para-o-go.sh.
+configs:
+  caddyfile:
+    content: |
+      ${DOMAIN} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		# 12MB (SI, 12 000 000 bytes) > 11 MiB do max-request-size do Spring: o PDF de 10 MiB passa.
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-frontend:80
+      	}
+      }
+
+      # Gestão do ModulAI (modul-operacao): a mesma /api, no próprio domínio. O cookie da sessão é só deste
+      # subdomínio (host-only): entrar aqui não abre sessão no app, e vice-versa.
+      ${OPERACAO_DOMAIN:-operacao.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-operacao:80
+      	}
+      }
+
+      # Console técnico (modul-console): a mesma /api, no próprio domínio, com a sessão própria (como a gestão).
+      ${CONSOLE_DOMAIN:-console.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-console:80
+      	}
+      }
+
+      # Recursos da VPS (Beszel, pasta recursos/ do modul-console, compose próprio em /opt/modul-recursos na rede
+      # modul-net): CPU, memória, disco, rede e cada container. Login do próprio Beszel. Sem ele no ar, 502.
+      ${RECURSOS_DOMAIN:-recursos.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		X-Frame-Options "DENY"
+      		-Server
+      	}
+      	request_body {
+      		max_size 10MB
+      	}
+      	reverse_proxy modul-beszel:8090 {
+      		transport http {
+      			read_timeout 360s
+      		}
+      	}
+      }
+
+      # Sites dos outros projetos da VPS (pasta /opt/caddy-sites, ver o volume do serviço caddy). Pasta vazia: nada muda
+      # (glob sem arquivo só gera aviso). Mudou um .caddy? Valide e recarregue sem derrubar os outros sites:
+      #   docker exec modul-caddy caddy validate --config /etc/caddy/Caddyfile && docker exec modul-caddy caddy reload --config /etc/caddy/Caddyfile
+      import /etc/caddy/sites/*.caddy
+
+volumes:
+  modul-postgres-data:
+  # Anexos enviados pelos usuários (porta Arquivos do kernel). O backup.sh copia com docker cp.
+  modul-arquivos:
+  # Certificados e estado do Caddy (o nome é o do Caddy antigo do Modul: os volumes modul_caddy-* já existem na VPS).
+  caddy-data:
+  caddy-config:

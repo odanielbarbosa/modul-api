@@ -1,0 +1,174 @@
+# Pilha de produção do backend em Go: DynamoDB Local (o banco), Garage (os arquivos, pela API do S3) e a API.
+# Roda na VPS em /opt/modul-api/deploy (cópia da pasta deploy/ deste repositório), AO LADO da pilha do Java
+# (/opt/modul, projeto "modul"), sem mexer nela. O passo a passo está em docs/VIRADA.md.
+#
+#   docker compose -f /opt/modul-api/deploy/docker-compose.prod.yml --env-file /opt/modul-api/.env up -d --wait
+#   (os scripts deploy/virada/*.sh fazem isso; não precisa digitar)
+#
+# Segredos só no /opt/modul-api/.env (modo 600; modelo em deploy/.env.exemplo). Nenhuma porta é publicada no host: a
+# API só é alcançada pelo Caddy do Java, na rede docker dele (modul_modul-net), pelo nome modul-api:8081. A porta de
+# gestão (8082: saúde e métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna.
+#
+# Imagem da API: GHCR, publicada pelo CI na main (.github/workflows/ci.yml), tag = SHA do commit (API_TAG no .env).
+# Nome do projeto diferente do "modul-api" do compose de desenvolvimento (pasta modul-api), para não se misturarem.
+name: modul-api-prod
+
+# Log com rotação em todos os serviços (como no compose do Java): sem isto o json-file enche o disco.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # DynamoDB Local: um processo Java gravando num arquivo SQLite (shared-local-instance.db, no volume
+  # modul-api-dynamodb). Heap limitado (DYNAMODB_XMX) bem abaixo do limite do container (DYNAMODB_MEM_LIMIT): o resto é
+  # da JVM fora do heap e do SQLite nativo. Sem telemetria e sem saída para a internet (rede interna).
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    container_name: modul-dynamodb
+    restart: unless-stopped
+    logging: *logging
+    command:
+      - -Xms128m
+      - -Xmx${DYNAMODB_XMX:-384m}
+      - -jar
+      - DynamoDBLocal.jar
+      - -sharedDb
+      - -disableTelemetry
+      - -dbPath
+      - /home/dynamodblocal/data
+    user: root # o volume nasce do root; o DynamoDB Local precisa gravar nele
+    mem_limit: ${DYNAMODB_MEM_LIMIT:-640m}
+    # Parada sem pressa: o SQLite fecha o arquivo direito.
+    stop_grace_period: 30s
+    volumes:
+      - dynamodb:/home/dynamodblocal/data
+    healthcheck:
+      # Qualquer resposta HTTP (o DynamoDB responde 400 a um GET sem corpo) = de pé.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks: [interna]
+
+  # Garage, um nó só: cria a chave (MODUL_S3_CHAVE/MODUL_S3_SEGREDO) e o bucket "modul" na subida, se não existirem.
+  s3:
+    image: dxflrs/garage:v2.6.0
+    container_name: modul-s3
+    restart: unless-stopped
+    logging: *logging
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?defina GARAGE_RPC_SECRET no .env}
+      GARAGE_DEFAULT_ACCESS_KEY: ${MODUL_S3_CHAVE:?defina MODUL_S3_CHAVE no .env}
+      GARAGE_DEFAULT_SECRET_KEY: ${MODUL_S3_SEGREDO:?defina MODUL_S3_SEGREDO no .env}
+      GARAGE_DEFAULT_BUCKET: modul
+    mem_limit: ${S3_MEM_LIMIT:-256m}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes:
+      - s3:/var/lib/garage
+    networks: [interna]
+
+  api:
+    image: ghcr.io/odanielbarbosa/modul-api:${API_TAG:-latest}
+    container_name: modul-api
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: ${API_MEM_LIMIT:-384m}
+    # SIGTERM → a API termina as requisições em andamento (até 25 s) antes do SIGKILL.
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp # multipart grande (comprovantes, anexos) vai para arquivo temporário
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      dynamodb:
+        condition: service_healthy
+      s3:
+        condition: service_started
+    environment:
+      MODUL_AMBIENTE: prod
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
+      DYNAMODB_ENDPOINT: http://dynamodb:8000
+      MODUL_S3_ENDPOINT: http://s3:3900
+      MODUL_S3_CHAVE: ${MODUL_S3_CHAVE}
+      MODUL_S3_SEGREDO: ${MODUL_S3_SEGREDO}
+      # Os três fronts, cada um com a /api no próprio domínio (como no Java).
+      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modulai.com.br},https://${CONSOLE_DOMAIN:-console.modulai.com.br}
+      MODUL_APP_URL: https://${DOMAIN}
+      MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
+      MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
+      MODUL_MODULOS_DESLIGADOS: ${MODUL_MODULOS_DESLIGADOS:-}
+      # E-mail transacional (Gmail com senha de app): os mesmos nomes do Spring que a API lê.
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?defina SPRING_MAIL_USERNAME no .env}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?defina SPRING_MAIL_PASSWORD no .env}
+      MODUL_EMAIL_REMETENTE: ${SPRING_MAIL_USERNAME}
+      # A Lia (vazia = assistente desligado).
+      MODUL_COGNITIVO_PROVEDOR: ${MODUL_COGNITIVO_PROVEDOR:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      MODUL_COGNITIVO_MODELO: ${MODUL_COGNITIVO_MODELO:-gemini-flash-latest}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      MODUL_COGNITIVO_DEEPSEEK_MODELO: ${MODUL_COGNITIVO_DEEPSEEK_MODELO:-deepseek-chat}
+      MODUL_COGNITIVO_FRANQUIA_PADRAO: ${MODUL_COGNITIVO_FRANQUIA_PADRAO:-150}
+      MODUL_COGNITIVO_PRECO_ENTRADA_USD: ${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}
+      MODUL_COGNITIVO_PRECO_SAIDA_USD: ${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}
+    healthcheck:
+      # /saude/pronto (confere o DynamoDB) pela porta de gestão, de dentro do container (imagem sem shell).
+      test: ["CMD", "/api", "saude"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+    networks:
+      interna:
+      caddy:
+        # O Caddy do Java chama modul-api:8081 (o nome do container já resolve; o alias deixa explícito).
+        aliases: [modul-api]
+
+  # Só para construir a imagem das ferramentas do backup (sqlite3, rclone, curl); nunca fica rodando.
+  #   docker compose -f docker-compose.prod.yml --env-file ../.env --profile ferramentas build ferramentas
+  ferramentas:
+    build: ./ferramentas
+    image: modul-api-ferramentas:local
+    profiles: [ferramentas]
+    network_mode: none
+
+networks:
+  # Rede só desta pilha, sem saída para a internet: o DynamoDB e o Garage não falam com ninguém de fora.
+  interna:
+    name: modul-api-interna
+    internal: true
+  # A rede do Caddy (criada pelo compose do Java, projeto "modul"). Precisa existir antes: docs/VIRADA.md.
+  caddy:
+    name: ${CADDY_REDE:-modul_modul-net}
+    external: true
+
+# Nomes fixos: o backup (deploy/backup/backup.sh) monta estes volumes pelo nome.
+volumes:
+  dynamodb:
+    name: modul-api-dynamodb
+  s3:
+    name: modul-api-s3
+
+# A configuração do Garage vai dentro deste arquivo (a mesma do deploy/garage.toml do dev): nada depende de pasta do
+# host. O segredo do RPC e a chave vêm do ambiente (GARAGE_RPC_SECRET, GARAGE_DEFAULT_*).
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      rpc_bind_addr = "[::]:3901"
+
+      [s3_api]
+      s3_region = "sa-east-1"
+      api_bind_addr = "[::]:3900"

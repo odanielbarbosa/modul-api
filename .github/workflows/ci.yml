@@ -33,11 +33,41 @@ jobs:
           MODUL_TESTE_EXIGE_DOCKER: "1"
         run: go test -race -count=1 ./...
 
+  # PR: só o build. Main: build e publicação no GHCR (tag = SHA do commit, e latest), como o modul-backend. A VPS faz
+  # pull dessa tag (API_TAG no /opt/modul-api/.env; deploy/virada/02-subir.sh <sha>). Sem deploy automático: a troca
+  # de versão na VPS é à mão (docs/VIRADA.md).
   imagem:
-    name: Build da imagem
+    name: Build da imagem (e publicação na main)
     runs-on: ubuntu-latest
     needs: testes
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGEM: ghcr.io/odanielbarbosa/modul-api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compose de produção válido
+        run: |
+          printf '%s\n' DOMAIN=exemplo.com.br JWT_SECRET=x SPRING_MAIL_USERNAME=x SPRING_MAIL_PASSWORD=x \
+            GARAGE_RPC_SECRET=x MODUL_S3_CHAVE=x MODUL_S3_SEGREDO=x > /tmp/ci.env
+          docker compose -f deploy/docker-compose.prod.yml --env-file /tmp/ci.env config -q
       - name: docker build
-        run: docker build --build-arg VERSAO=${{ github.sha }} -t modul-api:${{ github.sha }} .
+        env:
+          SHA: ${{ github.sha }}
+        run: docker build --build-arg VERSAO="$SHA" -t "$IMAGEM:$SHA" -t "$IMAGEM:latest" .
+      - name: Login no GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push (SHA e latest)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          docker push "$IMAGEM:$SHA"
+          docker push "$IMAGEM:latest"
+          echo "Publicada $IMAGEM:$SHA" >> "$GITHUB_STEP_SUMMARY"
