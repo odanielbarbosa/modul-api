@@ -84,13 +84,25 @@ Notas da 1a:
 
 ## Fase 3: Gestão Financeira
 
-- [ ] Serviço S3 local no compose e a interface de arquivos em `comum`
+- [x] Serviço S3 local no compose e a interface de arquivos em `comum`
 - [ ] Categorias, contrapartes, obras e orçamento (CRUDs)
 - [ ] Lançamentos: avulso, parcelado, recorrente, editar, pagar, cancelar
 - [ ] Resumo da obra com total guardado na mesma transação e conferência noturna
 - [ ] Listagem com filtros e cursor, fluxo de caixa, por categoria, exportar CSV
 - [ ] Comprovantes (upload, download, excluir)
 - [ ] Avisos de vencimento (`/avisos/meu`) e a rotina diária
+
+Notas da 3 (arquivos):
+- **S3 local: Garage** (`dxflrs/garage`, serviço `s3` do compose, config em `deploy/garage.toml`, dados no volume
+  `s3_data`). Por quê: é um binário só, feito para auto-hospedagem, mantido (Deuxfleurs), gasta ~10 MB de memória
+  parado e, desde a 2.x, sobe um nó com a chave e o bucket prontos (`--single-node --default-bucket`), sem passo
+  manual. O MinIO deixou de publicar imagem e binário da edição comunitária (só código-fonte, modo de manutenção) e
+  o SeaweedFS é mais pesado (mestre, volume e filer) para o que precisamos.
+- `comum/arquivos`: interface `Arquivos` (gravar, abrir, apagar, apagar tudo da empresa) com a implementação pelo
+  aws-sdk-go-v2/s3. Chave `<empresa>/<modulo>/<id>`, o mesmo caminho da pasta do Java (a cópia da fase 6 é copiar
+  os arquivos). Ir para o S3 da AWS: esvaziar `MODUL_S3_ENDPOINT` e as credenciais (vale a cadeia padrão da AWS).
+- Testes: `comum/arquivostest` sobe o mesmo Garage via testcontainers (`S3_TESTE_ENDPOINT` usa um já rodando).
+- Backup: a pasta do volume `s3_data` entra no cron da VPS junto com a do DynamoDB.
 
 ## Fase 4: Gestão de Contratos
 
