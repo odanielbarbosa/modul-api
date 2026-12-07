@@ -161,6 +161,20 @@ func (m *Modulo) LimiteDeUsuarios(ctx context.Context, e tenant.EmpresaID) (*int
 	return plano.LimiteDeUsuarios, nil
 }
 
+// PedidosDaLiaPorMes é o saldo mensal de pedidos da Lia do plano da empresa; nil = sem plano ou plano sem o número
+// (vale o padrão do ambiente).
+func (m *Modulo) PedidosDaLiaPorMes(ctx context.Context, e tenant.EmpresaID) (*int, error) {
+	c, _, err := m.s.lerContratacao(ctx, e, false)
+	if err != nil {
+		return nil, err
+	}
+	plano, ok, err := m.planoDa(ctx, c)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return plano.PedidosDaLiaPorMes, nil
+}
+
 // planoDa é o plano da contratação, se ela tem um.
 func (m *Modulo) planoDa(ctx context.Context, c contratacao) (Plano, bool, error) {
 	if c.PlanoID == "" {

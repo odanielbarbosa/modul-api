@@ -29,6 +29,8 @@ type planoResposta struct {
 	Ativo            bool     `json:"ativo"`
 	Padrao           bool     `json:"padrao"`
 	Versao           int64    `json:"versao"`
+	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
+	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes"`
 }
 
 func doPlano(p Plano) planoResposta {
@@ -37,7 +39,8 @@ func doPlano(p Plano) planoResposta {
 		modulos = []string{}
 	}
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
-		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao}
+		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
+		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes}
 }
 
 type planoDaEmpresaResposta struct {
@@ -113,6 +116,8 @@ type pedidoDeCriarPlano struct {
 	LimiteDeUsuarios *int     `json:"limiteDeUsuarios" validate:"omitempty,gt=0" msg:"gt:limite de usuários deve ser maior que zero"`
 	Padrao           *bool    `json:"padrao"`
 	Ativo            *bool    `json:"ativo"`
+	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
+	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
@@ -127,6 +132,8 @@ type pedidoDeEditarPlano struct {
 	Padrao           *bool    `json:"padrao"`
 	Ativo            *bool    `json:"ativo" validate:"required" msg:"required:ativo é obrigatório"`
 	Versao           *int64   `json:"versao"`
+	// PedidosDaLiaPorMes nulo = mantém o do plano (cliente antigo, que não manda o campo, não apaga o saldo).
+	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
@@ -200,6 +207,7 @@ func (m *Modulo) criarPlano(w http.ResponseWriter, r *http.Request) error {
 	if err := alterar(&p, pedido.dados(), modulos, pedido.Ativo == nil || *pedido.Ativo); err != nil {
 		return err
 	}
+	p.PedidosDaLiaPorMes = pedido.PedidosDaLiaPorMes
 	unico := chaveDoCodigo(codigo)
 	unico["planoId"] = texto(p.ID)
 	itens := []types.TransactWriteItem{{Put: &types.Put{
@@ -257,6 +265,9 @@ func (m *Modulo) editarPlano(w http.ResponseWriter, r *http.Request) error {
 	lida := p.Versao
 	if err := alterar(&p, pedido.dados(), modulos, *pedido.Ativo); err != nil {
 		return err
+	}
+	if pedido.PedidosDaLiaPorMes != nil {
+		p.PedidosDaLiaPorMes = pedido.PedidosDaLiaPorMes
 	}
 	p.Versao++
 	put, err := m.s.putDoPlano(p, lida)

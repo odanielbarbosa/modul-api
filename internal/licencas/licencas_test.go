@@ -368,7 +368,7 @@ func TestPlanos(t *testing.T) {
 	a.exigir(a.chamar("GET", "/planos", a.operador, ""), 200, `[]`)
 	basico := a.criarPlano(corpoDoPlano)
 	esperado := `{"id":"` + basico.ID + `","codigo":"BASICO","nome":"Básico","descricao":"Para começar",
-		"modulos":["COGNITIVO","GESTAO_FINANCEIRA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0}`
+		"modulos":["COGNITIVO","GESTAO_FINANCEIRA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null}`
 	a.exigir(a.chamar("GET", "/planos/"+basico.ID, a.operador, ""), 200, esperado)
 
 	a.erro(a.chamar("POST", "/planos", a.operador, corpoDoPlano), 409, "CONTRATO_LICENCA.PLANO_JA_EXISTE")
@@ -395,7 +395,7 @@ func TestPlanos(t *testing.T) {
 
 	editar := `{"nome":"Básico 2","modulos":["CONTRATOS"],"ativo":false,"versao":0}`
 	a.exigir(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 200, `{"id":"`+basico.ID+`","codigo":"BASICO",
-		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1}`)
+		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null}`)
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 409, "COMUM.CONFLITO_DE_VERSAO")
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, `{"nome":"B","modulos":[]}`), 400, "COMUM.DADOS_INVALIDOS")
 	a.erro(a.chamar("PUT", "/planos/"+uuid.NewString(), a.operador, editar), 404, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO")
@@ -428,7 +428,7 @@ func TestPlanoDaEmpresa(t *testing.T) {
 
 	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","plano":{"id":"` + basico.ID +
 		`","codigo":"BASICO","nome":"Básico","descricao":"Para começar","modulos":["COGNITIVO","GESTAO_FINANCEIRA"],
-		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0}}`
+		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null}}`
 	a.exigir(a.chamar("PUT", caminho, a.operador, `{"planoId":"`+basico.ID+`"}`), 200, esperado)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, esperado)
 
@@ -566,5 +566,32 @@ func TestItensDaEmpresaNova(t *testing.T) {
 	a.exigir(a.chamar("GET", "/empresas/"+comPlano.String()+"/plano", a.operador, ""), 200, "")
 	if !strings.Contains(a.chamar("GET", "/empresas/"+comPlano.String()+"/plano", a.operador, "").Body.String(), plano.ID) {
 		t.Fatal("empresa nova sem o plano padrão")
+	}
+}
+
+// O plano diz quantos pedidos da Lia a empresa tem por mês (nulo = o padrão do ambiente); editar sem o campo mantém.
+func TestPedidosDaLiaPorMesDoPlano(t *testing.T) {
+	a := montar(t)
+	ctx := context.Background()
+	empresa := tenant.ParaOperador(a.empresaA)
+	if n, err := a.m.PedidosDaLiaPorMes(ctx, empresa); err != nil || n != nil {
+		t.Fatalf("sem plano: %v %v", n, err)
+	}
+	p := a.criarPlano(`{"codigo":"BASICO","nome":"Básico","modulos":["COGNITIVO"],"pedidosDaLiaPorMes":150}`)
+	a.exigir(a.chamar("PUT", "/empresas/"+a.empresaA.String()+"/plano", a.operador, `{"planoId":"`+p.ID+`"}`), 200, "")
+	if n, err := a.m.PedidosDaLiaPorMes(ctx, empresa); err != nil || n == nil || *n != 150 {
+		t.Fatalf("do plano: %v %v", n, err)
+	}
+	a.exigir(a.chamar("PUT", "/planos/"+p.ID, a.operador, `{"nome":"Básico","modulos":["COGNITIVO"],"ativo":true}`), 200, "")
+	if !strings.Contains(a.chamar("GET", "/planos/"+p.ID, a.operador, "").Body.String(), `"pedidosDaLiaPorMes":150`) {
+		t.Fatal("editar sem o campo apagou o saldo do plano")
+	}
+	a.exigir(a.chamar("PUT", "/planos/"+p.ID, a.operador, `{"nome":"Básico","modulos":["COGNITIVO"],"ativo":true,"pedidosDaLiaPorMes":0}`), 200, "")
+	if n, _ := a.m.PedidosDaLiaPorMes(ctx, empresa); n == nil || *n != 0 {
+		t.Fatalf("zero = plano sem a Lia: %v", n)
+	}
+	e := a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"X","nome":"X","modulos":[],"pedidosDaLiaPorMes":-1}`), 400, "COMUM.DADOS_INVALIDOS")
+	if len(e.Campos) != 1 || e.Campos[0].Campo != "pedidosDaLiaPorMes" || e.Campos[0].Mensagem != "pedidos da Lia por mês não pode ser negativo" {
+		t.Fatalf("campos: %+v", e.Campos)
 	}
 }

@@ -303,7 +303,31 @@ Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em
 
 ## Fase 5: Lia
 
-- [ ] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
+- [x] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
+- [x] Saldo da Lia (franquia do mês do plano, `pedidosDaLiaPorMes`) e pacotes extras, com as rotas da gestão do
+  ModulAI: `GET /operacao/empresas/{empresaId}/lia` e `POST /operacao/empresas/{empresaId}/lia/pacotes`
+- [x] Provedores Gemini (repete o "ocupado", vai ao reserva no tempo esgotado) e DeepSeek, com as mesmas variáveis
+
+Notas da 5:
+- Tabela `cognitivo` (GSI1): `USO#<dia>` (pedidos e tokens de entrada/saída, TTL de 400 dias; GSI1 = `USO` /
+  `dia#empresa`, para o Console ler o período), `FRANQUIA#<AAAA-MM>` (só o que foi gasto; o tamanho vem do plano) e
+  `PACOTE#<id>` (valor em centavos). Reservar a cota, gastar a franquia e gastar o pacote são `UpdateItem` com
+  condição (o upsert com `WHERE` do Java); o pacote escolhido é o que vence antes e, se outro pedido levou o último
+  dele, tenta o seguinte (o `SKIP LOCKED`). O texto do pedido nunca é gravado.
+- Plano ganhou `pedidosDaLiaPorMes` (opcional, ≥ 0) e o catálogo o recurso `GESTAO_DO_NEGOCIO` (Gestão do ModulAI),
+  como no Java. A limpeza da empresa excluída apaga a partição dela na tabela `cognitivo`.
+- O catálogo de ajuda e de ações e os esquemas dos Commands foram copiados do Java (`catalogo_dados.go`,
+  `esquemas.go`): ao mudar um texto ou um Command, mudar aqui também.
+- O prazo da requisição é 20 s e o Gemini pode levar 12 + 1 + 12 s (principal e reserva): da reserva da cota em
+  diante o `interpretar` segue sem o cancelamento do prazo (`context.WithoutCancel`), para responder e devolver a
+  cota e o saldo se o provedor falhar. O `WriteTimeout` do servidor (60 s) continua valendo.
+- Diferenças do Java: os tópicos e as ações do Estoque (`ESTOQUE.*`) não aparecem enquanto o catálogo do Go não tiver
+  o módulo ESTOQUE (o Java também esconde módulo que não existe); as rotas da gestão da Lia exigem, além do acesso,
+  ser o operador da plataforma (como as de licenças); o 400 de `valor` negativo do pacote sai junto com os outros
+  campos inválidos; os números que o modelo manda em `valores` saem como o Jackson escreve (decimal como double:
+  `130.50` → `130.5`).
+- Fica para depois: o front da gestão no `modul-operacao` (as rotas já existem aqui) e a aba de custo do Console
+  (`UsoEntre` e `Precos` já estão no módulo, esperando o Console de Operação).
 
 ## Fase 6: virada
 
@@ -319,7 +343,7 @@ Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em
 
 Um por vez, em Go:
 
-1. **Novidades que estavam no Java:** o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`), e o que mais tiver ficado parado.
+1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
 3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
 4. `POST /erros-front` (erros do front para o console).
