@@ -38,7 +38,7 @@ func soPuts(itens []types.TransactWriteItem) []map[string]types.AttributeValue {
 	return lista
 }
 
-// ItensDaEmpresaMigrada: o cadastro (EMPRESA#<id> / META, no GSI1 da lista), o CNPJ e o domínio únicos.
+// ItensDaEmpresaMigrada devolve o cadastro (EMPRESA#<id> / META, no GSI1 da lista), o CNPJ e o domínio únicos.
 func ItensDaEmpresaMigrada(e Empresa) ([]map[string]types.AttributeValue, error) {
 	itens, err := empresas{}.itensParaCriar(e, idDaEmpresa(e.ID))
 	if err != nil {
@@ -47,7 +47,7 @@ func ItensDaEmpresaMigrada(e Empresa) ([]map[string]types.AttributeValue, error)
 	return soPuts(itens), nil
 }
 
-// ItensDoUsuarioMigrado: o cadastro (USUARIO#<id> / META, no GSI1 da empresa ou dos operadores) e o e-mail único.
+// ItensDoUsuarioMigrado devolve o cadastro (USUARIO#<id> / META, no GSI1 da empresa ou dos operadores) e o e-mail único.
 // O hash BCrypt vem como está: a senha de cada um continua a mesma.
 func ItensDoUsuarioMigrado(u Usuario) ([]map[string]types.AttributeValue, error) {
 	if u.Acessos == nil {
@@ -60,7 +60,7 @@ func ItensDoUsuarioMigrado(u Usuario) ([]map[string]types.AttributeValue, error)
 	return soPuts(itens), nil
 }
 
-// ItensDoConviteMigrado: o link ativo da empresa (EMPRESA#<id> / CONVITE) e o apontador CONVITE#<hash> / META.
+// ItensDoConviteMigrado devolve o link ativo da empresa (EMPRESA#<id> / CONVITE) e o apontador CONVITE#<hash> / META.
 func ItensDoConviteMigrado(c ConviteMigrado) ([]map[string]types.AttributeValue, error) {
 	item, err := attributevalue.MarshalMap(convite{TokenHash: c.TokenHash, CriadoEm: c.CriadoEm, CriadoPor: c.CriadoPor})
 	if err != nil {
@@ -74,7 +74,7 @@ func ItensDoConviteMigrado(c ConviteMigrado) ([]map[string]types.AttributeValue,
 	return []map[string]types.AttributeValue{item, link}, nil
 }
 
-// ItensDoPedidoMigrado: o pedido (EMPRESA#<id> / PEDIDO#<id>) e, se pendente, o marcador PEDIDO_EMAIL; decidido,
+// ItensDoPedidoMigrado devolve o pedido (EMPRESA#<id> / PEDIDO#<id>) e, se pendente, o marcador PEDIDO_EMAIL; decidido,
 // com o TTL de 90 dias da decisão. Decidido há mais tempo que isso já teria sumido no Go: nada a gravar (nil).
 func ItensDoPedidoMigrado(p PedidoMigrado, agora time.Time) ([]map[string]types.AttributeValue, error) {
 	e := idDaEmpresa(p.EmpresaID)
@@ -114,4 +114,6 @@ func ItemDaMarcaDoSistema(inicializadoEm, migradoEm int64) map[string]types.Attr
 const OrigemDaMarcaMigrada = "postgres"
 
 // ChaveDaMarcaDoSistema é a chave da marca SISTEMA / META.
-func ChaveDaMarcaDoSistema() map[string]types.AttributeValue { return chave(dynamo.Global("SISTEMA"), "META") }
+func ChaveDaMarcaDoSistema() map[string]types.AttributeValue {
+	return chave(dynamo.Global("SISTEMA"), "META")
+}
