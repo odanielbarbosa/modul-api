@@ -78,7 +78,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `estoque` | locais da empresa | produtos, movimentações | saldo por produto e local |
 | `contratos` | itens e cláusulas do contrato | contratos, anexos (metadados) | vencendo no mês |
 | `leads` | etapas do funil | leads, interações | quantidade por etapa |
-| `cognitivo` | — | pedidos à Lia | saldo do mês |
+| `cognitivo` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
 
 Os arquivos (comprovantes, anexos) ficam no S3 local. O DynamoDB guarda só o caminho e os metadados.
 

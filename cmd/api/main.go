@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/odanielbarbosa/modul-api/internal/app"
+	"github.com/odanielbarbosa/modul-api/internal/cognitivo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
@@ -88,6 +89,28 @@ func rodar() error {
 		Correio: correioPelaFila{deps.Fila},
 	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
+	cc := cfg.Cognitivo
+	interpretador, err := cognitivo.NovoInterpretador(cognitivo.ConfigDoProvedor{
+		Provedor: cc.Provedor,
+		Gemini: cognitivo.ConfigGemini{Chave: cc.GeminiChave, Modelo: cc.GeminiModelo,
+			ModeloReserva: cc.GeminiModeloReserva, URL: cc.GeminiURL, Tempo: 12 * time.Second},
+		DeepSeek: cognitivo.ConfigDeepSeek{Chave: cc.DeepSeekChave, Modelo: cc.DeepSeekModelo, URL: cc.DeepSeekURL,
+			Tempo: 25 * time.Second},
+	})
+	if err != nil {
+		return err
+	}
+	modCognitivo := cognitivo.Novo(cognitivo.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencasDaLia{modLicencas}, Empresas: empresasDaLia{modPlataforma},
+		Interpretador: interpretador,
+	}, cognitivo.Config{
+		PedidosPorDia: cc.PedidosPorDia, PedidosDeAjudaPorDia: cc.PedidosDeAjudaPorDia, TamanhoMaximoDoTexto: 1000,
+		FranquiaPadraoPorMes: cc.FranquiaPadraoPorMes,
+		Precos: cognitivo.Precos{EntradaPorMilhaoUSD: cc.PrecoEntradaUSD, SaidaPorMilhaoUSD: cc.PrecoSaidaUSD,
+			CotacaoDolar: cc.CotacaoDolar},
+	})
+	modPlataforma.RegistrarLimpeza(cognitivo.Tabela.Nome, modCognitivo.LimparEmpresa)
+	modulos = append(modulos, modCognitivo)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -195,4 +218,27 @@ type correioPelaFila struct{ f *fila.Fila }
 
 func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string) error {
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
+}
+
+// licencasDaLia: o que o cognitivo pergunta às licenças (módulo ligado, licença da empresa e os pedidos da Lia por mês
+// do plano).
+type licencasDaLia struct{ l *licencas.Modulo }
+
+func (a licencasDaLia) ModuloLigado(ctx context.Context, modulo string) (bool, error) {
+	return a.l.ModuloLigado(ctx, modulo)
+}
+
+func (a licencasDaLia) EmpresaTemAcessoAoModulo(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error) {
+	return a.l.EmpresaTemAcessoAoModulo(ctx, empresa, modulo)
+}
+
+func (a licencasDaLia) PedidosDaLiaPorMes(ctx context.Context, empresa tenant.EmpresaID) (*int, error) {
+	return a.l.PedidosDaLiaPorMes(ctx, empresa)
+}
+
+// empresasDaLia dá à gestão da Lia a razão social da empresa (e se ela existe).
+type empresasDaLia struct{ p *plataforma.Modulo }
+
+func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
+	return a.p.RazaoSocial(ctx, empresa)
 }
