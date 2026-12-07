@@ -85,12 +85,51 @@ Notas da 1a:
 ## Fase 3: Gestão Financeira
 
 - [x] Serviço S3 local no compose e a interface de arquivos em `comum`
-- [ ] Categorias, contrapartes, obras e orçamento (CRUDs)
-- [ ] Lançamentos: avulso, parcelado, recorrente, editar, pagar, cancelar
-- [ ] Resumo da obra com total guardado na mesma transação e conferência noturna
-- [ ] Listagem com filtros e cursor, fluxo de caixa, por categoria, exportar CSV
-- [ ] Comprovantes (upload, download, excluir)
-- [ ] Avisos de vencimento (`/avisos/meu`) e a rotina diária
+- [x] Categorias, contrapartes, obras e orçamento (CRUDs)
+- [x] Lançamentos: avulso, parcelado, recorrente, editar, pagar, cancelar
+- [x] Resumo da obra com total guardado na mesma transação e conferência noturna
+- [x] Listagem com filtros e cursor, fluxo de caixa, por categoria, exportar CSV
+- [x] Comprovantes (upload, download, excluir)
+- [x] Avisos de vencimento (`/avisos/meu`) e a rotina diária
+- [ ] Ligar a licença em `internal/licencas/api` (hoje `financeiro.LiberaTudo`), os usuários do aviso no `api` da
+  plataforma (hoje `financeiro.SemUsuarios`: nenhum aviso sai) e o envio de e-mail da 1b (hoje só log)
+
+Notas da 3 (módulo `internal/financeiro`, tabela `financeiro`, as 35 rotas de `/gestao-financeira`):
+- **Chaves** (tudo na partição `EMPRESA#<id>`): `LANC#<vencimento>#<id>` (o lançamento, com cópia dos nomes de
+  categoria, obra e contraparte), `LANCID#<id>` (aponta o vencimento: o front só manda o id), `PARCELAMENTO#<id>`
+  (ids das parcelas), `RECORRENTE#<id>`, `CATEGORIA#`/`CATNOME#`, `CONTRAPARTE#`/`CONTRAPARTENOME#`,
+  `OBRA#`/`OBRANOME#` (os `...NOME#<minúsculo>` garantem o nome único na transação), `ORCAMENTO#<obra>` (um item com
+  as linhas), `RESUMO#OBRA#<id>`, `RESUMO#OBRA#<id>#CAT#<categoria>`, `RESUMO#CONTRAPARTE#<id>`,
+  `ANEXO#<lançamento>#<id>`, `AVISO#<usuário>` e `SEQ#LANC` (o número do lançamento, sem buraco: o contador muda
+  na mesma transação, condicionado ao valor lido).
+- **GSIs**: 1 por obra, 2 por contraparte, 4 por categoria (lançamentos e regras; servem para "em uso", para a
+  listagem filtrada e para trocar a cópia do nome), 3 pendentes por vencimento (esparso, só PENDENTE; é o aviso
+  diário) e 5 das rotinas (chave global `FINANCEIRO#RESUMOS`/`FINANCEIRO#AVISOS`: as empresas com resumo e os
+  avisos ligados).
+- **Resumos**: o lançamento grava, na mesma transação, ADD nos itens de resumo da obra, da obra por categoria e da
+  contraparte (tira o antigo, põe o novo). Resumo da obra, orçado × realizado e o "já pago/pendente" da contraparte
+  leem só esses itens. A conferência (`ConferirResumos`, 3h30 de São Paulo, com trava) recalcula tudo dos
+  lançamentos e corrige o item divergente, condicionado à versão lida.
+- **Rotinas**: `Modulo.Rodar` agenda os avisos (7h10) e a conferência (3h30), cada uma atrás de uma trava.
+- **Licença**: interface `financeiro.Licencas` (403 `COMUM.MODULO_NAO_LICENCIADO`); o main liga `LiberaTudo` até
+  o módulo de licenças expor `internal/licencas/api` — aí é um adaptador de 5 linhas.
+
+Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em casos de borda):
+- Renomear categoria, obra ou contraparte troca a cópia do nome nos lançamentos, regras e orçamentos pela fila
+  (segundos depois), não na mesma transação. O Java mostra sempre o nome atual por join.
+- A listagem mantém `pagina`/`tamanho` (o front usa) e lê todas as páginas da Query do período; o cursor do DynamoDB
+  fica por dentro. Filtro por obra ou contraparte lê pelo GSI (consistência eventual, como toda leitura de GSI).
+- Fluxo de caixa e por categoria somam na leitura (o período é livre); não há resumo mensal gravado.
+- Parcelado com mais de 40 parcelas grava em blocos de 40 (limite de 100 itens da transação): uma falha no meio
+  deixa as primeiras gravadas. Cancelar parcelamento grava parcela por parcela.
+- A categoria nova que o catálogo cadastra (nome digitado que não existe) é gravada antes do lançamento, fora da
+  transação dele (no Java, mesma transação): um lançamento que falha depois pode deixar a categoria criada.
+- Lançamento avulso: o valor que arredonda para zero (ex. 0,001) dá 422 `VALOR_INVALIDO` depois do catálogo, como
+  no Java; a obra e a contraparte são conferidas antes do recorrente, também como lá.
+- O comprovante é gravado no S3 antes do metadado (se o metadado falhar, o arquivo é apagado); o 413 de arquivo
+  acima de 10 MB sai depois de conferir o lançamento (no Spring, antes de chegar no controller).
+- Editar e pagar com outra gravação no meio: lê de novo e reaplica (até 5 vezes) em vez de responder 409 de cara,
+  salvo quando o cliente mandou `versao` e ela mudou.
 
 Notas da 3 (arquivos):
 - **S3 local: Garage** (`dxflrs/garage`, serviço `s3` do compose, config em `deploy/garage.toml`, dados no volume
