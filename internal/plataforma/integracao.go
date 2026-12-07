@@ -40,3 +40,10 @@ func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, 
 	}
 	return m.licencas.ItensDoCadastro(ctx, empresa, catalogo.Licenciaveis(), fim)
 }
+
+// RazaoSocial devolve a razão social da empresa (qualquer situação); falso = a empresa não existe (para a gestão do
+// saldo da Lia no módulo cognitivo).
+func (m *Modulo) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
+	e, ok, err := m.empresas.buscar(ctx, empresa.String())
+	return e.RazaoSocial, ok, err
+}

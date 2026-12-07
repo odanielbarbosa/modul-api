@@ -91,7 +91,9 @@ var modulos = []Modulo{
 	{Codigo: "OPERACAO", Nome: "Operação",
 		Descricao: "Console de Operação: erros, desempenho, segurança, backups e deploys da plataforma.",
 		Tipo:      Plataforma, PrefixoAPI: "/operacao",
-		Recursos: []Recurso{{"OPERACAO", "Operação", 50, false}}},
+		Recursos: []Recurso{{"OPERACAO", "Operação", 50, false},
+			// GESTAO_DO_NEGOCIO: a gestão do ModulAI (operacao.modulai.com.br), como no Java; hoje, o saldo da Lia das empresas.
+			{"GESTAO_DO_NEGOCIO", "Gestão do ModulAI", 55, false}}},
 	{Codigo: "PLATAFORMA", Nome: "Plataforma", Descricao: "Fluxos de onboarding e ciclo de vida das empresas.",
 		Tipo: Plataforma},
 }
