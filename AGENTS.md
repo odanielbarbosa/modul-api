@@ -15,6 +15,7 @@ Backend do ModulAI em Go + DynamoDB. Código, nomes e mensagens em português.
 ## Módulos
 - Um pacote por módulo em `internal/<modulo>`, que implementa `app.Modulo` (`Tabelas`, `Rotas`). Outro módulo só importa o subpacote `api` dele; `comum` não importa módulo.
 - Uma tabela por módulo (PK/SK + GSIs), TTL no atributo `expiraEm`.
+- Modelagem em `docs/MODELAGEM.md`: sem junção; pequeno e limitado dentro do item, o que cresce vira item na partição da empresa, cópia do nome em vez de relação, totais em item de resumo gravado na mesma transação.
 - Hora só pelo `relogio.Relogio` (nada de `time.Now` fora dele).
 
 ## Antes de entregar
