@@ -3,6 +3,7 @@ package idempotencia_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,6 +54,10 @@ func novoCenario(t *testing.T) *cenario {
 	emitido, _ := emissor.Emitir(auth.DadosDoToken{UsuarioID: uuid.New(), EmpresaID: uuid.New()})
 	execucoes := new(atomic.Int32)
 	rota := web.Handler(func(w http.ResponseWriter, req *http.Request) error {
+		if req.URL.Path == "/tamanho" { // devolve quantos bytes do corpo chegaram à rota
+			lido, _ := io.ReadAll(req.Body)
+			return web.JSON(w, http.StatusOK, map[string]int{"bytes": len(lido)})
+		}
 		execucoes.Add(1)
 		var corpo struct {
 			Falhar, FalharDepois, Segredo bool
@@ -233,4 +238,17 @@ func chavePK(t *testing.T, c *cenario, chave string) string {
 	}
 	t.Fatal("reserva não encontrada")
 	return ""
+}
+
+// Corpo acima do limite (ex.: upload de 5 MB com a chave, como o front manda) passa inteiro para a rota, sem
+// idempotência; antes chegava cortado em 1 MB e a conexão ficava presa.
+func TestCorpoGrandePassaInteiro(t *testing.T) {
+	c := novoCenario(t)
+	tamanho := 3*idempotencia.MaximoDoPedido + 17
+	rec := c.post(t, uuid.NewString(), "/tamanho", strings.Repeat("a", tamanho))
+	var r struct{ Bytes int }
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	if rec.Code != 200 || r.Bytes != tamanho {
+		t.Fatalf("status %d, chegaram %d de %d bytes", rec.Code, r.Bytes, tamanho)
+	}
 }
