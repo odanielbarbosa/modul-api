@@ -67,6 +67,25 @@ type Idempotencia struct {
 	cliente *dynamo.Cliente
 	tabela  string
 	relogio relogio.Relogio
+	// ignorados são os prefixos de caminho sem idempotência (no Java, @SemIdempotencia).
+	ignorados []string
+}
+
+// Ignorando devolve o middleware sem idempotência nos caminhos com estes prefixos (login e sessão: repetir a
+// resposta guardada não gravaria o cookie).
+func (i *Idempotencia) Ignorando(prefixos ...string) *Idempotencia {
+	copia := *i
+	copia.ignorados = append(append([]string(nil), i.ignorados...), prefixos...)
+	return &copia
+}
+
+func (i *Idempotencia) ignorado(caminho string) bool {
+	for _, p := range i.ignorados {
+		if strings.HasPrefix(caminho, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // Nova cria o middleware.
@@ -103,7 +122,8 @@ func (i *Idempotencia) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		chave := r.Header.Get(Header)
 		u, autenticado := auth.UsuarioDoContexto(r.Context())
-		if chave == "" || !autenticado || (r.Method != http.MethodPost && r.Method != http.MethodPatch) {
+		if chave == "" || !autenticado || (r.Method != http.MethodPost && r.Method != http.MethodPatch) ||
+			i.ignorado(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}

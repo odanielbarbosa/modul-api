@@ -1,0 +1,163 @@
+// Package plataforma é o módulo dono de usuários, empresas, sessões de login e setup (no Java: identidadeacesso,
+// empresa e plataforma). Implementa também a conferência do token que o middleware de autenticação usa a cada
+// requisição.
+package plataforma
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/limite"
+	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+// Tabela do módulo: GSI1 lista usuários por empresa e empresas por nome.
+var Tabela = dynamo.DefinicaoDeTabela{Nome: "plataforma", Indices: 1}
+
+// Config do módulo (vem do config da API).
+type Config struct {
+	ValidadeDaSessao      time.Duration
+	DuracaoMaximaDaSessao time.Duration
+	CaminhoDoCookie       string
+	CookieSeguro          bool
+	TokenDeSetup          string
+	GoogleClientID        string
+}
+
+// Deps do módulo.
+type Deps struct {
+	Dynamo  *dynamo.Cliente
+	Relogio relogio.Relogio
+	Emissor *auth.Emissor
+	Limites *limite.Limites
+}
+
+// Modulo plataforma.
+type Modulo struct {
+	cfg      Config
+	relogio  relogio.Relogio
+	emissor  *auth.Emissor
+	limites  *limite.Limites
+	usuarios usuarios
+	empresas empresas
+	sessoes  sessoes
+	c        *dynamo.Cliente
+	tabela   string
+	senhas   *senhas
+}
+
+// Novo cria o módulo.
+func Novo(d Deps, cfg Config) *Modulo {
+	if cfg.ValidadeDaSessao == 0 {
+		cfg.ValidadeDaSessao = time.Hour
+	}
+	if cfg.DuracaoMaximaDaSessao == 0 {
+		cfg.DuracaoMaximaDaSessao = 8 * time.Hour
+	}
+	if cfg.CaminhoDoCookie == "" {
+		cfg.CaminhoDoCookie = "/api/auth"
+	}
+	tabela := d.Dynamo.Tabela(Tabela.Nome)
+	return &Modulo{
+		cfg: cfg, relogio: d.Relogio, emissor: d.Emissor, limites: d.Limites, c: d.Dynamo, tabela: tabela,
+		usuarios: usuarios{d.Dynamo, tabela}, empresas: empresas{d.Dynamo, tabela}, sessoes: sessoes{d.Dynamo, tabela},
+		senhas: novasSenhas(),
+	}
+}
+
+// Tabelas do módulo.
+func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
+
+// Rotas do módulo.
+func (m *Modulo) Rotas(rt *web.Roteador) {
+	rt.HandleFunc("POST /auth/login", m.login)
+	rt.HandleFunc("POST /auth/refresh", m.refresh)
+	rt.HandleFunc("POST /auth/logout", m.logout)
+	rt.HandleFunc("GET /auth/opcoes", m.opcoes)
+	rt.Handle("POST /auth/sair-de-todos", auth.Exigir(web.Handler(m.sairDeTodos)))
+	rt.Handle("GET /auth/me", auth.Exigir(web.Handler(m.me)))
+	rt.Handle("POST /auth/trocar-senha", auth.Exigir(web.Handler(m.trocarSenha)))
+	rt.Handle("GET /acessos/catalogo", auth.Exigir(web.Handler(m.catalogoDeAcessos)))
+	rt.HandleFunc("POST /setup", m.setup)
+}
+
+// RotasSemIdempotencia devolve os prefixos que não usam Idempotency-Key (no Java, @SemIdempotencia): no login e na
+// sessão, repetir a resposta guardada não gravaria o cookie de novo.
+func (m *Modulo) RotasSemIdempotencia() []string { return []string{"/auth/", "/setup"} }
+
+// RotaComSenhaProvisoria diz o que um token de senha provisória pode chamar (trocar a senha, ler o próprio usuário,
+// sair). O resto responde 403 COMUM.TROCA_DE_SENHA_OBRIGATORIA.
+func (m *Modulo) RotaComSenhaProvisoria(r *http.Request) bool {
+	switch r.Method + " " + r.URL.Path {
+	case "POST /auth/trocar-senha", "POST /auth/sair-de-todos", "GET /auth/me", "POST /primeiro-acesso":
+		return true
+	}
+	return false
+}
+
+// Conferir confere, a cada requisição, se o usuário do token ainda pode usá-lo: a empresa do membro está ativa, o
+// usuário existe, é da empresa do token (ou é operador), está ativo e a versão é a do token.
+func (m *Modulo) Conferir(ctx context.Context, u auth.Usuario) (auth.Situacao, error) {
+	chaves := []map[string]types.AttributeValue{chaveDoUsuario(u.ID.String())}
+	if !u.Operador() {
+		chaves = append(chaves, chaveDaEmpresa(u.Empresa))
+	}
+	out, err := m.c.API.BatchGetItem(ctx, &dynamodb.BatchGetItemInput{
+		RequestItems: map[string]types.KeysAndAttributes{m.tabela: {
+			Keys:                 chaves,
+			ProjectionExpression: aws.String("PK, tipo, empresaId, situacao, versao"),
+		}},
+	})
+	if err != nil {
+		return 0, err
+	}
+	if len(out.UnprocessedKeys) > 0 {
+		// Sem ler tudo não dá para decidir; o 503 manda o front tentar de novo.
+		return 0, &types.ProvisionedThroughputExceededException{Message: aws.String("leitura incompleta da conferência")}
+	}
+	var usuario *Usuario
+	empresaAtiva := false
+	for _, item := range out.Responses[m.tabela] {
+		var lido Usuario
+		if err := attributevalue.UnmarshalMap(item, &lido); err != nil {
+			return 0, err
+		}
+		if pk, _ := item[dynamo.PK].(*types.AttributeValueMemberS); !u.Operador() && pk != nil && pk.Value == dynamo.DaEmpresa(u.Empresa) {
+			empresaAtiva = lido.Situacao == EmpresaAtiva
+			continue
+		}
+		usuario = &lido
+	}
+	if !u.Operador() && !empresaAtiva {
+		return auth.EmpresaInativa, nil
+	}
+	if usuario == nil || !usuario.Ativo() || usuario.Operador() != u.Operador() ||
+		(!u.Operador() && usuario.EmpresaID != u.Empresa.String()) {
+		return auth.UsuarioInativo, nil
+	}
+	if u.Versao == nil || *u.Versao != usuario.Versao {
+		return auth.Desatualizado, nil
+	}
+	return auth.Vigente, nil
+}
+
+// iniciarSessao abre uma família nova (login, troca de senha) e emite o token de acesso.
+func (m *Modulo) iniciarSessao(ctx context.Context, u Usuario) (auth.TokenEmitido, SessaoEmitida, error) {
+	agora := m.relogio.Agora()
+	emitida := novaSessao(u, uuid.NewString(), agora, agora, m.cfg.ValidadeDaSessao, m.cfg.DuracaoMaximaDaSessao)
+	if err := m.sessoes.gravar(ctx, emitida); err != nil {
+		return auth.TokenEmitido{}, SessaoEmitida{}, err
+	}
+	token, err := m.emissor.Emitir(u.DadosDoToken())
+	return token, emitida, err
+}

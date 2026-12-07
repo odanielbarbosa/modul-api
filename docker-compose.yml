@@ -22,6 +22,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-desenvolvimento-local-com-pelo-menos-64-caracteres-0123456789abcdef}
       DYNAMODB_ENDPOINT: http://dynamodb:8000
       MODUL_CORS_ALLOWED_ORIGINS: http://localhost:4200
+      MODUL_AUTH_COOKIE_PATH: /auth
+      MODUL_AUTH_COOKIE_SECURE: "false"
+      MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-setup-local-dev}
     ports:
       - "8081:8081"
       - "8082:8082"

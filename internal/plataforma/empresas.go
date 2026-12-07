@@ -1,0 +1,177 @@
+package plataforma
+
+import (
+	"context"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+)
+
+// Situações da empresa (as do Java).
+const (
+	EmpresaAtiva     = "ATIVA"
+	EmpresaInativa   = "INATIVA"
+	EmpresaSuspensa  = "SUSPENSA"
+	EmpresaExcluindo = "EXCLUINDO"
+)
+
+// Empresa é o cliente (tenant).
+type Empresa struct {
+	ID              string `dynamodbav:"id"`
+	RazaoSocial     string `dynamodbav:"razaoSocial"`
+	NomeFantasia    string `dynamodbav:"nomeFantasia,omitempty"`
+	Cnpj            string `dynamodbav:"cnpj"`
+	Dominio         string `dynamodbav:"dominio"`
+	Situacao        string `dynamodbav:"situacao"`
+	CriadaEm        int64  `dynamodbav:"criadaEm"`
+	TermosVersao    string `dynamodbav:"termosVersao,omitempty"`
+	TermosAceitosEm int64  `dynamodbav:"termosAceitosEm,omitempty"`
+	Versao          int64  `dynamodbav:"versao"`
+}
+
+// empresas guarda as empresas na tabela plataforma:
+//   - EMPRESA#<id> / META: o cadastro; GSI1 = EMPRESAS, por razão social (a lista do operador);
+//   - CNPJ#<cnpj> / META e DOMINIO#<dominio> / META: gravados na mesma transação, garantem CNPJ e domínio únicos.
+type empresas struct {
+	c      *dynamo.Cliente
+	tabela string
+}
+
+func chaveDaEmpresa(e tenant.EmpresaID) map[string]types.AttributeValue {
+	return chave(dynamo.DaEmpresa(e), "META")
+}
+
+// ativa diz se a empresa existe e está ATIVA.
+func (s empresas) ativa(ctx context.Context, e tenant.EmpresaID) (bool, error) {
+	if !e.Valida() {
+		return false, nil
+	}
+	out, err := s.c.API.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(s.tabela), Key: chaveDaEmpresa(e), ProjectionExpression: aws.String("situacao"),
+	})
+	if err != nil || out.Item == nil {
+		return false, err
+	}
+	situacao, _ := out.Item["situacao"].(*types.AttributeValueMemberS)
+	return situacao != nil && situacao.Value == EmpresaAtiva, nil
+}
+
+// itensParaCriar são a empresa, o CNPJ e o domínio únicos, para entrar numa transação.
+func (s empresas) itensParaCriar(e Empresa, id tenant.EmpresaID) ([]types.TransactWriteItem, error) {
+	item, err := attributevalue.MarshalMap(e)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range chaveDaEmpresa(id) {
+		item[k] = v
+	}
+	_, pk, sk := dynamo.Indice(1)
+	item[pk] = texto(dynamo.Global("EMPRESAS"))
+	item[sk] = texto(strings.ToLower(e.RazaoSocial) + "#" + e.ID)
+	cnpj := chave(dynamo.Global("CNPJ", e.Cnpj), "META")
+	cnpj["empresaId"] = texto(e.ID)
+	dominio := chave(dynamo.Global("DOMINIO", e.Dominio), "META")
+	dominio["empresaId"] = texto(e.ID)
+	naoExiste := aws.String("attribute_not_exists(PK)")
+	return []types.TransactWriteItem{
+		{Put: &types.Put{TableName: aws.String(s.tabela), Item: cnpj, ConditionExpression: naoExiste}},
+		{Put: &types.Put{TableName: aws.String(s.tabela), Item: dominio, ConditionExpression: naoExiste}},
+		{Put: &types.Put{TableName: aws.String(s.tabela), Item: item, ConditionExpression: naoExiste}},
+	}, nil
+}
+
+// existe diz se a chave única (CNPJ#..., DOMINIO#...) já está em uso.
+func (s empresas) existe(ctx context.Context, pk string) (bool, error) {
+	out, err := s.c.API.GetItem(ctx, &dynamodb.GetItemInput{
+		TableName: aws.String(s.tabela), Key: chave(pk, "META"), ConsistentRead: aws.Bool(true),
+	})
+	return err == nil && out.Item != nil, err
+}
+
+// dominioLivre é o domínio padrão da razão social (art.com.br), com sufixo numérico em caso de empate
+// (art2.com.br...), como no Java.
+func (s empresas) dominioLivre(ctx context.Context, razaoSocial string) (string, error) {
+	nome := primeiroNome(razaoSocial)
+	dominio := nome + ".com.br"
+	for sufixo := 2; ; sufixo++ {
+		usado, err := s.existe(ctx, dynamo.Global("DOMINIO", dominio))
+		if err != nil || !usado {
+			return dominio, err
+		}
+		dominio = nome + strconv.Itoa(sufixo) + ".com.br"
+	}
+}
+
+var semLetraNemNumero = regexp.MustCompile(`[^A-Za-z0-9]`)
+
+// primeiroNome é a primeira palavra da razão social, minúscula, sem acentos nem símbolos ("Art … Ltda" → "art").
+func primeiroNome(razaoSocial string) string {
+	for _, palavra := range strings.Fields(razaoSocial) {
+		semAcento := strings.Map(func(r rune) rune {
+			if unicode.Is(unicode.Mn, r) {
+				return -1
+			}
+			return r
+		}, norm.NFD.String(palavra))
+		if limpa := strings.ToLower(semLetraNemNumero.ReplaceAllString(semAcento, "")); limpa != "" {
+			return limpa
+		}
+	}
+	return "empresa"
+}
+
+// SomenteDigitos tira tudo que não é dígito.
+func SomenteDigitos(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, s)
+}
+
+// CnpjValido confere os 14 dígitos e os dígitos verificadores (só dígitos; repetidos como 000... são inválidos).
+func CnpjValido(cnpj string) bool {
+	if len(cnpj) != 14 || strings.Count(cnpj, cnpj[:1]) == 14 {
+		return false
+	}
+	digito := func(n int) byte {
+		pesos := []int{6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2}[13-n:]
+		soma := 0
+		for i := 0; i < n; i++ {
+			soma += int(cnpj[i]-'0') * pesos[i]
+		}
+		resto := soma % 11
+		if resto < 2 {
+			return '0'
+		}
+		return byte('0' + 11 - resto)
+	}
+	return cnpj[12] == digito(12) && cnpj[13] == digito(13)
+}
+
+// formatarCnpj: 12.345.678/0001-95.
+func formatarCnpj(c string) string {
+	return c[0:2] + "." + c[2:5] + "." + c[5:8] + "/" + c[8:12] + "-" + c[12:14]
+}
+
+var (
+	errCnpjJaCadastrado = func(cnpj string) error {
+		return erros.Novo(erros.RegraDeNegocio, "EMPRESA.CNPJ_JA_CADASTRADO",
+			"Já existe uma empresa com o CNPJ "+formatarCnpj(cnpj)+".")
+	}
+	errCnpjInvalido = func(cnpj string) error {
+		return erros.Novo(erros.RegraDeNegocio, "EMPRESA.CNPJ_INVALIDO", "CNPJ inválido: "+cnpj)
+	}
+)

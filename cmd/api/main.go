@@ -18,6 +18,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
 func main() {
@@ -49,7 +50,14 @@ func rodar() error {
 		return err
 	}
 	deps := app.NovasDeps(cliente, r, emissor)
-	modulos := []app.Modulo{}
+	modPlataforma := plataforma.Novo(plataforma.Deps{
+		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
+	}, plataforma.Config{
+		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
+		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
+		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
+	})
+	modulos := []app.Modulo{modPlataforma}
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -60,6 +68,7 @@ func rodar() error {
 	publica := &http.Server{
 		Addr: ":" + cfg.Porta,
 		Handler: app.Handler(deps, app.Opcoes{
+			Conferencia: modPlataforma, RotaComSenhaProvisoria: modPlataforma.RotaComSenhaProvisoria,
 			OrigensDoCORS: cfg.OrigensDoCORS, TempoDaRequisicao: cfg.TempoDaRequisicao,
 		}, modulos...),
 		ReadHeaderTimeout: 10 * time.Second,

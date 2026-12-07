@@ -40,6 +40,21 @@ type Config struct {
 	OrigensDoCORS []string
 	// Tempo máximo de uma requisição (MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS, padrão 20, abaixo dos 30 s do front).
 	TempoDaRequisicao time.Duration
+
+	// Sessão de login (refresh token no cookie), iguais ao Java:
+	//   - ValidadeDaSessao (MODUL_AUTH_VALIDADE_DA_SESSAO, padrão 1h): parado mais que isso, entra de novo;
+	//   - DuracaoMaximaDaSessao (MODUL_AUTH_DURACAO_MAXIMA_DA_SESSAO, padrão 8h): teto desde o login;
+	//   - CaminhoDoCookie (MODUL_AUTH_COOKIE_PATH, padrão /api/auth; em dev, /auth);
+	//   - CookieSeguro (MODUL_AUTH_COOKIE_SECURE, padrão true; false só em dev sem https).
+	ValidadeDaSessao      time.Duration
+	DuracaoMaximaDaSessao time.Duration
+	CaminhoDoCookie       string
+	CookieSeguro          bool
+
+	// Token do POST /setup (MODUL_SETUP_TOKEN). Vazio = setup desligado.
+	TokenDeSetup string
+	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
+	GoogleClientID string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -57,6 +72,9 @@ func Carregar() (Config, error) {
 		Regiao:            texto("AWS_REGION", "sa-east-1"),
 		PrefixoDasTabelas: texto("MODUL_TABELA_PREFIXO", "modul-"),
 		OrigensDoCORS:     lista("MODUL_CORS_ALLOWED_ORIGINS"),
+		CaminhoDoCookie:   texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
+		TokenDeSetup:      os.Getenv("MODUL_SETUP_TOKEN"),
+		GoogleClientID:    texto("MODUL_GOOGLE_CLIENT_ID", ""),
 	}
 	var erros []error
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
@@ -65,6 +83,12 @@ func Carregar() (Config, error) {
 	segundos, err := inteiro("MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS", 20)
 	erros = append(erros, err)
 	c.TempoDaRequisicao = time.Duration(segundos) * time.Second
+	c.ValidadeDaSessao, err = duracao("MODUL_AUTH_VALIDADE_DA_SESSAO", time.Hour)
+	erros = append(erros, err)
+	c.DuracaoMaximaDaSessao, err = duracao("MODUL_AUTH_DURACAO_MAXIMA_DA_SESSAO", 8*time.Hour)
+	erros = append(erros, err)
+	c.CookieSeguro, err = booleano("MODUL_AUTH_COOKIE_SECURE", true)
+	erros = append(erros, err)
 	c.CriarTabelas, err = booleano("MODUL_CRIAR_TABELAS", c.EnderecoDoDynamo != "")
 	erros = append(erros, err)
 
@@ -94,6 +118,19 @@ func inteiro(nome string, padrao int) (int, error) {
 		return padrao, fmt.Errorf("%s deve ser um número inteiro positivo, não %q", nome, v)
 	}
 	return n, nil
+}
+
+// duracao lê "1h", "30m", "90s" (o mesmo formato do Spring para esses valores).
+func duracao(nome string, padrao time.Duration) (time.Duration, error) {
+	v := texto(nome, "")
+	if v == "" {
+		return padrao, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		return padrao, fmt.Errorf("%s deve ser uma duração positiva como 1h ou 30m, não %q", nome, v)
+	}
+	return d, nil
 }
 
 func booleano(nome string, padrao bool) (bool, error) {
