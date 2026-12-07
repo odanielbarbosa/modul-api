@@ -1,0 +1,108 @@
+# Roteiro da migração para Go + DynamoDB
+
+O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. Cada item vira um commit ou um PR e só é marcado quando tem teste passando. O plano completo, com a modelagem e os riscos, está em `propostas/PLANO-GO-DYNAMODB.md`.
+
+**Regra de ouro:** o front não muda. Mesma rota, mesmo JSON e mesmo `codigo` de erro. O gabarito são os snapshots `docs/openapi/*.json` do `modul-backend`.
+
+**Ordem:** primeiro o login funcionando de ponta a ponta, depois o resto aos poucos. Até a virada (fase 6) o Java continua atendendo a produção.
+
+## Decisões (06/12/2026)
+
+| Assunto | Decisão |
+|---|---|
+| Novidades no Java | Java só recebe correção. O saldo da Lia e as outras novidades ficam para depois da conversão, já em Go (ver "Depois da virada"). |
+| Console de operação e atividade | Ficam para depois da virada. Até lá, Beszel e logs do Docker. |
+| Gestão de clientes e leads | Ficam para depois da virada. |
+| Comprovantes e anexos | Continuam na VPS, num serviço compatível com S3 rodando no próprio compose. O código usa a API do S3, então ir para o S3 da AWS depois é só trocar o endereço. |
+| Backup | Continua onde está: o cron de backup da VPS. A pasta do DynamoDB Local e a do S3 local entram nele. |
+
+## Como portar uma rota
+
+1. Ler o controller e o serviço no Java e a operação no snapshot OpenAPI (request, response, códigos de erro).
+2. Escrever o teste do handler primeiro, com o JSON esperado igual ao do Java, incluindo os erros.
+3. Implementar `dominio` → `store` (DynamoDB, chaves por `dynamo.DaEmpresa`) → `http`.
+4. Teste de isolamento: usuário da empresa A pedindo id da empresa B recebe 404.
+5. `gofmt -l .`, `go vet ./...` e `go test ./...` limpos. Marcar aqui.
+
+## Fase 0: fundação ✅
+
+- [x] Config, logs, erros (ProblemDetail), relógio
+- [x] Cliente DynamoDB, chaves por empresa, criação de tabelas e TTL
+- [x] JWT compatível com o Java e o middleware de autenticação
+- [x] Roteador, middlewares, idempotência, travas, limite de tentativas, fila
+- [x] Saúde, métricas, testes de arquitetura, Dockerfile, compose e CI
+
+## Fase 1: acesso e empresas
+
+### 1a. Entrar no sistema (o mínimo para o front logar)
+- [ ] Tabela `plataforma`: empresa, usuário, e-mail único, sessão (refresh) com TTL
+- [ ] Conferência real do token (versão do usuário, usuário ativo, empresa ativa), no lugar do `auth.RecusaTudo`
+- [ ] `POST /setup`: cria o primeiro operador
+- [ ] `POST /auth/login`: BCrypt, limite de tentativas, cookie de sessão igual ao Java
+- [ ] `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/sair-de-todos`
+- [ ] `GET /auth/me`, `GET /auth/opcoes`, `GET /acessos/catalogo`
+- [ ] `POST /auth/trocar-senha` (inclui a senha provisória)
+- [ ] Rodar o front local apontando para o Go e entrar com usuário e operador
+
+### 1b. Cadastro e senha
+- [ ] Envio de e-mail pela fila (mesmo provedor do Java)
+- [ ] `POST /cadastro`, `POST /auth/confirmar-email`, `POST /auth/confirmar-email/reenviar`
+- [ ] `POST /esqueci-senha`, `POST /redefinir-senha`, `POST /primeiro-acesso`
+- [ ] `POST /auth/google`
+
+### 1c. Usuários, convites e pedidos
+- [ ] `GET/POST /usuarios`, `GET/PUT /usuarios/{id}`, `ativar`, `inativar`, `resetar-senha`
+- [ ] `GET /usuarios/administradores-por-empresa`
+- [ ] `GET/POST/DELETE /usuarios/convite`, `GET /convites/{token}`, `POST /convites/{token}/pedidos`
+- [ ] `GET /usuarios/pedidos`, `aprovar`, `recusar`
+
+### 1d. Empresas
+- [ ] `GET/POST /empresas`, `GET/PUT/DELETE /empresas/{id}` (exclusão em etapas)
+- [ ] `ativar`, `inativar`, `PUT /empresas/{id}/dominio`, `POST /empresas/{id}/administrador`
+- [ ] `POST /contratos` (aceite dos termos)
+
+## Fase 2: licenças, planos e módulos
+
+- [ ] `GET /modulos`, `GET /modulos/catalogo` ("Minhas licenças")
+- [ ] `GET/POST /empresas/{empresaId}/licencas`, `suspender`, `reativar`
+- [ ] `GET/PUT/DELETE /empresas/{empresaId}/plano`
+- [ ] `GET/POST /planos`, `GET/PUT/DELETE /planos/{id}`
+- [ ] `GET /plataforma/modulos`, `PUT /plataforma/modulos/{codigo}`
+- [ ] Bloqueio por módulo nas rotas (sem licença ativa → mesmo erro do Java)
+
+## Fase 3: Gestão Financeira
+
+- [ ] Serviço S3 local no compose e a interface de arquivos em `comum`
+- [ ] Categorias, contrapartes, obras e orçamento (CRUDs)
+- [ ] Lançamentos: avulso, parcelado, recorrente, editar, pagar, cancelar
+- [ ] Resumo da obra com total guardado na mesma transação e conferência noturna
+- [ ] Listagem com filtros e cursor, fluxo de caixa, por categoria, exportar CSV
+- [ ] Comprovantes (upload, download, excluir)
+- [ ] Avisos de vencimento (`/avisos/meu`) e a rotina diária
+
+## Fase 4: Gestão de Contratos
+
+- [ ] Contratos (CRUD, encerrar, renovar), anexos no S3 local e a rotina diária
+
+## Fase 5: Lia
+
+- [ ] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
+
+## Fase 6: virada
+
+- [ ] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local
+- [ ] Ensaio numa cópia do banco de produção
+- [ ] e2e do front contra o Go
+- [ ] Esconder no front as telas que ainda não existem no Go (operação, atividade, clientes, leads), para não mostrar erro
+- [ ] `docker-compose.prod.yml` com `dynamodb`, S3 local e `api`; backup e teste de restauração das duas pastas
+- [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar
+
+## Depois da virada (anotado para não esquecer)
+
+Um por vez, em Go:
+
+1. **Novidades que estavam no Java:** o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`), e o que mais tiver ficado parado.
+2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
+3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
+4. `POST /erros-front` (erros do front para o console).
+5. Estoque.
