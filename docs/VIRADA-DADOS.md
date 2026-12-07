@@ -79,27 +79,24 @@ DynamoDB nem do S3; precisa da pasta dos arquivos).
 
 ### Ordem
 
-1. **Ensaio** numa cópia do banco de produção (restaurar o dump num Postgres à parte, com a pasta de arquivos do
-   backup): rodar tudo abaixo e conferir o relatório. Anotar o tempo.
-2. Na janela: **parar o Java** (`docker compose stop app`), para ninguém escrever durante a cópia. O Postgres fica de
-   pé.
-3. Backup do Postgres e da pasta de arquivos (`deploy/backup/backup.sh` do Java).
-4. Compilar e levar o binário (na máquina de desenvolvimento):
-   `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o migrar ./cmd/migrar`, depois `scp migrar` para a VPS.
-5. `migrar --seco`: tem de sair com 0. Ler os avisos.
-6. Subir o DynamoDB e o S3 do Go **com as tabelas vazias** (a API ainda fora do Caddy; não rodar o `/setup`).
-7. `migrar`: tem de sair com 0. Guardar o relatório junto com o backup.
-8. Subir a API do Go, entrar com um usuário de verdade e conferir uma obra e um contrato. Trocar o `/api/*` no Caddy.
+1. **Ensaio** numa cópia do banco de produção: `deploy/virada/ensaio-copia-do-postgres.sh` restaura o último dump
+   no banco descartável `modul_ensaio_go`, e `deploy/virada/migrar.sh ensaio` copia dele. Conferir o relatório e
+   anotar o tempo.
+2. Na janela: **congelar o Java** (`deploy/virada/03-congelar-java.sh`), para ninguém escrever durante a cópia. O
+   Postgres fica de pé.
+3. Backup do Postgres e da pasta de arquivos (o `03-congelar-java.sh` já faz).
+4. `bash /opt/modul-api/deploy/virada/migrar.sh producao --seco`: tem de sair com 0. Ler os avisos.
+5. A pilha Go de pé **com as tabelas vazias** (`02-subir.sh`, a API ainda fora do Caddy; não rodar o `/setup`). Se o
+   ensaio gravou nela, `zerar-dados-go.sh` antes.
+6. `bash /opt/modul-api/deploy/virada/migrar.sh producao`: tem de sair com 0. O relatório fica em
+   `/var/lib/modul-backup/migrar-<data>.txt`.
+7. Entrar com um usuário de verdade e conferir uma obra e um contrato. Trocar o `/api/*` no Caddy
+   (`04-caddy-para-o-go.sh`).
 
-Na VPS o binário precisa enxergar o Postgres, o DynamoDB e o S3 (a rede do compose) e o volume dos arquivos. O jeito
-mais simples é um container de passagem, com as variáveis num arquivo `migrar.env` (comandos curtos, sem colar
-multilinha):
-
-```
-docker run --rm --network <rede-do-compose> --env-file migrar.env -v "$PWD/migrar:/migrar:ro" -v <volume-modul-arquivos>:/dados/arquivos:ro gcr.io/distroless/static /migrar --seco
-```
-
-(sem o `--seco` para a cópia; `MODUL_ARQUIVOS_DIR=/dados/arquivos` no `migrar.env`).
+O `/migrar` vem na imagem da API (não há binário para compilar e levar). O `migrar.sh` sobe um container de
+passagem com ele, ligado à rede interna do Go (DynamoDB e S3) e à do Java (Postgres), com o volume `modul-arquivos`
+só leitura. Monta o `DATABASE_URL` com o usuário e a senha do `.env` do Java num arquivo 600 apagado no fim (a senha
+não aparece no log) e repassa os outros argumentos (`--modulo`, `--empresa`). Sai com o código do `/migrar`.
 
 ### Tempo estimado
 

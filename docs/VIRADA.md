@@ -74,7 +74,8 @@ Sem tráfego e sem parar o Java, quantas vezes precisar:
 
 1. [VPS] `bash /opt/modul-api/deploy/virada/ensaio-copia-do-postgres.sh` — restaura o backup do Java mais recente
    (`/var/backups/modul/modul-*.dump.age`) num banco descartável `modul_ensaio_go`, no próprio `modul-postgres`.
-2. **Aqui entra o `cmd/migrar`**, lendo do `modul_ensaio_go` e gravando na pilha Go (DynamoDB e Garage), como manda
+2. [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh ensaio --seco` e depois [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh ensaio`
+   — o `/migrar` da imagem lendo do `modul_ensaio_go` e gravando na pilha Go (DynamoDB e Garage), como manda
    o [`VIRADA-DADOS.md`](VIRADA-DADOS.md). Anote quanto tempo levou.
 3. [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh` e a conferência própria do VIRADA-DADOS.md (contagem do
    Postgres × itens no DynamoDB, arquivos × objetos).
@@ -117,7 +118,8 @@ Aviso no ar, de preferência fora do horário comercial. Ordem:
 
 2. **Cópia final:**
    - [VPS] `bash /opt/modul-api/deploy/virada/zerar-dados-go.sh --confirmar` (tira o que sobrou do ensaio);
-   - o `cmd/migrar` lendo agora do banco de produção (parado para escrita), como no VIRADA-DADOS.md;
+   - [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh producao --seco` e depois [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh producao`
+     (o banco de produção, parado para escrita; tem de sair com 0, ver VIRADA-DADOS.md);
    - [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh` e a conferência do VIRADA-DADOS.md.
 
    > **VOLTAR ATRÁS (desistir aqui):** [VPS] `docker start modul-backend`
