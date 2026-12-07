@@ -52,8 +52,8 @@ Notas da 1a:
 - O limite de tentativas conta por janela fixa (o Java usa balde que reabastece aos poucos). Efeito parecido; o
   bloqueio solta de uma vez quando a janela vira.
 - Métrica `modul.auth.login` e eventos de segurança do login falho ficam para o console de operação (depois da virada).
-- O setup grava o contrato e as licenças na mesma transação (ligado na integração da fase 2). A cópia do Postgres precisa gravar a marca
-  `SISTEMA / META`, senão o `/setup` aceitaria rodar de novo.
+- O setup grava o contrato e as licenças na mesma transação (ligado na integração da fase 2). A cópia do Postgres grava a marca
+  `SISTEMA / META` (com `origem = "postgres"`), senão o `/setup` aceitaria rodar de novo ✅ (`cmd/migrar`).
 
 ### 1b. Cadastro e senha ✅
 - [x] Envio de e-mail pela fila (mesmo provedor do Java)
@@ -174,8 +174,9 @@ Ainda falta:
 2. **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário ainda não conferem `LimiteDeUsuarios`.
 3. **Exclusão da empresa (1d)**: registrar com `RegistrarLimpeza` a partição da empresa nas tabelas `licencas` e
    `financeiro` (e os arquivos dela no S3).
-4. **Cópia do Postgres (fase 6)**: `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
+4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar`, `docs/VIRADA-DADOS.md`): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
    `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
+   Licenças repetidas do mesmo módulo viram uma (`licencas.EscolherLicenca`: a vigente de validade mais longa).
 
 Notas da fase 2 (diferenças em relação ao Java):
 - **Uma licença por módulo e empresa.** O Java guarda várias (cada contrato cria as suas) e usa "a mais relevante".
@@ -331,13 +332,39 @@ Notas da 5:
 
 ## Fase 6: virada
 
-- [ ] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local
+- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`; como
+  rodar, o que fica de fora e como ler o relatório em `docs/VIRADA-DADOS.md`)
+  - Lê o Postgres numa transação só de leitura (modo plataforma do RLS), monta os itens com
+    `internal/<modulo>/migracao.go` (mesmas chaves, índices e resumos da API), grava com `Put` (rodar de novo não
+    duplica) e confere contagens por tipo e empresa e os totais do financeiro. Divergência sai com 1.
+  - Grava a marca `SISTEMA / META` (`origem = "postgres"`); recusa rodar se o `/setup` do Go já rodou.
+  - Não copia sessões, refresh tokens, links de senha e e-mail, filas e idempotência: todos entram de novo.
+    Leads, estoque, operação e auditoria ficam no Postgres até terem módulo no Go.
+  - Teste com o schema das migrações Flyway do Java (`cmd/migrar/testdata/flyway`, atualizar se o Java ganhar
+    migração nova), duas empresas e conferência pela API do Go.
 - [ ] Ensaio numa cópia do banco de produção
 - [ ] e2e do front contra o Go
 - [ ] Esconder no front as telas que ainda não existem no Go (operação, atividade, clientes, leads), para não mostrar erro
-- [ ] `docker-compose.prod.yml` com `dynamodb` (memória limitada), S3 local e `api`
-- [ ] Backup consistente do SQLite do DynamoDB Local e do S3 local no cron da VPS, mais a exportação em JSON das tabelas; teste de restauração
-- [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar
+- [x] `deploy/docker-compose.prod.yml` com `dynamodb` (memória limitada), S3 local e `api`; imagem publicada no GHCR pelo CI
+- [x] Backup consistente do SQLite do DynamoDB Local e do S3 local no cron da VPS, mais a exportação em JSON das tabelas (`cmd/exportar`); teste de restauração
+- [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar (scripts e passo a passo prontos em `docs/VIRADA.md`; falta executar na janela)
+
+Notas da 6 (produção, `docs/VIRADA.md`):
+- **Pilha na VPS** em `/opt/modul-api/deploy` (cópia de `deploy/`), `.env` em `/opt/modul-api/.env` (modo 600, criado
+  pelo `deploy/virada/01-criar-env.sh` a partir do `.env` do Java). Projeto compose `modul-api-prod`; containers
+  `modul-api`, `modul-dynamodb` e `modul-s3`; volumes `modul-api-dynamodb` e `modul-api-s3`. Nenhuma porta publicada: a
+  API entra na rede do Caddy do Java (`modul_modul-net`); DynamoDB e Garage numa rede interna sem internet.
+- **Imagem**: o CI publica `ghcr.io/odanielbarbosa/modul-api:<sha>` (e `latest`) na main. Leva dois binários: `/api`
+  (`/api saude` é o healthcheck: a imagem é distroless) e `/exportar`.
+- **Caddy**: sobreposição `deploy/caddy/caddy-go.yml` do compose do Java (só `modul-backend:8081` → `modul-api:8081`),
+  aplicada e desfeita por script, sem editar o arquivo do Java. Mudar o Caddyfile embutido em `configs:` exige
+  `--force-recreate` (o compose não recria o container só por isso).
+- **Backup** (`deploy/backup`): `.backup` do SQLite + `/exportar` + objetos do Garage num tar cifrado com age,
+  mesmo `offsite:` do Java, 03:30 UTC; teste de restauração numa pilha temporária sem internet aos domingos.
+  Testado de ponta a ponta localmente (backup, teste de restauração, restauração na pilha, troca e volta do Caddy).
+- **Não existe no Go** (o que quebra na virada, lista completa no VIRADA.md): `/operacao/*` do console técnico e
+  `GET /operacao/empresas` e `GET /operacao/assistente` da gestão; `POST /erros-front`, `POST /operacao/web-vitals`,
+  `POST /operacao/csp`, `/readyz`; `POST /operacao/backups` (o backup do Go só grava o resumo local).
 
 ## Depois da virada (anotado para não esquecer)
 
@@ -346,5 +373,6 @@ Um por vez, em Go:
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
 3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
-4. `POST /erros-front` (erros do front para o console).
-5. Estoque.
+4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
+5. **Caddy neste repositório** (hoje é uma sobreposição do compose do Java; ver `docs/VIRADA.md`, "Cuidado com o Caddy").
+6. Estoque.

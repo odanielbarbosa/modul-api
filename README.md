@@ -23,6 +23,26 @@ Para o front local (`ng serve` em :4200) usar o Go, rode a API com `MODUL_CORS_A
 
 Com `DYNAMODB_ENDPOINT` definido, as tabelas são criadas na subida (`MODUL_CRIAR_TABELAS=false` desliga).
 
+## Produção
+
+Na VPS, ao lado do Java até a virada: `deploy/docker-compose.prod.yml` (DynamoDB Local com memória limitada, Garage e
+a API, sem porta publicada; a API na rede do Caddy do Java). A imagem sai do CI na `main`:
+`ghcr.io/odanielbarbosa/modul-api:<sha>`. Segredos só em `/opt/modul-api/.env` (modelo em `deploy/.env.exemplo`).
+
+O passo a passo da virada (subir, ensaiar, trocar o Caddy, voltar atrás e o que ainda não existe no Go) está em
+[`docs/VIRADA.md`](docs/VIRADA.md); a cópia dos dados, em [`docs/VIRADA-DADOS.md`](docs/VIRADA-DADOS.md). Cada passo é
+um script curto em `deploy/virada/`.
+
+| Pasta | O que tem |
+|---|---|
+| `deploy/virada/` | `01-criar-env`, `02-subir` (também atualiza a versão), `conferir`, `ensaio-copia-do-postgres`, `zerar-dados-go`, `03-congelar-java`, `04-caddy-para-o-go`, `05-desligar-java` e o `VOLTAR-PARA-O-JAVA` |
+| `deploy/backup/` | `backup.sh` (SQLite consistente + JSON das tabelas + arquivos do Garage, age e rclone como o Java), `testar-restore.sh`, `restaurar.sh` e `instalar-cron.sh` |
+| `deploy/caddy/caddy-go.yml` | sobreposição do compose do Java que manda a `/api` para o Go |
+| `deploy/ferramentas/` | imagem auxiliar (sqlite3, rclone, curl, jq) construída na VPS |
+
+Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida
+./export` com `DYNAMODB_ENDPOINT` apontando para o banco; na VPS o backup usa o `/exportar` da imagem.
+
 ## Testes
 
 ```powershell
@@ -68,7 +88,8 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 ## Estrutura
 
 ```
-cmd/api                 main: config, servidores, desligamento gracioso
+cmd/api                 main: config, servidores, desligamento gracioso; "api saude" é o healthcheck
+cmd/exportar            exporta as tabelas em JSON (backup e ida para a AWS)
 internal/app            monta dependências, cadeia de middlewares e os módulos
 internal/comum/...      fundação compartilhada (sem regra de negócio)
   auth                  JWT e o middleware de autenticação
