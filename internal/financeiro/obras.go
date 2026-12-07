@@ -219,12 +219,17 @@ func (m *Modulo) listarObras(w http.ResponseWriter, r *http.Request) error {
 	if q.err != nil {
 		return q.err
 	}
-	situacao := ""
-	if strings.TrimSpace(situacaoTexto) != "" {
-		var err error
-		if situacao, err = situacaoDaObra(situacaoTexto); err != nil {
+	// Várias situações separadas por vírgula, como no Java (CONCLUIDA,CANCELADA = os encerrados).
+	situacoes := map[string]bool{}
+	for _, parte := range strings.Split(situacaoTexto, ",") {
+		if strings.TrimSpace(parte) == "" {
+			continue
+		}
+		s, err := situacaoDaObra(parte)
+		if err != nil {
 			return err
 		}
+		situacoes[s] = true
 	}
 	itens, err := m.doTipo(r.Context(), empresa(r), "OBRA#")
 	if err != nil {
@@ -240,7 +245,7 @@ func (m *Modulo) listarObras(w http.ResponseWriter, r *http.Request) error {
 			!strings.Contains(strings.ToLower(o.Cliente), busca) {
 			continue
 		}
-		if situacao != "" && o.Situacao != situacao {
+		if len(situacoes) > 0 && !situacoes[o.Situacao] {
 			continue
 		}
 		filtradas = append(filtradas, o)

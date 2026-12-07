@@ -334,7 +334,13 @@ func TestObrasResumoEOrcamento(t *testing.T) {
 	if pagina.Itens[0].Nome != "Reforma da Escola Municipal" {
 		t.Fatalf("ordem: %+v", pagina)
 	}
+	// várias separadas por vírgula, como o filtro "Encerrados" do front
+	a.ok(200, a.a, "GET", "/obras?situacao=CONCLUIDA,CANCELADA", "", &pagina)
+	if pagina.TotalItens != 1 || pagina.Itens[0].Nome != "Reforma da Escola Municipal" {
+		t.Fatalf("encerrados: %+v", pagina)
+	}
 	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=X", "")
+	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=CONCLUIDA,X", "")
 
 	// lançamentos da obra alimentam o resumo e o orçado × realizado
 	base := `"descricao":"x","dataVencimento":"2026-12-10","obraId":"` + o.ID + `"`

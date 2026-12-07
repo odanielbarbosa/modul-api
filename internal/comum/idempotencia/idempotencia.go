@@ -138,7 +138,11 @@ func (i *Idempotencia) Middleware(next http.Handler) http.Handler {
 				"Não foi possível ler o corpo da requisição."))
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(corpo))
+		// O que já foi lido volta na frente do resto do corpo: acima do limite (upload), a rota recebe tudo, sem idempotência.
+		r.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(corpo), r.Body), r.Body}
 		if len(corpo) > MaximoDoPedido {
 			next.ServeHTTP(w, r)
 			return
