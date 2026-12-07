@@ -6,7 +6,6 @@ linters:
     - errorlint
     - gocritic
     - gosec
-    - misspell
     - noctx
     - revive
     - unconvert

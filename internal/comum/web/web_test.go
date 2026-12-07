@@ -57,7 +57,7 @@ func TestRoteador404E405EmProblemDetail(t *testing.T) {
 func TestPadraoDaRotaParaOLog(t *testing.T) {
 	rt := NovoRoteador()
 	var visto string
-	rt.HandleFunc("GET /usuarios/{id}", func(w http.ResponseWriter, r *http.Request) error {
+	rt.HandleFunc("GET /usuarios/{id}", func(_ http.ResponseWriter, r *http.Request) error {
 		visto = Padrao(r.Context())
 		return nil
 	})
