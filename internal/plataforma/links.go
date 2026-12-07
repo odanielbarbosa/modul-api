@@ -100,7 +100,7 @@ func (m *Modulo) apagarLink(t tipoDeLink, hash string) types.TransactWriteItem {
 }
 
 // pedidoPendenteComEmail diz se há pedido de acesso (convite) esperando o gestor com este e-mail, em qualquer
-// empresa. Os marcadores PEDIDO_EMAIL#<email> / <id do pedido> existem enquanto o pedido está pendente.
+// empresa. Os marcadores PEDIDO_EMAIL#<email> / <id da empresa> (convites.go) existem enquanto o pedido está pendente.
 func (m *Modulo) pedidoPendenteComEmail(ctx context.Context, email string) (bool, error) {
 	out, err := m.c.API.Query(ctx, &dynamodb.QueryInput{
 		TableName:              aws.String(m.tabela),

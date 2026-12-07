@@ -102,12 +102,13 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("GET /acessos/catalogo", auth.Exigir(web.Handler(m.catalogoDeAcessos)))
 	rt.HandleFunc("POST /setup", m.setup)
 	m.rotasDoCadastro(rt)
+	m.rotasDeUsuarios(rt)
 }
 
 // RotasSemIdempotencia devolve os prefixos que não usam Idempotency-Key (no Java, @SemIdempotencia): no login e na
 // sessão, repetir a resposta guardada não gravaria o cookie de novo.
 func (m *Modulo) RotasSemIdempotencia() []string {
-	return []string{"/auth/", "/setup", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/primeiro-acesso"}
+	return []string{"/auth/", "/setup", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/primeiro-acesso", "/convites/"}
 }
 
 // RotaComSenhaProvisoria diz o que um token de senha provisória pode chamar (trocar a senha, ler o próprio usuário,

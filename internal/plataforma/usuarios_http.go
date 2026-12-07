@@ -1,0 +1,440 @@
+package plataforma
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/idempotencia"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+// CRUD de usuários (UsuarioController do Java). A empresa vem do token: o membro age só na própria empresa (usuário
+// de outra empresa = 404, como o RLS do Java); o operador da plataforma mira uma empresa com ?empresaId= (listar) ou
+// empresaId no corpo (criar), ou os outros operadores sem ela; ler exige EMPRESAS_VISUALIZAR, escrever
+// EMPRESAS_EDITAR.
+func (m *Modulo) rotasDeUsuarios(rt *web.Roteador) {
+	ver := auth.ExigirAcesso(acessoUsuariosVisualizar)
+	editar := auth.ExigirAcesso(acessoUsuariosEditar)
+	rt.Handle("GET /usuarios", ver(web.Handler(m.listarUsuarios)))
+	rt.Handle("POST /usuarios", editar(web.Handler(m.criarUsuario)))
+	rt.Handle("GET /usuarios/administradores-por-empresa",
+		auth.ExigirAcesso(acessoEmpresasVisualizar)(web.Handler(m.administradoresPorEmpresa)))
+	rt.Handle("GET /usuarios/{id}", ver(web.Handler(m.buscarUsuario)))
+	rt.Handle("PUT /usuarios/{id}", editar(web.Handler(m.editarUsuario)))
+	rt.Handle("POST /usuarios/{id}/inativar", editar(web.Handler(m.inativarUsuario)))
+	rt.Handle("POST /usuarios/{id}/ativar", editar(web.Handler(m.ativarUsuario)))
+	rt.Handle("POST /usuarios/{id}/resetar-senha", editar(web.Handler(m.resetarSenha)))
+	m.rotasDeConvites(rt, ver, editar)
+}
+
+var errSituacaoInvalida = errDadosInvalidos("DADOS_INVALIDOS", "Situação inválida. Use ATIVO ou INATIVO.")
+
+func errUsuarioNaoEncontrado(id string) error {
+	return erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO", "Usuário não encontrado: "+id)
+}
+
+// errParametroInvalido é o 400 do Spring para um parâmetro que não converte (UUID inválido no caminho ou na query).
+func errParametroInvalido(nome string) error {
+	return erros.Novo(erros.RequisicaoInvalida, "COMUM.REQUISICAO_INVALIDA", "Parâmetro inválido: "+nome+".")
+}
+
+// uuidDoTexto confere o formato do UUID (o Spring recusa antes do controller).
+func uuidDoTexto(nome, valor string) (string, error) {
+	id, err := uuid.Parse(strings.TrimSpace(valor))
+	if err != nil {
+		return "", errParametroInvalido(nome)
+	}
+	return id.String(), nil
+}
+
+// usuarioAlvo lê o usuário de uma rota por id. O membro só enxerga a própria empresa (o resto = 404); o operador
+// enxerga tudo e o chamador confere leitura e escrita.
+func (m *Modulo) usuarioAlvo(r *http.Request) (Usuario, chamador, error) {
+	quem, _ := auth.UsuarioDoContexto(r.Context())
+	ch := chamadorDe(quem)
+	id, err := uuidDoTexto("id", r.PathValue("id"))
+	if err != nil {
+		return Usuario{}, ch, err
+	}
+	u, existe, err := m.usuarios.buscar(r.Context(), id)
+	if err != nil {
+		return Usuario{}, ch, err
+	}
+	if !existe || (!ch.operador() && u.EmpresaID != ch.empresa) {
+		return Usuario{}, ch, errUsuarioNaoEncontrado(id)
+	}
+	return u, ch, nil
+}
+
+func (m *Modulo) buscarUsuario(w http.ResponseWriter, r *http.Request) error {
+	u, ch, err := m.usuarioAlvo(r)
+	if err != nil {
+		return err
+	}
+	if err := ch.exigirPodeVer(u.EmpresaID); err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doUsuario(u))
+}
+
+// listarUsuarios: ?situacao=ATIVO|INATIVO, ?busca= (nome ou e-mail, sem diferenciar maiúsculas), paginação e
+// ordenação por nome, email, situacao ou criadoEm.
+func (m *Modulo) listarUsuarios(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	ch := chamadorDe(quem)
+	q := r.URL.Query()
+	var alvo string
+	if ch.operador() && q.Get("empresaId") != "" {
+		var err error
+		if alvo, err = uuidDoTexto("empresaId", q.Get("empresaId")); err != nil {
+			return err
+		}
+	}
+	p, err := lerPaginacao(r, "nome,asc", "nome", "email", "situacao", "criadoEm")
+	if err != nil {
+		return err
+	}
+	var particao string
+	switch {
+	case !ch.operador():
+		particao = dynamo.DaEmpresa(quem.Empresa, "USUARIOS")
+	case alvo == "":
+		particao = dynamo.Global("OPERADORES")
+	default:
+		if err := ch.exigirPodeVer(alvo); err != nil {
+			return err
+		}
+		particao = dynamo.DaEmpresa(tenant.ParaOperador(uuid.MustParse(alvo)), "USUARIOS")
+	}
+	situacao := ""
+	if s := strings.TrimSpace(q.Get("situacao")); s != "" {
+		situacao = strings.ToUpper(s)
+		if situacao != UsuarioAtivo && situacao != UsuarioInativo {
+			return errSituacaoInvalida
+		}
+	}
+	busca := strings.ToLower(strings.TrimSpace(q.Get("busca")))
+	todos, err := m.usuarios.consultarIndice(ctx, particao)
+	if err != nil {
+		return err
+	}
+	var filtrados []Usuario
+	for _, u := range todos {
+		if situacao != "" && u.Situacao != situacao {
+			continue
+		}
+		if busca != "" && !strings.Contains(strings.ToLower(u.Nome), busca) && !strings.Contains(u.Email, busca) {
+			continue
+		}
+		filtrados = append(filtrados, u)
+	}
+	return web.JSON(w, http.StatusOK, paginar(filtrados, p, chaveDeOrdemDoUsuario,
+		func(u Usuario) string { return u.ID }, doUsuario))
+}
+
+func chaveDeOrdemDoUsuario(u Usuario, campo string) string {
+	switch campo {
+	case "email":
+		return u.Email
+	case "situacao":
+		return u.Situacao
+	case "criadoEm":
+		return strconv.FormatInt(u.CriadoEm+1e15, 10) // mesmo número de dígitos: ordem de texto = de número
+	}
+	return strings.ToLower(u.Nome)
+}
+
+type pedidoDeCriarUsuario struct {
+	EmpresaID *string  `json:"empresaId" validate:"omitnil,uuid" msg:"uuid:empresaId inválido"`
+	Nome      string   `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+	Email     string   `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+	Senha     string   `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
+	Acessos   []string `json:"acessos"`
+}
+
+// novoUsuario é o que se pede para criar (CriarUsuarioCommand do Java).
+type novoUsuario struct {
+	nome, email, senha string
+	acessos            []string
+	senhaProvisoria    bool
+	emailConfirmado    bool
+}
+
+// montarUsuario aplica as regras da criação (CriarUsuarioUseCase): quem pode criar onde, o que pode conceder,
+// empresa ativa, e-mail livre, acessos do catálogo. empresa vazia = operador. Não grava: o chamador põe os itens
+// (usuarios.itensParaCriar) na transação dele.
+//
+// O limite de usuários do plano (LimiteDeUsuarios) é do módulo de licenças: ainda não é conferido (fase 2).
+func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string, n novoUsuario) (Usuario, error) {
+	if err := ch.exigirPodeCriarEm(empresa); err != nil {
+		return Usuario{}, err
+	}
+	if err := ch.exigirPodeConceder(n.acessos); err != nil {
+		return Usuario{}, err
+	}
+	operador := empresa == ""
+	if !operador {
+		ativa, err := m.empresas.ativa(ctx, idDaEmpresa(empresa))
+		if err != nil {
+			return Usuario{}, err
+		}
+		if !ativa {
+			return Usuario{}, errDadosInvalidos("EMPRESA_INATIVA", "Empresa inexistente ou inativa.")
+		}
+	}
+	email, err := NormalizarEmail(n.email)
+	if err != nil {
+		return Usuario{}, err
+	}
+	if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
+		if err != nil {
+			return Usuario{}, err
+		}
+		return Usuario{}, errUsuarioJaExisteCom(email)
+	}
+	acessos, err := acessosValidados(n.acessos, operador)
+	if err != nil {
+		return Usuario{}, err
+	}
+	if err := exigirTamanhoMaximoDaSenha(n.senha); err != nil {
+		return Usuario{}, err
+	}
+	hash, err := m.senhas.codificar(n.senha)
+	if err != nil {
+		return Usuario{}, err
+	}
+	if strings.TrimSpace(n.nome) == "" {
+		return Usuario{}, errDadosInvalidos("DADOS_INVALIDOS", "Nome é obrigatório.")
+	}
+	agora := m.relogio.Agora().UnixMilli()
+	u := Usuario{
+		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa, Nome: strings.TrimSpace(n.nome), Email: email,
+		SenhaHash: hash, Acessos: acessos, Situacao: UsuarioAtivo, CriadoEm: agora, SenhaProvisoria: n.senhaProvisoria,
+	}
+	if operador {
+		u.Tipo = auth.TipoOperador
+	}
+	if n.emailConfirmado {
+		u.EmailConfirmadoEm = agora
+	}
+	return u, nil
+}
+
+// gravarUsuarioNovo grava o usuário (e os extras) numa transação; e-mail tomado no meio = 409.
+func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...types.TransactWriteItem) error {
+	itens, err := m.usuarios.itensParaCriar(u)
+	if err != nil {
+		return err
+	}
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	if i := indiceRecusado(err); i == 0 || i == 1 {
+		return errUsuarioJaExisteCom(u.Email)
+	}
+	return err
+}
+
+// criarUsuario: na empresa do token; empresaId no corpo só vale para o operador (EMPRESAS_EDITAR); o operador sem
+// empresaId cria outro operador. Senha definitiva, e-mail ainda não confirmado.
+func (m *Modulo) criarUsuario(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	var pedido pedidoDeCriarUsuario
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	ch := chamadorDe(quem)
+	alvo := ch.empresa
+	if pedido.EmpresaID != nil {
+		alvo = uuid.MustParse(*pedido.EmpresaID).String()
+	}
+	u, err := m.montarUsuario(ctx, ch, alvo, novoUsuario{nome: pedido.Nome, email: pedido.Email, senha: pedido.Senha,
+		acessos: pedido.Acessos})
+	if err != nil {
+		return err
+	}
+	if err := m.gravarUsuarioNovo(ctx, u); err != nil {
+		return err
+	}
+	w.Header().Set("Location", "/usuarios/"+u.ID)
+	return web.JSON(w, http.StatusCreated, doUsuario(u))
+}
+
+type pedidoDeEditarUsuario struct {
+	Nome    string   `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+	Acessos []string `json:"acessos"`
+	Versao  *int64   `json:"versao"`
+}
+
+// editarUsuario: nome e acessos (o e-mail é o login, não muda aqui); versao = trava otimista.
+func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
+	var pedido pedidoDeEditarUsuario
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	u, ch, err := m.usuarioAlvo(r)
+	if err != nil {
+		return err
+	}
+	if err := ch.exigirPodeGerenciar(u); err != nil {
+		return err
+	}
+	if err := ch.exigirPodeConceder(pedido.Acessos); err != nil {
+		return err
+	}
+	if pedido.Versao != nil && *pedido.Versao != u.Versao {
+		return erros.VersaoDesatualizada
+	}
+	acessos, err := acessosValidados(pedido.Acessos, u.Operador())
+	if err != nil {
+		return err
+	}
+	depois := u
+	depois.Nome, depois.Acessos = strings.TrimSpace(pedido.Nome), acessos
+	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doUsuario(salvo))
+}
+
+// inativarUsuario: não entra mais e todas as sessões caem.
+func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
+	u, ch, err := m.usuarioAlvo(r)
+	if err != nil {
+		return err
+	}
+	if err := ch.exigirPodeGerenciar(u); err != nil {
+		return err
+	}
+	depois := u
+	depois.Situacao = UsuarioInativo
+	depois.GeracaoDeSessoes++
+	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doUsuario(salvo))
+}
+
+// ativarUsuario. O limite de usuários do plano (licenças) ainda não é conferido aqui (fase 2).
+func (m *Modulo) ativarUsuario(w http.ResponseWriter, r *http.Request) error {
+	u, ch, err := m.usuarioAlvo(r)
+	if err != nil {
+		return err
+	}
+	if err := ch.exigirPodeAlterar(u.EmpresaID); err != nil {
+		return err
+	}
+	depois := u
+	depois.Situacao = UsuarioAtivo
+	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doUsuario(salvo))
+}
+
+type respostaDoReset struct {
+	UsuarioID       string `json:"usuarioId"`
+	Email           string `json:"email"`
+	SenhaProvisoria string `json:"senhaProvisoria"`
+}
+
+// resetarSenha gera uma senha provisória (9 bytes em base64url, como o Java), devolvida uma vez; as sessões caem e
+// o usuário troca a senha no próximo login.
+func (m *Modulo) resetarSenha(w http.ResponseWriter, r *http.Request) error {
+	u, ch, err := m.usuarioAlvo(r)
+	if err != nil {
+		return err
+	}
+	if err := ch.exigirPodeGerenciar(u); err != nil {
+		return err
+	}
+	b := make([]byte, 9)
+	_, _ = rand.Read(b)
+	senha := base64.RawURLEncoding.EncodeToString(b)
+	hash, err := m.senhas.codificar(senha)
+	if err != nil {
+		return err
+	}
+	depois := u
+	depois.SenhaHash, depois.SenhaProvisoria = hash, true
+	depois.GeracaoDeSessoes++
+	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	if err != nil {
+		return err
+	}
+	idempotencia.MarcarSensivel(r.Context())
+	return web.JSON(w, http.StatusOK, respostaDoReset{UsuarioID: salvo.ID, Email: salvo.Email, SenhaProvisoria: senha})
+}
+
+type administradoresDaEmpresa struct {
+	EmpresaID             string `json:"empresaId"`
+	AdministradoresAtivos int64  `json:"administradoresAtivos"`
+	SemAdministrador      bool   `json:"semAdministrador"`
+}
+
+const maximoDeEmpresas = 100
+
+// administradoresPorEmpresa: quantos usuários ATIVOS com USUARIOS_EDITAR cada empresa tem, na ordem pedida (o
+// "sem administrador" da lista de Empresas do operador). empresaIds separados por vírgula ou repetidos.
+func (m *Modulo) administradoresPorEmpresa(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	if !chamadorDe(quem).operadorPlataforma() {
+		return errAcessoNegado("ACESSO_NEGADO", "Apenas o operador da plataforma consulta outras empresas.")
+	}
+	valores, informado := r.URL.Query()["empresaIds"]
+	if !informado {
+		return erros.Novo(erros.RequisicaoInvalida, "COMUM.REQUISICAO_INVALIDA", "Parâmetro obrigatório ausente: empresaIds.")
+	}
+	var ids []string
+	vistos := map[string]bool{}
+	for _, valor := range valores {
+		for _, parte := range strings.Split(valor, ",") {
+			if strings.TrimSpace(parte) == "" {
+				continue
+			}
+			id, err := uuidDoTexto("empresaIds", parte)
+			if err != nil {
+				return err
+			}
+			if !vistos[id] {
+				vistos[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 || len(ids) > maximoDeEmpresas {
+		return errDadosInvalidos("DADOS_INVALIDOS", "Informe de 1 a 100 empresas (empresaIds).")
+	}
+	resposta := make([]administradoresDaEmpresa, 0, len(ids))
+	for _, id := range ids {
+		usuarios, err := m.usuarios.daEmpresa(ctx, tenant.ParaOperador(uuid.MustParse(id)))
+		if err != nil {
+			return err
+		}
+		var ativos int64
+		for _, u := range usuarios {
+			if u.Ativo() && contem(u.Acessos, acessoUsuariosEditar) {
+				ativos++
+			}
+		}
+		resposta = append(resposta, administradoresDaEmpresa{EmpresaID: id, AdministradoresAtivos: ativos,
+			SemAdministrador: ativos == 0})
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}

@@ -78,11 +78,31 @@ Notas da 1b:
   são conferidos antes (no Java é tudo numa transação).
 - Métrica e evento de segurança do login pelo Google ficam para o console de operação.
 
-### 1c. Usuários, convites e pedidos
-- [ ] `GET/POST /usuarios`, `GET/PUT /usuarios/{id}`, `ativar`, `inativar`, `resetar-senha`
-- [ ] `GET /usuarios/administradores-por-empresa`
-- [ ] `GET/POST/DELETE /usuarios/convite`, `GET /convites/{token}`, `POST /convites/{token}/pedidos`
-- [ ] `GET /usuarios/pedidos`, `aprovar`, `recusar`
+### 1c. Usuários, convites e pedidos ✅
+- [x] `GET/POST /usuarios`, `GET/PUT /usuarios/{id}`, `ativar`, `inativar`, `resetar-senha`
+- [x] `GET /usuarios/administradores-por-empresa`
+- [x] `GET/POST/DELETE /usuarios/convite`, `GET /convites/{token}`, `POST /convites/{token}/pedidos`
+- [x] `GET /usuarios/pedidos`, `aprovar`, `recusar`
+
+Notas da 1c:
+- Isolamento: o membro que pede usuário de outra empresa (ou um operador) recebe 404 `USUARIO_NAO_ENCONTRADO`, como o
+  RLS do Java; o operador recebe os 403 do `Chamador` (`USUARIO_DE_OUTRA_EMPRESA`, `USUARIO_COM_MAIS_ACESSOS`...).
+- A lista de usuários lê a partição inteira da empresa no GSI1 e filtra, ordena e pagina em memória (mesmos
+  parâmetros e erros `COMUM.PARAMETRO_INVALIDO` do Java). Serve para dezenas/centenas de usuários por empresa. A busca
+  é "contém" simples (no Java, `%` e `_` digitados viram curinga do LIKE). Ordem por `nome` ignora maiúsculas.
+- `administradores-por-empresa` faz uma consulta por empresa pedida (até 100).
+- UUID inválido no caminho ou na query: 400 `COMUM.REQUISICAO_INVALIDA` com mensagem nossa (no Java é o texto do
+  Spring).
+- Toda edição sobe a `versao` do usuário (no Java só quando algo muda de fato) e derruba o token atual dele.
+- **Licenças (fase 2):** o limite de usuários do plano (criar, ativar, aprovar → 422 `LIMITE_DE_USUARIOS`) não é
+  conferido. Os acessos padrão do pedido aprovado sem `acessos` são VISUALIZAR de todos os módulos licenciáveis que o
+  gestor tem (no Java, só os licenciados para a empresa hoje). Módulo desligado pelo operador também não existe ainda
+  (o Java preserva os acessos dele na edição).
+- Convite: `EMPRESA#<id> / CONVITE` (um ativo por empresa) + `CONVITE#<hash>` apontando para a empresa; desativado,
+  some na hora (o Java guarda o inativo por 90 dias). Pedido: `EMPRESA#<id> / PEDIDO#<id>`, decidido com TTL de 90
+  dias, e o marcador `PEDIDO_EMAIL#<email> / <empresa>` enquanto pendente (usado também pelo `/auth/google`).
+- Limite `convite` (30 em 10 min por IP e rota) em `GET /convites/{token}` e `POST /convites/{token}/pedidos`, como
+  o Java.
 
 ### 1d. Empresas
 - [ ] `GET/POST /empresas`, `GET/PUT/DELETE /empresas/{id}` (exclusão em etapas)
