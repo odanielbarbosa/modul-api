@@ -32,6 +32,10 @@ import (
 )
 
 func main() {
+	// "api saude": o healthcheck do container (ver saude.go).
+	if len(os.Args) == 2 && os.Args[1] == "saude" {
+		os.Exit(saude())
+	}
 	if err := rodar(); err != nil {
 		slog.Error("a API parou com erro", "erro", err.Error())
 		os.Exit(1)
