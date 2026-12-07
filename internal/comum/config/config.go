@@ -80,6 +80,10 @@ type Config struct {
 	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
+	// Fonte do acumulado dos índices da Gestão de Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
+	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
+	FonteDosIndices string
+	URLDosIndices   string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -105,6 +109,8 @@ func Carregar() (Config, error) {
 		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
 		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
 		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
+		FonteDosIndices:   texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
+		URLDosIndices:     texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error

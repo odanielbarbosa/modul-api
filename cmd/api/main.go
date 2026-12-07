@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -22,6 +23,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
@@ -87,7 +89,13 @@ func rodar() error {
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
 		Correio: correioPelaFila{deps.Fila},
 	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
+	modContratos := contratos.Novo(contratos.Deps{
+		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
+		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma}, Financeiro: modFinanceiro,
+	}, contratos.Config{URLDoApp: cfg.URLDoApp, FonteDosIndices: cfg.FonteDosIndices, URLDosIndices: cfg.URLDosIndices})
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
+	modulos = append(modulos, modContratos)
+	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -119,6 +127,7 @@ func rodar() error {
 	go deps.Fila.Rodar(ctx, 5*time.Second)
 	go modPlataforma.RodarExclusoes(ctx, deps.Travas, 30*time.Second)
 	modFinanceiro.Rodar(ctx)
+	modContratos.Rodar(ctx)
 
 	falhas := make(chan error, 2)
 	for _, s := range []*http.Server{publica, gestao} {
@@ -195,4 +204,27 @@ type correioPelaFila struct{ f *fila.Fila }
 
 func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string) error {
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
+}
+
+// usuariosDosContratos dá à Gestão de Contratos o nome do autor de uma alteração e os destinatários dos avisos.
+type usuariosDosContratos struct{ p *plataforma.Modulo }
+
+func (a usuariosDosContratos) Nome(ctx context.Context, id string) (string, bool, error) {
+	u, ok, err := a.p.BuscarUsuario(ctx, id)
+	return u.Nome, ok, err
+}
+
+func (a usuariosDosContratos) EmailsAtivosComAcesso(ctx context.Context, empresa tenant.EmpresaID, acesso string) ([]string, error) {
+	usuarios, err := a.p.UsuariosDaEmpresa(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
+	var emails []string
+	for _, u := range usuarios {
+		if u.Situacao == plataforma.UsuarioAtivo && slices.Contains(u.Acessos, acesso) {
+			emails = append(emails, u.Email)
+		}
+	}
+	slices.Sort(emails)
+	return emails, nil
 }
