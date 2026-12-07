@@ -58,7 +58,9 @@ senha_dsn=${senha_dsn//\'/\\\'}
 } > "$ARQ_ENV"
 
 docker rm -f "$NOME" > /dev/null 2>&1 || true
-docker create --name "$NOME" --network "$REDE_INTERNA" --env-file "$ARQ_ENV" \
+# Como root: os arquivos do Java só o usuário dele lê (o nonroot da imagem leva "permission denied"). A pasta vai só
+# leitura e o container é de passagem.
+docker create --name "$NOME" --user 0:0 --network "$REDE_INTERNA" --env-file "$ARQ_ENV" \
 	-v "$VOLUME_ARQUIVOS":/dados/arquivos:ro --entrypoint /migrar "$IMAGEM" "$@" > /dev/null
 docker network connect "$REDE_JAVA" "$NOME"
 
