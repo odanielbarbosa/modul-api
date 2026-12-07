@@ -76,7 +76,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | lançamentos, contrapartes, obras, comprovantes (metadados) | por mês, por obra, por categoria |
 | `estoque` | locais da empresa | produtos, movimentações | saldo por produto e local |
-| `contratos` | itens e cláusulas do contrato | contratos, anexos (metadados) | vencendo no mês |
+| `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `leads` | etapas do funil | leads, interações | quantidade por etapa |
 | `cognitivo` | — | pedidos à Lia | saldo do mês |
 

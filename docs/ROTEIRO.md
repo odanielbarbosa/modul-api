@@ -257,9 +257,49 @@ Notas da 3 (arquivos):
 - Testes: `comum/arquivostest` sobe o mesmo Garage via testcontainers (`S3_TESTE_ENDPOINT` usa um já rodando).
 - Backup: a pasta do volume `s3_data` entra no cron da VPS junto com a do DynamoDB.
 
-## Fase 4: Gestão de Contratos
+## Fase 4: Gestão de Contratos ✅
 
-- [ ] Contratos (CRUD, encerrar, renovar), anexos no S3 local e a rotina diária
+- [x] Contratos: `GET/POST /gestao-contratos/contratos` (filtros e página), `GET/PUT/DELETE /{id}`, `encerrar`, `renovar`
+- [x] Reajuste (`GET /{id}/reajuste` com a sugestão do índice acumulado, `POST /reajustes`), `POST /aditivos`,
+  `GET /alteracoes` (histórico)
+- [x] Anexos em PDF no S3 local: `GET/POST /{id}/anexos`, `GET/DELETE /{id}/anexos/{anexoId}` (até 20, 10 MB)
+- [x] Ligação com a Gestão Financeira: obra conferida, `GET/POST /{id}/lancamentos` (parcelas no financeiro) e
+  cancelar as contas futuras ao encerrar, pelo `internal/financeiro/api`
+- [x] Rotina diária (7h de São Paulo, com trava): renovação automática, aviso de vencimento e aviso de reajuste por
+  e-mail pela fila; destinatários pela plataforma (ativos com `CONTRATOS_EDITAR` + o e-mail de aviso do contrato)
+- [x] Licença `CONTRATOS` pelo `internal/licencas/api`, limpeza na exclusão da empresa, tudo ligado no `cmd/api/main.go`
+
+Notas da 4 (módulo `internal/contratos`, tabela `contratos`):
+- **Chaves** (partição `EMPRESA#<id>`): `CONTRATO#<id>` (a parte e o último aviso enviado vão dentro do item),
+  `ALTERACAO#<contrato>#<criadoEm>#<id>` (histórico em ordem), `ANEXO#<contrato>#<id>` (metadado; o PDF fica no S3
+  em `<empresa>/contratos/<id>`), `ANEXOS#<contrato>` (contador: o limite de 20 é condição da transação) e
+  `SEQ#CONTRATO` (o número sem buraco, na mesma transação do contrato novo).
+- **GSI1 esparso** da rotina: chave global `CONTRATOS#ROTINA`, ordenada por `<empresa>#<contrato>`; só os contratos
+  abertos com data de fim ou com valor e índice de reajuste. Encerrar tira o contrato do índice.
+- **Financeiro**: o contratos só importa `internal/financeiro/api` (`NomeDaObra`, `LancarParcelasDoContrato`,
+  `LancamentosDoContrato`, `CancelarContasDoContratoDepoisDe`), implementado em `internal/financeiro/contratos.go`
+  (as contas guardam `contratoId`; a listagem aceita o filtro `contratoId`). Sem a licença da Gestão Financeira,
+  as contas vêm zeradas e lançar dá 422 `CONTRATOS.FINANCEIRO_INDISPONIVEL`, como no Java.
+- **Índices**: série do Banco Central (SGS 433/189/188), 5 s de prazo, cache de 12 h (falha: 10 min);
+  `MODUL_CONTRATOS_INDICES_FONTE=exemplo` usa a série fixa (testes e dev sem rede). O acumulado segue o
+  `BigDecimal` do Java (DECIMAL64, arredondado a 2 casas).
+- **Dinheiro e percentual** em inteiros (centavos; percentual × 10⁴); a leitura do JSON imita o `BigDecimal`
+  (`@Digits`, escala, `toPlainString`) para dar os mesmos erros e o mesmo texto.
+
+Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em casos de borda):
+- Os e-mails da rotina vão para a fila na mesma transação do contrato (um contrato por vez; no Java, uma transação
+  por empresa). Um conflito de versão com uma edição no mesmo instante pula o contrato até o dia seguinte.
+- O filtro "vence em até 365 dias" da rotina é feito em memória sobre o GSI esparso.
+- Encerrar com `cancelarContasFuturas` cancela as contas no financeiro depois de gravar o contrato, não na mesma
+  transação (são tabelas de módulos diferentes).
+- Lançar no financeiro usa trava (do DynamoDB, entre cópias, e local, dentro da cópia) no lugar do
+  `SELECT ... FOR UPDATE`: espera até 10 s e depois responde 409 `COMUM.CONFLITO`.
+- A listagem lê os contratos da empresa e filtra, ordena e pagina em memória (o volume por empresa é pequeno).
+- O 413 do anexo acima de 10 MB sai depois de conferir o contrato (no Spring, antes do controller).
+- A versão só sobe quando o contrato muda (como o JPA); `PUT` igual não grava. Instantes com precisão de
+  milissegundos.
+- Fora desta fase: a demonstração (`DemonstracaoDaGestaoDeContratos`) e as ações/ajudas da Lia sobre contratos
+  (fase 5).
 
 ## Fase 5: Lia
 
