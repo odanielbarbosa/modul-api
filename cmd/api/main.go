@@ -18,6 +18,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -58,6 +59,13 @@ func rodar() error {
 		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
 	})
 	modulos := []app.Modulo{modPlataforma}
+	// Licenças, planos e módulos ligados. Sem Empresas até a plataforma ter a api (ver o roteiro, fase 2).
+	modLicencas, err := licencas.Novo(licencas.Deps{Dynamo: cliente, Relogio: r},
+		licencas.Config{DesligadosPorAmbiente: cfg.ModulosDesligados})
+	if err != nil {
+		return err
+	}
+	modulos = append(modulos, modLicencas)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
