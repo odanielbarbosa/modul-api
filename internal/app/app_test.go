@@ -78,3 +78,15 @@ func TestGestao(t *testing.T) {
 		}
 	}
 }
+
+// As sondas do Java também na API pública, sem token (o Caddy expõe como /api/livez e /api/readyz).
+func TestSondasNaApiPublica(t *testing.T) {
+	_, h, _ := montar(t)
+	for _, caminho := range []string{"/livez", "/readyz"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", caminho, nil))
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"UP"`) {
+			t.Errorf("%s: %d %.200s", caminho, rec.Code, rec.Body.String())
+		}
+	}
+}

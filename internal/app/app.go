@@ -73,6 +73,10 @@ func Tabelas(modulos ...Modulo) []dynamo.DefinicaoDeTabela {
 // de pânico, tempo limite, CORS, autenticação, idempotência e o roteador.
 func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 	rt := web.NovoRoteador()
+	// As sondas do Java na porta pública (/api/livez e /api/readyz pelo Caddy): o teste do deploy, o vigia externo e o
+	// aviso de conexão do front usam.
+	rt.Handle("GET /livez", http.HandlerFunc(vivo))
+	rt.Handle("GET /readyz", pronto(d))
 	for _, m := range modulos {
 		m.Rotas(rt)
 	}
@@ -107,10 +111,20 @@ func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 //   - GET /metrics: Prometheus.
 func HandlerDeGestao(d Deps) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /saude", func(w http.ResponseWriter, _ *http.Request) {
-		_ = web.JSON(w, http.StatusOK, map[string]string{"status": "UP"})
-	})
-	mux.HandleFunc("GET /saude/pronto", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /saude", vivo)
+	mux.Handle("GET /saude/pronto", pronto(d))
+	mux.Handle("GET /metrics", d.Metricas.Handler())
+	return mux
+}
+
+// vivo responde que o processo está de pé (liveness).
+func vivo(w http.ResponseWriter, _ *http.Request) {
+	_ = web.JSON(w, http.StatusOK, map[string]string{"status": "UP"})
+}
+
+// pronto responde se o banco atende (readiness): 503 quando não.
+func pronto(d Deps) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancelar := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancelar()
 		_, err := d.Dynamo.API.DescribeTable(ctx, &dynamodb.DescribeTableInput{
@@ -122,6 +136,4 @@ func HandlerDeGestao(d Deps) http.Handler {
 		}
 		_ = web.JSON(w, http.StatusOK, map[string]string{"status": "UP"})
 	})
-	mux.Handle("GET /metrics", d.Metricas.Handler())
-	return mux
 }
