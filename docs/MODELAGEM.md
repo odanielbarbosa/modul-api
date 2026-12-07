@@ -1,0 +1,100 @@
+# Modelagem no DynamoDB
+
+Como os dados ficam guardados no DynamoDB. Vale para todo módulo novo e para cada rota portada do Java. Decidido com o dono em 07/12/2026.
+
+**Ideia central:** modelar pelo jeito do DynamoDB, não copiar as tabelas do Postgres. Nada de junção entre tabelas. Cada tela lê os dados de que precisa com uma consulta só, na partição da empresa.
+
+## As quatro regras
+
+### 1. Pequeno, com limite e lido junto: fica dentro do item
+
+Listas e objetos que têm tamanho limitado e são sempre lidos com o dono ficam dentro do mesmo item, como atributos aninhados (lista ou mapa).
+
+Exemplos:
+- os acessos do usuário;
+- os dados e configurações da empresa e os módulos contratados;
+- as etapas do funil de leads;
+- as parcelas de um lançamento parcelado (até umas dezenas);
+- os itens de um contrato.
+
+Pergunta de controle: **isso passa de algumas centenas de entradas na vida da empresa?** Se sim, não vai para dentro do item (regra 2).
+
+Os limites que mandam aqui:
+- Um item tem no máximo **400 KB**.
+- A gravação é cobrada pelo tamanho do item inteiro: 1 unidade a cada 1 KB. Mudar um campo de um item de 100 KB custa 100 unidades.
+- Mire em itens de **até ~10 KB**.
+
+### 2. O que cresce sem fim: vários itens na partição da empresa
+
+Lançamentos, movimentações de estoque, leads, histórico, anexos, eventos e qualquer coisa que só aumenta viram **um item cada**, todos debaixo da chave da empresa. A ordem vem da SK.
+
+```
+PK = EMPRESA#<empresa>        SK = LANC#2026-12-05#<id>
+PK = EMPRESA#<empresa>        SK = LANC#2026-12-07#<id>
+PK = EMPRESA#<empresa>        SK = CATEGORIA#<id>
+```
+
+- "Lançamentos de dezembro" é uma `Query` com `begins_with(SK, "LANC#2026-12")`, sem junção nenhuma.
+- A SK começa pelo tipo e depois pelo que ordena a lista mais usada da tela (data, nome).
+- Os outros jeitos de buscar (por vencimento, por cliente, por situação) viram GSIs.
+- A chave é sempre montada por `dynamo.DaEmpresa`, nunca à mão (o teste de arquitetura cobra).
+
+### 3. Duplicar em vez de relacionar
+
+O item guarda a **cópia** do que a tela mostra de outra entidade, não só o id. O lançamento leva `categoriaId` **e** `categoriaNome`; o lead leva o nome do responsável.
+
+- Ler é o tempo todo e renomear é raro. A cópia evita a segunda leitura.
+- Quando a origem muda (renomeou a categoria), o módulo publica um evento na fila e um consumidor atualiza as cópias aos poucos. A tela pode mostrar o nome antigo por alguns segundos, e tudo bem.
+- Entre módulos é igual: o módulo dono publica um evento ("contrato assinado") e quem precisa guarda a sua cópia. Um módulo **nunca** lê a tabela de outro (o teste de fronteira cobra).
+
+### 4. Totais calculados na gravação
+
+O DynamoDB não tem `SUM`, `COUNT` nem `GROUP BY`. Todo total que a tela mostra fica num **item de resumo**, atualizado na mesma transação que grava o dado:
+
+```
+PK = EMPRESA#<empresa>        SK = RESUMO#2026-12
+  receitas, despesas, porCategoria{...}, quantidade
+```
+
+- A atualização usa `ADD`, que soma de forma atômica e não perde valor com duas gravações ao mesmo tempo.
+- Lançar, editar, pagar ou cancelar = gravar o item + ajustar o resumo, numa `Transacao`.
+- Uma rotina noturna recalcula os resumos a partir dos itens e corrige divergências (rede de segurança).
+
+## Filtros e relatórios
+
+- **Filtros que a tela sempre oferece** (período, situação, vencimento): GSI, com a chave começando pela empresa (`EMPRESA#<e>#VENC` + data). Cada tabela aceita até 20 GSIs, mas cada GSI cobra de novo a cada gravação, então use só os necessários.
+- **Filtros livres e combinados** (categoria X do cliente Y acima de R$ 1.000): o Go lê o período da partição da empresa e filtra em memória. Para empresas pequenas e médias são poucos milhares de itens, então é rápido.
+- **Paginação:** sempre com cursor (`LastEvaluatedKey`), nunca com página por número.
+- **BI pesado e relatório entre empresas:** fora do DynamoDB, numa exportação. Não é coisa de agora.
+
+## Tabelas
+
+Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção completa e TTL no atributo `expiraEm` (`dynamo.DefinicaoDeTabela`).
+
+| Tabela | Dentro do item | Itens na partição da empresa | Resumos |
+|---|---|---|---|
+| `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
+| `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | lançamentos, contrapartes, obras, comprovantes (metadados) | por mês, por obra, por categoria |
+| `estoque` | locais da empresa | produtos, movimentações | saldo por produto e local |
+| `contratos` | itens e cláusulas do contrato | contratos, anexos (metadados) | vencendo no mês |
+| `leads` | etapas do funil | leads, interações | quantidade por etapa |
+| `cognitivo` | — | pedidos à Lia | saldo do mês |
+
+Os arquivos (comprovantes, anexos) ficam no S3 local. O DynamoDB guarda só o caminho e os metadados.
+
+## Antes de portar uma tela, responda
+
+1. Quais consultas a tela faz? Cada uma tem que ser uma `GetItem` ou uma `Query` (na tabela ou num GSI). `Scan` só em rotina de manutenção.
+2. O que fica dentro do item, e o que vira item próprio? (Regras 1 e 2.)
+3. Que nomes de outra entidade a tela mostra? Copie-os. (Regra 3.)
+4. Que totais a tela mostra? Crie o item de resumo. (Regra 4.)
+5. Teste de isolamento: a empresa A pedindo o id da empresa B recebe 404.
+
+## DynamoDB Local em produção
+
+O dono decidiu usar o DynamoDB Local na VPS também em produção, por enquanto, sem contratar a AWS. Cuidados que isso exige:
+
+- **Ele não é feito para produção:** é um processo só e grava num arquivo SQLite (`shared-local-instance.db`, no volume `dynamodb_data`). Não tem backup nativo nem réplica.
+- **Backup:** cópia consistente do arquivo SQLite (`sqlite3 ... ".backup"` num container auxiliar, sem parar o banco) no cron de backup da VPS, mais uma exportação em JSON das tabelas pelo próprio Go, que serve também para uma futura ida para a AWS. Testar a restauração.
+- **Memória:** limitar o Java dele (`-Xmx`) e o container. O volume de dados de hoje cabe com folga.
+- **Ir para a AWS depois** não muda o código: basta esvaziar `DYNAMODB_ENDPOINT` e importar a exportação. Esta modelagem já é a que sai barata lá.
