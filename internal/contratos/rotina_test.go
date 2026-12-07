@@ -167,7 +167,7 @@ func TestBancoCentral(t *testing.T) {
 	if chamadas.Load() != 1 {
 		t.Fatalf("sem cache: %d", chamadas.Load())
 	}
-	if _, ok := s.VariacoesMensais(ctx, OUTRO_SEM_SERIE, novaData(2025, 1, 1), novaData(2026, 11, 1)); ok {
+	if _, ok := s.VariacoesMensais(ctx, Outro, novaData(2025, 1, 1), novaData(2026, 11, 1)); ok {
 		t.Fatal("OUTRO tem série?")
 	}
 
@@ -185,8 +185,6 @@ func TestBancoCentral(t *testing.T) {
 		t.Fatalf("a falha não venceu: %d", chamadas.Load())
 	}
 }
-
-const OUTRO_SEM_SERIE = Outro
 
 func TestCompor(t *testing.T) {
 	serie := func(valor string, de Data, n int) []VariacaoMensal {
