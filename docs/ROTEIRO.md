@@ -51,7 +51,7 @@ Notas da 1a:
 - O limite de tentativas conta por janela fixa (o Java usa balde que reabastece aos poucos). Efeito parecido; o
   bloqueio solta de uma vez quando a janela vira.
 - Métrica `modul.auth.login` e eventos de segurança do login falho ficam para o console de operação (depois da virada).
-- O setup ainda não grava as licenças dos módulos (fase 2). A cópia do Postgres precisa gravar a marca
+- O setup ainda não grava as licenças dos módulos (fase 2, ver "Falta ligar" lá). A cópia do Postgres precisa gravar a marca
   `SISTEMA / META`, senão o `/setup` aceitaria rodar de novo.
 
 ### 1b. Cadastro e senha ✅
@@ -129,14 +129,70 @@ Notas da 1d:
 
 ## Fase 2: licenças, planos e módulos
 
-- [ ] `GET /plataforma/modulos` (o front chama logo depois do login; hoje dá 404)
-- [ ] O `POST /setup` grava o contrato e as licenças (padrão: GESTAO_FINANCEIRA)
-- [ ] `GET /modulos`, `GET /modulos/catalogo` ("Minhas licenças")
-- [ ] `GET/POST /empresas/{empresaId}/licencas`, `suspender`, `reativar`
-- [ ] `GET/PUT/DELETE /empresas/{empresaId}/plano`
-- [ ] `GET/POST /planos`, `GET/PUT/DELETE /planos/{id}`
-- [ ] `PUT /plataforma/modulos/{codigo}`
-- [ ] Bloqueio por módulo nas rotas (sem licença ativa → mesmo erro do Java)
+Módulo `internal/licencas` (no Java, `contratolicenca`), com a tabela `licencas`, e a porta `internal/licencas/api`.
+
+- [x] `GET /plataforma/modulos` (o front chama logo depois do login; antes dava 404)
+- [ ] O `POST /setup` grava o contrato e as licenças (padrão: GESTAO_FINANCEIRA): a função está pronta
+  (`api.Licencas.ItensDaEmpresaNova`); falta ligar na plataforma (ver "Falta ligar" abaixo)
+- [x] `GET /modulos`, `GET /modulos/catalogo` ("Minhas licenças")
+- [x] `GET/POST /empresas/{empresaId}/licencas`, `suspender`, `reativar`
+- [x] `GET/PUT/DELETE /empresas/{empresaId}/plano`
+- [x] `GET/POST /planos`, `GET/PUT/DELETE /planos/{id}`
+- [x] `PUT /plataforma/modulos/{codigo}`
+- [x] Bloqueio por módulo nas rotas (sem licença ativa → mesmo erro do Java): `api.ExigirModulo` e
+  `api.ExigirModuloLigado` (a parte gratuita, o `rotasSemLicenca` do Java)
+
+Modelagem (tabela `licencas`, GSI1):
+- `EMPRESA#<e> / CONTRATACAO`: as licenças da empresa (mapa por módulo) e o plano dela, num item só. Com plano,
+  `GSI1 = PLANO#<id> / <empresa>`, para contar as empresas do plano na exclusão;
+- `EMPRESA#<e> / CONTRATO#<id>`: os contratos (histórico);
+- `PLANOS / PLANO#<id>` e `PLANOS / CODIGO#<codigo>` (código único); `MODULOS_DESLIGADOS / <codigo>`.
+
+Para os outros módulos (`internal/licencas/api`):
+- `Licencas.EmpresaTemAcessoAoModulo(ctx, empresa, modulo)`: plano ∪ licença vigente, com cache de 60 s como no Java
+  (as mudanças feitas na mesma instância limpam o cache na hora);
+- `Licencas.ModuloLigado(ctx, modulo)`, `Licencas.LimiteDeUsuarios(ctx, empresa)` (para o limite do plano na 1c);
+- `Licencas.ItensDaEmpresaNova(ctx, empresa, modulos)`: os itens para a transação que cria a empresa e os módulos
+  liberados (informados → contrato; nenhum → plano padrão; sem plano padrão → contrato padrão do catálogo);
+- `ExigirModulo(l, "GESTAO_FINANCEIRA")` em volta das rotas do módulo: 401 sem token, 404 `COMUM.NAO_ENCONTRADO` com
+  o módulo desligado, 403 `COMUM.OPERADOR_SEM_EMPRESA` para o operador, 403 `COMUM.MODULO_NAO_LICENCIADO` sem
+  licença. O `*licencas.Modulo` do main implementa `api.Licencas`: passe-o nas `Deps` do módulo.
+
+Falta ligar (integração com a plataforma, que não foi mexida aqui):
+1. **Setup**: em `plataforma.setup`, depois de validar e antes de `gravarSetup`, chamar
+   `licencas.ItensDaEmpresaNova(ctx, tenant.DoCadastro(idDaEmpresa), pedido.Modulos)`; acrescentar `nova.Itens` à
+   transação de `gravarSetup` (depois dos itens atuais, para os índices 0-4 do `indiceRecusado` não mudarem) e
+   responder `modulos: nova.Modulos` no lugar do padrão fixo. A plataforma recebe um `api.Licencas` nas `Deps`, e o
+   main passa o `modLicencas` (hoje criado depois da plataforma: inverter a ordem). Erro 422
+   `CONTRATO_LICENCA.MODULO_INVALIDO` com módulo que não é de negócio, como no Java.
+2. **Empresa ativa**: `licencas.Deps.Empresas` (`EmpresaAtiva(ctx, empresa)`) está `nil` no main, então conceder
+   licença e atribuir plano ainda não respondem 422 `CONTRATO_LICENCA.EMPRESA_INATIVA` para empresa inexistente ou
+   inativa. Quando a plataforma tiver a `api`, passar a implementação no main.
+3. **Módulo desligado no `/acessos/catalogo`**: no Java o desligado some da matriz de acessos. O catálogo da
+   plataforma ainda lista todos; ela pode filtrar com `api.Licencas.ModuloLigado`.
+4. **Empresa nova pelo cadastro/provisionamento (1b, 1d)**: usar o mesmo `ItensDaEmpresaNova`.
+5. **Exclusão da empresa (1d)**: apagar a partição `EMPRESA#<e>` da tabela `licencas`.
+6. **Cópia do Postgres (fase 6)**: `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
+   `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
+
+Notas da fase 2 (diferenças em relação ao Java):
+- **Uma licença por módulo e empresa.** O Java guarda várias (cada contrato cria as suas) e usa "a mais relevante".
+  Aqui um contrato novo sobrescreve a licença do módulo (ATIVA, com a validade do contrato), e o
+  `GET /empresas/{id}/licencas` mostra uma por módulo. Os contratos continuam guardados como histórico.
+- **Rotas de gestão só para o operador.** No Java basta o acesso `LICENCAS_*`; aqui também precisa ser o operador da
+  plataforma (membro com o acesso → 403 `COMUM.ACESSO_NEGADO`), porque é ele quem escolhe a empresa do caminho
+  (`tenant.ParaOperador`). Na prática nada muda: o recurso LICENCAS não é dado ao administrador de empresa.
+- **Bloqueio por rota, não por prefixo.** O interceptor do Java vale para todo caminho sob o `prefixoApi`; aqui cada
+  módulo põe o `api.ExigirModulo` nas suas rotas. A checagem do acesso da tela (`auth.ExigirAcesso`) vem por dentro,
+  depois da licença.
+- **Módulos desligados pelo operador** ficam em cache de 60 s (o Java só relê quando a própria instância muda). Com
+  uma instância, o efeito é o mesmo: a mudança limpa o cache na hora.
+- `POST /planos` responde 201 com `Location` (o código do Java; o snapshot diz 200) e `DELETE` responde 204.
+- `POST /contratos` (criar contrato pela tela, `LICENCAS_EDITAR`) não foi portado aqui (nenhuma tela do front o
+  chama; está listado na 1d). É a mesma montagem do `ItensDaEmpresaNova`, com a vigência informada.
+- O "hoje" da validade das licenças é o de São Paulo (UTC−3 fixo, sem horário de verão), como o relógio do Java.
+- `MODUL_MODULOS_DESLIGADOS` (config) desliga módulos pelo ambiente, como no Java; código desconhecido ou módulo sem
+  rota própria impede a subida.
 
 ## Fase 3: Gestão Financeira
 

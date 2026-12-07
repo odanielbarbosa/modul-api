@@ -67,6 +67,9 @@ type Config struct {
 	// URL pública do front (MODUL_APP_URL), base dos links dos e-mails. Obrigatória em prod; em dev,
 	// http://localhost:4200.
 	URLDoApp string
+	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
+	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
+	ModulosDesligados []string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -87,6 +90,7 @@ func Carregar() (Config, error) {
 		CaminhoDoCookie:   texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
 		TokenDeSetup:      os.Getenv("MODUL_SETUP_TOKEN"),
 		GoogleClientID:    texto("MODUL_GOOGLE_CLIENT_ID", ""),
+		ModulosDesligados: lista("MODUL_MODULOS_DESLIGADOS"),
 	}
 	var erros []error
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)

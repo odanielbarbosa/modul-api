@@ -1,0 +1,407 @@
+package licencas
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+type planoResposta struct {
+	ID               string   `json:"id"`
+	Codigo           string   `json:"codigo"`
+	Nome             string   `json:"nome"`
+	Descricao        *string  `json:"descricao"`
+	Modulos          []string `json:"modulos"`
+	LimiteDeUsuarios *int     `json:"limiteDeUsuarios"`
+	Ativo            bool     `json:"ativo"`
+	Padrao           bool     `json:"padrao"`
+	Versao           int64    `json:"versao"`
+}
+
+func doPlano(p Plano) planoResposta {
+	modulos := p.Modulos
+	if modulos == nil {
+		modulos = []string{}
+	}
+	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
+		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao}
+}
+
+type planoDaEmpresaResposta struct {
+	EmpresaID   string         `json:"empresaId"`
+	Plano       *planoResposta `json:"plano"`
+	AtribuidoEm *time.Time     `json:"atribuidoEm"`
+}
+
+var (
+	errPlanoNaoEncontrado = func(id string) error {
+		return erros.Novo(erros.NaoEncontrado, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO", "Plano não encontrado: "+id)
+	}
+	errPlanoJaExiste = func(codigo string) error {
+		return erros.Novo(erros.Conflito, "CONTRATO_LICENCA.PLANO_JA_EXISTE",
+			"Já existe um plano com o código "+codigo+".")
+	}
+	errPlanoEmUso = func(codigo string, empresas int64) error {
+		return erros.Novo(erros.Conflito, "CONTRATO_LICENCA.PLANO_EM_USO", "O plano "+codigo+" está em "+
+			strconv.FormatInt(empresas, 10)+" empresa(s): troque o plano delas (ou desative o plano) antes de excluir.")
+	}
+	errPlanoInativo = func(codigo string) error {
+		return dadosInvalidos("PLANO_INATIVO", "O plano "+codigo+" está inativo.")
+	}
+)
+
+// ---- CRUD de planos ----
+
+func (m *Modulo) listarPlanos(w http.ResponseWriter, r *http.Request) error {
+	planos, err := m.s.listarPlanos(r.Context())
+	if err != nil {
+		return err
+	}
+	lista := make([]planoResposta, 0, len(planos))
+	for _, p := range planos {
+		lista = append(lista, doPlano(p))
+	}
+	return web.JSON(w, http.StatusOK, lista)
+}
+
+func (m *Modulo) planoDoCaminho(r *http.Request) (Plano, error) {
+	id, err := idDoCaminho(r)
+	if err != nil {
+		return Plano{}, err
+	}
+	p, ok, err := m.s.buscarPlano(r.Context(), id.String())
+	if err == nil && !ok {
+		err = errPlanoNaoEncontrado(id.String())
+	}
+	return p, err
+}
+
+func (m *Modulo) buscarPlano(w http.ResponseWriter, r *http.Request) error {
+	p, err := m.planoDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doPlano(p))
+}
+
+// dadosDoPlano: o que criar e editar têm em comum.
+type dadosDoPlano struct {
+	Nome, Descricao  string
+	Modulos          []string
+	LimiteDeUsuarios *int
+	Padrao           *bool
+}
+
+type pedidoDeCriarPlano struct {
+	Codigo           string   `json:"codigo" validate:"naovazio,max=40" msg:"naovazio:código é obrigatório|max:código deve ter no máximo 40 caracteres"`
+	Nome             string   `json:"nome" validate:"naovazio,max=120" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 120 caracteres"`
+	Descricao        string   `json:"descricao" validate:"max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
+	Modulos          []string `json:"modulos" validate:"required" msg:"required:módulos é obrigatório (pode ser vazio)"`
+	LimiteDeUsuarios *int     `json:"limiteDeUsuarios" validate:"omitempty,gt=0" msg:"gt:limite de usuários deve ser maior que zero"`
+	Padrao           *bool    `json:"padrao"`
+	Ativo            *bool    `json:"ativo"`
+}
+
+func (p pedidoDeCriarPlano) dados() dadosDoPlano {
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao}
+}
+
+type pedidoDeEditarPlano struct {
+	Nome             string   `json:"nome" validate:"naovazio,max=120" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 120 caracteres"`
+	Descricao        string   `json:"descricao" validate:"max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
+	Modulos          []string `json:"modulos" validate:"required" msg:"required:módulos é obrigatório (pode ser vazio)"`
+	LimiteDeUsuarios *int     `json:"limiteDeUsuarios" validate:"omitempty,gt=0" msg:"gt:limite de usuários deve ser maior que zero"`
+	Padrao           *bool    `json:"padrao"`
+	Ativo            *bool    `json:"ativo" validate:"required" msg:"required:ativo é obrigatório"`
+	Versao           *int64   `json:"versao"`
+}
+
+func (p pedidoDeEditarPlano) dados() dadosDoPlano {
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao}
+}
+
+var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
+
+// alterar aplica nome, descrição, módulos (já validados), limite, ativo e padrão, com as regras do Plano do Java.
+func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error {
+	padrao := pedido.Padrao != nil && *pedido.Padrao
+	if strings.TrimSpace(pedido.Nome) == "" {
+		return dadosInvalidos("DADOS_INVALIDOS", "Nome do plano é obrigatório.")
+	}
+	if pedido.LimiteDeUsuarios != nil && *pedido.LimiteDeUsuarios < 1 {
+		return dadosInvalidos("DADOS_INVALIDOS", "Limite de usuários deve ser ao menos 1 (vazio = sem limite).")
+	}
+	if padrao && !ativo {
+		return dadosInvalidos("DADOS_INVALIDOS", "O plano padrão precisa estar ativo.")
+	}
+	p.Nome, p.Descricao = strings.TrimSpace(pedido.Nome), strings.TrimSpace(pedido.Descricao)
+	p.Modulos, p.LimiteDeUsuarios, p.Ativo, p.Padrao = modulos, pedido.LimiteDeUsuarios, ativo, padrao
+	return nil
+}
+
+// modulosDoPlano: só módulos de negócio do catálogo, normalizados, sem repetição e em ordem.
+func (m *Modulo) modulosDoPlano(ctx context.Context, nomes []string) ([]string, error) {
+	codigos := []string{}
+	for _, nome := range nomes {
+		codigo, err := m.exigirModuloDeNegocio(ctx, nome)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(codigos, codigo) {
+			codigos = append(codigos, codigo)
+		}
+	}
+	slices.Sort(codigos)
+	return codigos, nil
+}
+
+// padraoAnterior é o item que tira o padrão do plano que o tinha (no máximo um plano padrão).
+func (m *Modulo) padraoAnterior(ctx context.Context, p Plano) ([]types.TransactWriteItem, error) {
+	if !p.Padrao {
+		return nil, nil
+	}
+	atual, ok, err := m.s.buscarPadrao(ctx)
+	if err != nil || !ok || atual.ID == p.ID {
+		return nil, err
+	}
+	return []types.TransactWriteItem{m.s.tirarPadrao(atual)}, nil
+}
+
+// criarPlano: código único (409 PLANO_JA_EXISTE), MAIÚSCULAS_COM_SUBLINHADO; ativo nulo = ativo.
+func (m *Modulo) criarPlano(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	var pedido pedidoDeCriarPlano
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	modulos, err := m.modulosDoPlano(ctx, pedido.Modulos)
+	if err != nil {
+		return err
+	}
+	codigo := strings.ToUpper(strings.TrimSpace(pedido.Codigo))
+	if !codigoDePlano.MatchString(codigo) || len(codigo) > 40 {
+		return dadosInvalidos("DADOS_INVALIDOS",
+			"Código do plano inválido (MAIÚSCULAS_COM_SUBLINHADO, até 40 caracteres): "+pedido.Codigo)
+	}
+	p := Plano{ID: uuid.NewString(), Codigo: codigo, CriadoEm: m.relogio.Agora().UnixMilli()}
+	if err := alterar(&p, pedido.dados(), modulos, pedido.Ativo == nil || *pedido.Ativo); err != nil {
+		return err
+	}
+	unico := chaveDoCodigo(codigo)
+	unico["planoId"] = texto(p.ID)
+	itens := []types.TransactWriteItem{{Put: &types.Put{
+		TableName: &m.s.tabela, Item: unico, ConditionExpression: strp("attribute_not_exists(PK)"),
+	}}}
+	put, err := m.s.putDoPlano(p, -1)
+	if err != nil {
+		return err
+	}
+	anterior, err := m.padraoAnterior(ctx, p)
+	if err != nil {
+		return err
+	}
+	itens = append(append(itens, put), anterior...)
+	_, err = m.s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	switch indiceRecusado(err) {
+	case -1:
+		if err != nil {
+			return err
+		}
+	case 0:
+		return errPlanoJaExiste(codigo)
+	default:
+		return erros.VersaoDesatualizada
+	}
+	w.Header().Set("Location", "/planos/"+p.ID)
+	return web.JSON(w, http.StatusCreated, doPlano(p))
+}
+
+// editarPlano troca tudo menos o código; vale para todas as empresas do plano. versao diferente da atual → 409.
+func (m *Modulo) editarPlano(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	id, err := idDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	var pedido pedidoDeEditarPlano
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	p, ok, err := m.s.buscarPlano(ctx, id.String())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errPlanoNaoEncontrado(id.String())
+	}
+	if pedido.Versao != nil && *pedido.Versao != p.Versao {
+		return erros.VersaoDesatualizada
+	}
+	modulos, err := m.modulosDoPlano(ctx, pedido.Modulos)
+	if err != nil {
+		return err
+	}
+	lida := p.Versao
+	if err := alterar(&p, pedido.dados(), modulos, *pedido.Ativo); err != nil {
+		return err
+	}
+	p.Versao++
+	put, err := m.s.putDoPlano(p, lida)
+	if err != nil {
+		return err
+	}
+	anterior, err := m.padraoAnterior(ctx, p)
+	if err != nil {
+		return err
+	}
+	_, err = m.s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append([]types.TransactWriteItem{put}, anterior...)})
+	if dynamo.CondicaoFalhou(err) {
+		return erros.VersaoDesatualizada
+	}
+	if err != nil {
+		return err
+	}
+	m.acesso.limpar()
+	return web.JSON(w, http.StatusOK, doPlano(p))
+}
+
+// excluirPlano exclui o plano que nenhuma empresa usa (em uso → 409 PLANO_EM_USO: desative-o).
+func (m *Modulo) excluirPlano(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	p, err := m.planoDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	empresas, err := m.s.contarEmpresasDoPlano(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	if empresas > 0 {
+		return errPlanoEmUso(p.Codigo, empresas)
+	}
+	_, err = m.s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+		{Delete: &types.Delete{TableName: &m.s.tabela, Key: chaveDoPlano(p.ID)}},
+		{Delete: &types.Delete{TableName: &m.s.tabela, Key: chaveDoCodigo(p.Codigo)}},
+	}})
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusNoContent, nil)
+}
+
+func strp(s string) *string { return &s }
+
+// ---- plano da empresa ----
+
+func (m *Modulo) respostaDoPlanoDaEmpresa(ctx context.Context, empresa string, c contratacao) (planoDaEmpresaResposta, error) {
+	r := planoDaEmpresaResposta{EmpresaID: empresa}
+	p, ok, err := m.planoDa(ctx, c)
+	if err != nil || !ok {
+		return r, err
+	}
+	resposta := doPlano(p)
+	r.Plano, r.AtribuidoEm = &resposta, instante(c.PlanoAtribuidoEm)
+	return r, nil
+}
+
+// buscarPlanoDaEmpresa: sem plano, plano e atribuidoEm vêm nulos (200).
+func (m *Modulo) buscarPlanoDaEmpresa(w http.ResponseWriter, r *http.Request) error {
+	empresa, err := empresaDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	c, _, err := m.s.lerContratacao(r.Context(), empresa, false)
+	if err != nil {
+		return err
+	}
+	resposta, err := m.respostaDoPlanoDaEmpresa(r.Context(), empresa.String(), c)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+type pedidoDePlanoDaEmpresa struct {
+	PlanoID *uuid.UUID `json:"planoId" validate:"required" msg:"required:planoId é obrigatório"`
+}
+
+// atribuirPlano atribui ou troca o plano (ativo) da empresa. As licenças continuam; atribuidoEm é o da primeira
+// atribuição.
+func (m *Modulo) atribuirPlano(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	empresa, err := empresaDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	var pedido pedidoDePlanoDaEmpresa
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	if err := m.exigirEmpresaAtiva(ctx, empresa); err != nil {
+		return err
+	}
+	id := pedido.PlanoID.String()
+	p, ok, err := m.s.buscarPlano(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errPlanoNaoEncontrado(id)
+	}
+	if !p.Ativo {
+		return errPlanoInativo(p.Codigo)
+	}
+	c, err := m.s.alterarContratacao(ctx, empresa, func(c *contratacao) ([]types.TransactWriteItem, error) {
+		if c.PlanoID == "" {
+			c.PlanoAtribuidoEm = m.relogio.Agora().UnixMilli()
+		}
+		c.PlanoID = p.ID
+		return []types.TransactWriteItem{m.s.conferirPlanoAtivo(p.ID)}, nil
+	})
+	if _, recusado := err.(errExtraRecusado); recusado {
+		return errPlanoInativo(p.Codigo) // desativado ou excluído no meio do caminho
+	}
+	if err != nil {
+		return err
+	}
+	m.acesso.limpar()
+	resposta, err := m.respostaDoPlanoDaEmpresa(ctx, empresa.String(), c)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+// removerPlanoDaEmpresa tira o plano: a empresa fica só com as licenças. Idempotente.
+func (m *Modulo) removerPlanoDaEmpresa(w http.ResponseWriter, r *http.Request) error {
+	empresa, err := empresaDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	c, existe, err := m.s.lerContratacao(r.Context(), empresa, true)
+	if err != nil {
+		return err
+	}
+	if existe && c.PlanoID != "" {
+		if _, err := m.s.alterarContratacao(r.Context(), empresa, func(c *contratacao) ([]types.TransactWriteItem, error) {
+			c.PlanoID, c.PlanoAtribuidoEm = "", 0
+			return nil, nil
+		}); err != nil {
+			return err
+		}
+		m.acesso.limpar()
+	}
+	return web.JSON(w, http.StatusNoContent, nil)
+}

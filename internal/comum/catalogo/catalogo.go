@@ -6,7 +6,10 @@
 // precisam continuar válidos.
 package catalogo
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Tipo de módulo. A ordem importa: a matriz de acessos lista PLATAFORMA antes de NEGOCIO.
 type Tipo int
@@ -170,14 +173,60 @@ func Licenciaveis() []string {
 	return codigos
 }
 
-// DoContratoPadrao são os módulos que entram no contrato quando ninguém diz quais (setup, empresa provisionada).
-func DoContratoPadrao() []string {
+// String é o nome do tipo no JSON, como o enum do Java (PLATAFORMA, NEGOCIO).
+func (t Tipo) String() string {
+	if t == Negocio {
+		return "NEGOCIO"
+	}
+	return "PLATAFORMA"
+}
+
+var modulosOrdenados = ordenarModulos()
+
+// ordenarModulos põe os módulos na ordem do catálogo do Java: tipo (PLATAFORMA antes) e código.
+func ordenarModulos() []Modulo {
+	lista := append([]Modulo(nil), modulos...)
+	sort.SliceStable(lista, func(i, j int) bool {
+		if lista[i].Tipo != lista[j].Tipo {
+			return lista[i].Tipo < lista[j].Tipo
+		}
+		return lista[i].Codigo < lista[j].Codigo
+	})
+	return lista
+}
+
+// Modulos são todos os módulos do build, ligados ou não, na ordem do catálogo (tipo, código).
+func Modulos() []Modulo { return append([]Modulo(nil), modulosOrdenados...) }
+
+// Buscar acha o módulo pelo código (sem diferença de caixa nem espaços nas pontas).
+func Buscar(codigo string) (Modulo, bool) {
+	codigo = strings.ToUpper(strings.TrimSpace(codigo))
+	for _, m := range modulosOrdenados {
+		if m.Codigo == codigo {
+			return m, true
+		}
+	}
+	return Modulo{}, false
+}
+
+// PadraoNoContrato são os códigos dos módulos que entram no contrato quando o setup não diz quais.
+func PadraoNoContrato() []string {
 	var codigos []string
-	for _, m := range modulos {
+	for _, m := range modulosOrdenados {
 		if m.IncluidoNoContratoPadrao {
 			codigos = append(codigos, m.Codigo)
 		}
 	}
+	return codigos
+}
+
+// DesligavelPeloOperador: só módulo de NEGÓCIO com rota própria; os de plataforma e o núcleo ficam sempre ligados.
+func (m Modulo) DesligavelPeloOperador() bool { return m.Tipo == Negocio && m.PrefixoAPI != "" }
+
+// DoContratoPadrao são os módulos que entram no contrato quando ninguém diz quais (setup, empresa provisionada), em
+// ordem alfabética.
+func DoContratoPadrao() []string {
+	codigos := PadraoNoContrato()
 	sort.Strings(codigos)
 	return codigos
 }
