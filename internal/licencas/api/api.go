@@ -32,6 +32,9 @@ type Licencas interface {
 	//   - sem plano padrão → o contrato padrão do catálogo (GESTAO_FINANCEIRA).
 	// Módulo que não é de negócio → 422 CONTRATO_LICENCA.MODULO_INVALIDO.
 	ItensDaEmpresaNova(ctx context.Context, empresa tenant.EmpresaID, modulos []string) (EmpresaNova, error)
+	// ItensDoCadastro monta o trial do cadastro: um contrato com os módulos até fim (AAAA-MM-DD) e o plano padrão, se
+	// houver. Modulos = os do trial mais os do plano.
+	ItensDoCadastro(ctx context.Context, empresa tenant.EmpresaID, modulos []string, fim string) (EmpresaNova, error)
 	// LimiteDeUsuarios é o teto de usuários ATIVOS da empresa, do plano dela; nil = sem limite.
 	LimiteDeUsuarios(ctx context.Context, empresa tenant.EmpresaID) (*int, error)
 }

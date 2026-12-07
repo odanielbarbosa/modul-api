@@ -451,6 +451,10 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	nova, err := m.licencasDaEmpresaNova(ctx, tenant.DoCadastro(idDaEmpresa), pedido.Modulos)
+	if err != nil {
+		return err
+	}
 	admin := Usuario{
 		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa.ID, Nome: strings.TrimSpace(pedido.Admin.Nome),
 		Email: email, SenhaHash: hash, Acessos: NormalizarAcessos(catalogo.AcessosDoAdminDaEmpresa()),
@@ -460,7 +464,7 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
 			return err
 		}
-		err = m.gravarEmpresaNova(ctx, empresa, tenant.DoCadastro(idDaEmpresa), admin)
+		err = m.gravarEmpresaNova(ctx, empresa, tenant.DoCadastro(idDaEmpresa), admin, nova.Itens...)
 		if err != errDominioOcupado || tentativa == 3 {
 			break
 		}
@@ -468,18 +472,14 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	modulos := pedido.Modulos
-	if len(modulos) == 0 {
-		modulos = catalogo.DoContratoPadrao()
-	}
 	idempotencia.MarcarSensivel(ctx)
 	w.Header().Set("Location", "/empresas/"+empresa.ID)
 	return web.JSON(w, http.StatusCreated, respostaDoProvisionamento{EmpresaID: empresa.ID,
-		AdminEmail: pedido.Admin.Email, SenhaProvisoria: senha, Modulos: modulos})
+		AdminEmail: pedido.Admin.Email, SenhaProvisoria: senha, Modulos: nova.Modulos})
 }
 
-// gravarEmpresaNova grava a empresa (CNPJ e domínio únicos) e o administrador numa transação.
-func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.EmpresaID, admin Usuario) error {
+// gravarEmpresaNova grava a empresa (CNPJ e domínio únicos), o administrador e as licenças numa transação.
+func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.EmpresaID, admin Usuario, licencas ...types.TransactWriteItem) error {
 	daEmpresa, err := m.empresas.itensParaCriar(e, id)
 	if err != nil {
 		return err
@@ -488,7 +488,7 @@ func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.Emp
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(daEmpresa, doAdmin...)})
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(daEmpresa, doAdmin...), licencas...)})
 	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do administrador.
 	switch indiceRecusado(err) {
 	case -1:

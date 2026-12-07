@@ -1,0 +1,11 @@
+# Garage de um nó só: o serviço S3 local da VPS (comprovantes e anexos). O segredo do RPC vem de GARAGE_RPC_SECRET,
+# a chave de acesso e o bucket de GARAGE_DEFAULT_* (ver docker-compose.yml). Região igual à do AWS_REGION da API.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+rpc_bind_addr = "[::]:3901"
+
+[s3_api]
+s3_region = "sa-east-1"
+api_bind_addr = "[::]:3900"

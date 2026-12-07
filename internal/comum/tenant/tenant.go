@@ -27,6 +27,11 @@ func ParaOperador(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
 // (teste de arquitetura).
 func DoCadastro(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
 
+// DaRotina é a empresa sobre a qual uma rotina de fundo (sem requisição: aviso diário, conferência noturna,
+// consumidor da fila) age, lida de um índice ou de uma mensagem do próprio módulo. Nunca em handler HTTP: lá a
+// empresa vem do token.
+func DaRotina(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
+
 // Valida diz se é uma empresa de verdade (não o valor zero).
 func (e EmpresaID) Valida() bool { return e.id != uuid.Nil }
 

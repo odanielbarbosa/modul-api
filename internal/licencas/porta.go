@@ -2,6 +2,8 @@ package licencas
 
 import (
 	"context"
+	"slices"
+	"sort"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
@@ -92,6 +94,39 @@ func (m *Modulo) ItensDaEmpresaNova(ctx context.Context, e tenant.EmpresaID, inf
 	return api.EmpresaNova{
 		Itens: append([]types.TransactWriteItem{{Put: put}}, extras...), Modulos: append([]string(nil), modulos...),
 	}, nil
+}
+
+// ItensDoCadastro monta o trial do cadastro, como o CadastroUseCase do Java: um contrato com os módulos até fim
+// (AAAA-MM-DD, inclusive) e o plano padrão, se houver (o que fica depois do trial). Modulos = os do trial mais os do
+// plano.
+func (m *Modulo) ItensDoCadastro(ctx context.Context, e tenant.EmpresaID, modulos []string, fim string) (api.EmpresaNova, error) {
+	agora := m.relogio.Agora().UnixMilli()
+	c := contratacao{Licencas: map[string]Licenca{}}
+	k, err := m.novoContrato(ctx, e, &c, modulos, fim, agora)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	extras := []types.TransactWriteItem{k}
+	liberados := append([]string(nil), modulos...)
+	padrao, ok, err := m.s.buscarPadrao(ctx)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	if ok {
+		c.PlanoID, c.PlanoAtribuidoEm = padrao.ID, agora
+		extras = append(extras, m.s.conferirPlanoAtivo(padrao.ID))
+		for _, p := range padrao.Modulos {
+			if !slices.Contains(liberados, p) {
+				liberados = append(liberados, p)
+			}
+		}
+		sort.Strings(liberados)
+	}
+	put, err := m.s.putDaContratacao(e, c, false)
+	if err != nil {
+		return api.EmpresaNova{}, err
+	}
+	return api.EmpresaNova{Itens: append([]types.TransactWriteItem{{Put: put}}, extras...), Modulos: liberados}, nil
 }
 
 // novoContrato valida os módulos (de negócio), põe uma licença por módulo na contratação e devolve o item do

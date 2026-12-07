@@ -20,6 +20,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/limite"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
 
 // Tabela do módulo: GSI1 lista usuários por empresa e empresas por nome.
@@ -47,6 +48,8 @@ type Deps struct {
 	Limites *limite.Limites
 	// Fila leva os e-mails (e, depois, os eventos) junto com a gravação.
 	Fila *fila.Fila
+	// Licencas grava o contrato e as licenças da empresa nova (setup, provisionamento). Nil nos testes da plataforma.
+	Licencas licencasapi.Licencas
 }
 
 // Modulo plataforma.
@@ -64,6 +67,7 @@ type Modulo struct {
 	fila     *fila.Fila
 	google   *verificadorGoogle
 	limpezas []limpezaRegistrada
+	licencas licencasapi.Licencas
 }
 
 // Novo cria o módulo.
@@ -84,6 +88,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 		senhas: novasSenhas(),
 	}
 	m.fila = d.Fila
+	m.licencas = d.Licencas
 	m.google = novoVerificadorGoogle(cfg.GoogleClientID, cfg.URLDasChavesDoGoogle, d.Relogio)
 	return m
 }

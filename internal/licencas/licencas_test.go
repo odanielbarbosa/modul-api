@@ -449,6 +449,57 @@ func TestPlanoDaEmpresa(t *testing.T) {
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null}`)
 }
 
+// O trial do cadastro: os módulos até a data (inclusive) e, havendo, o plano padrão somado aos módulos.
+func TestItensDoCadastro(t *testing.T) {
+	a := montar(t)
+	ctx := context.Background()
+	gravar := func(e tenant.EmpresaID, fim string) []string {
+		t.Helper()
+		nova, err := a.m.ItensDoCadastro(ctx, e, []string{"COGNITIVO", "GESTAO_FINANCEIRA"}, fim)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.m.s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: nova.Itens}); err != nil {
+			t.Fatal(err)
+		}
+		return nova.Modulos
+	}
+	tem := func(e tenant.EmpresaID, modulo string) bool {
+		t.Helper()
+		pode, err := a.m.EmpresaTemAcessoAoModulo(ctx, e, modulo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pode
+	}
+
+	noTrial := tenant.ParaOperador(uuid.New())
+	if m := gravar(noTrial, "2099-01-31"); strings.Join(m, ",") != "COGNITIVO,GESTAO_FINANCEIRA" {
+		t.Fatalf("módulos do trial: %v", m)
+	}
+	if !tem(noTrial, "GESTAO_FINANCEIRA") || !tem(noTrial, "COGNITIVO") || tem(noTrial, "LEADS") {
+		t.Fatal("licenças do trial")
+	}
+	rec := a.chamar("GET", a.licencas(noTrial.UUID()), a.operador, "")
+	a.exigir(rec, 200, `[{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":"2099-01-31","vigente":true},
+		{"modulo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","status":"ATIVA","validade":"2099-01-31","vigente":true}]`)
+
+	vencido := tenant.ParaOperador(uuid.New())
+	gravar(vencido, "2000-01-31")
+	if tem(vencido, "GESTAO_FINANCEIRA") {
+		t.Fatal("trial vencido ainda libera")
+	}
+
+	a.criarPlano(`{"codigo":"INICIAL","nome":"Inicial","modulos":["LEADS"],"padrao":true}`)
+	comPlano := tenant.ParaOperador(uuid.New())
+	if m := gravar(comPlano, "2099-01-31"); strings.Join(m, ",") != "COGNITIVO,GESTAO_FINANCEIRA,LEADS" {
+		t.Fatalf("trial com o plano padrão: %v", m)
+	}
+	if !tem(comPlano, "LEADS") {
+		t.Fatal("plano padrão no cadastro")
+	}
+}
+
 // A função do setup: contrato padrão, módulos informados ou o plano padrão, na transação de quem cria a empresa.
 func TestItensDaEmpresaNova(t *testing.T) {
 	a := montar(t)

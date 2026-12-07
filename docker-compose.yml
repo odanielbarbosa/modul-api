@@ -1,6 +1,6 @@
-# Ambiente de desenvolvimento: DynamoDB Local (dados em volume) e a API.
-#   docker compose up -d dynamodb      só o banco (a API roda com `go run ./cmd/api`, ver README)
-#   docker compose up -d --build       banco e API em container
+# Ambiente de desenvolvimento: DynamoDB Local (dados em volume), o S3 local (Garage) e a API.
+#   docker compose up -d dynamodb s3   só o banco e os arquivos (a API roda com `go run ./cmd/api`, ver README)
+#   docker compose up -d --build       tudo em container
 services:
   dynamodb:
     image: amazon/dynamodb-local:2.6.1
@@ -12,15 +12,35 @@ services:
       - dynamodb_data:/home/dynamodblocal/data
     mem_limit: 512m
 
+  # Arquivos (comprovantes, anexos) pela API do S3. Um nó só: na subida cria a chave e o bucket se não existirem.
+  s3:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0000000000000000000000000000000000000000000000000000000000000001}
+      GARAGE_DEFAULT_ACCESS_KEY: ${MODUL_S3_CHAVE:-GK000000000000000000000001}
+      GARAGE_DEFAULT_SECRET_KEY: ${MODUL_S3_SEGREDO:-0000000000000000000000000000000000000000000000000000000000000002}
+      GARAGE_DEFAULT_BUCKET: modul
+    ports:
+      - "3900:3900"
+    volumes:
+      - ./deploy/garage.toml:/etc/garage.toml:ro
+      - s3_data:/var/lib/garage
+    mem_limit: 256m
+
   api:
     build: .
     restart: unless-stopped
     depends_on:
       - dynamodb
+      - s3
     environment:
       MODUL_AMBIENTE: dev
       JWT_SECRET: ${JWT_SECRET:-desenvolvimento-local-com-pelo-menos-64-caracteres-0123456789abcdef}
       DYNAMODB_ENDPOINT: http://dynamodb:8000
+      MODUL_S3_ENDPOINT: http://s3:3900
+      MODUL_S3_CHAVE: ${MODUL_S3_CHAVE:-GK000000000000000000000001}
+      MODUL_S3_SEGREDO: ${MODUL_S3_SEGREDO:-0000000000000000000000000000000000000000000000000000000000000002}
       MODUL_CORS_ALLOWED_ORIGINS: http://localhost:4200
       MODUL_AUTH_COOKIE_PATH: /auth
       MODUL_AUTH_COOKIE_SECURE: "false"
@@ -32,3 +52,4 @@ services:
 
 volumes:
   dynamodb_data:
+  s3_data:

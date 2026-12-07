@@ -51,6 +51,16 @@ type Config struct {
 	CaminhoDoCookie       string
 	CookieSeguro          bool
 
+	// Serviço de arquivos compatível com S3 (comprovantes e anexos):
+	//   - EnderecoDoS3 (MODUL_S3_ENDPOINT): na VPS, o Garage do compose; vazio = S3 da AWS;
+	//   - RegiaoDoS3 (MODUL_S3_REGIAO, padrão AWS_REGION) e BucketDoS3 (MODUL_S3_BUCKET, padrão modul);
+	//   - ChaveDoS3 e SegredoDoS3 (MODUL_S3_CHAVE, MODUL_S3_SEGREDO): vazias = credenciais padrão da AWS.
+	EnderecoDoS3 string
+	RegiaoDoS3   string
+	BucketDoS3   string
+	ChaveDoS3    string
+	SegredoDoS3  string
+
 	// Token do POST /setup (MODUL_SETUP_TOKEN). Vazio = setup desligado.
 	TokenDeSetup string
 	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
@@ -91,7 +101,12 @@ func Carregar() (Config, error) {
 		TokenDeSetup:      os.Getenv("MODUL_SETUP_TOKEN"),
 		GoogleClientID:    texto("MODUL_GOOGLE_CLIENT_ID", ""),
 		ModulosDesligados: lista("MODUL_MODULOS_DESLIGADOS"),
+		EnderecoDoS3:      os.Getenv("MODUL_S3_ENDPOINT"),
+		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
+		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
+		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
 	}
+	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
 	erros = append(erros, err)

@@ -112,8 +112,8 @@ type gestor struct {
 // corpo e cookie da sessão). Três jeitos, como no Java: Google (credencialGoogle), senha escolhida (nome, email e
 // senha) ou o antigo (só email: login adm@<domínio> com senha provisória mandada para o e-mail).
 //
-// O trial e o plano padrão (contrato de licenças) são do módulo de licenças: aqui a resposta só diz quais módulos o
-// trial libera (fase 2).
+// O trial (todos os licenciáveis por 30 dias) e o plano padrão são gravados pelo módulo de licenças, na mesma
+// transação que cria a empresa.
 func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	if err := m.publico(r, "cadastro"); err != nil {
@@ -152,12 +152,17 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 	if pedido.VersaoDosTermos != nil {
 		empresa.TermosVersao, empresa.TermosAceitosEm = strings.TrimSpace(*pedido.VersaoDosTermos), agora.UnixMilli()
 	}
+	trialAte := agora.In(fuso).AddDate(0, 0, diasDeTrial).Format(time.DateOnly)
+	trial, err := m.trialDoCadastro(ctx, tenant.DoCadastro(idDaEmpresa), trialAte)
+	if err != nil {
+		return err
+	}
 	var u Usuario
 	for tentativa := 0; ; tentativa++ {
 		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
 			return err
 		}
-		u, err = m.gravarCadastro(ctx, empresa, tenant.DoCadastro(idDaEmpresa), g, pedido.Email)
+		u, err = m.gravarCadastro(ctx, empresa, tenant.DoCadastro(idDaEmpresa), g, pedido.Email, trial.Itens...)
 		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
 			break
 		}
@@ -172,8 +177,8 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 	m.escreverCookie(w, sessao)
 	return web.JSON(w, http.StatusCreated, respostaDoCadastro{
 		Token: token.Token, Tipo: token.Tipo, ExpiraEm: token.ExpiraEm.UTC(), SenhaProvisoria: token.SenhaProvisoria,
-		EmpresaID: empresa.ID, Email: u.Email, Modulos: catalogo.Licenciaveis(),
-		TrialAte: agora.In(fuso).AddDate(0, 0, diasDeTrial).Format(time.DateOnly),
+		EmpresaID: empresa.ID, Email: u.Email, Modulos: trial.Modulos,
+		TrialAte: trialAte,
 	})
 }
 
@@ -205,8 +210,9 @@ func (m *Modulo) gestorDoCadastro(ctx context.Context, p pedidoDeCadastro) (*ges
 	return &gestor{nome: strings.TrimSpace(p.Nome), email: strings.TrimSpace(p.Email), senha: *p.Senha}, nil
 }
 
-// gravarCadastro grava, numa transação, a empresa (CNPJ e domínio únicos), o administrador e os e-mails.
-func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.EmpresaID, g *gestor, contato string) (Usuario, error) {
+// gravarCadastro grava, numa transação, a empresa (CNPJ e domínio únicos), o administrador, os e-mails e o trial.
+func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.EmpresaID, g *gestor, contato string,
+	licencas ...types.TransactWriteItem) (Usuario, error) {
 	agora := m.relogio.Agora().UnixMilli()
 	u := Usuario{
 		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa.ID,
@@ -264,7 +270,7 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	if err != nil {
 		return Usuario{}, err
 	}
-	extras = append(extras, boasVindas)
+	extras = append(append(extras, boasVindas), licencas...)
 	daEmpresa, err := m.empresas.itensParaCriar(empresa, id)
 	if err != nil {
 		return Usuario{}, err

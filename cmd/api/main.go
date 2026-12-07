@@ -13,13 +13,18 @@ import (
 	"time"
 
 	"github.com/odanielbarbosa/modul-api/internal/app"
+	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/email"
+	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/financeiro"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
+	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -52,23 +57,37 @@ func rodar() error {
 		return err
 	}
 	deps := app.NovasDeps(cliente, r, emissor)
+	// Licenças e plataforma dependem uma da outra (setup e empresa nova gravam licenças; licença confere empresa
+	// ativa): a plataforma entra no adaptador depois de criada.
+	empresasAtivas := &empresasDaPlataforma{}
+	modLicencas, err := licencas.Novo(licencas.Deps{Dynamo: cliente, Relogio: r, Empresas: empresasAtivas},
+		licencas.Config{DesligadosPorAmbiente: cfg.ModulosDesligados})
+	if err != nil {
+		return err
+	}
 	modPlataforma := plataforma.Novo(plataforma.Deps{
 		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila,
+		Fila: deps.Fila, Licencas: modLicencas,
 	}, plataforma.Config{
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
 		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
 		URLDoApp: cfg.URLDoApp,
 	})
-	modulos := []app.Modulo{modPlataforma}
-	// Licenças, planos e módulos ligados. Sem Empresas até a plataforma ter a api (ver o roteiro, fase 2).
-	modLicencas, err := licencas.Novo(licencas.Deps{Dynamo: cliente, Relogio: r},
-		licencas.Config{DesligadosPorAmbiente: cfg.ModulosDesligados})
+	empresasAtivas.p = modPlataforma
+	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{
+		Endereco: cfg.EnderecoDoS3, Regiao: cfg.RegiaoDoS3, Bucket: cfg.BucketDoS3,
+		ChaveDeAcesso: cfg.ChaveDoS3, Segredo: cfg.SegredoDoS3,
+	})
 	if err != nil {
 		return err
 	}
-	modulos = append(modulos, modLicencas)
+	modFinanceiro := financeiro.Novo(financeiro.Deps{
+		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
+		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
+		Correio: correioPelaFila{deps.Fila},
+	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
+	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -99,6 +118,7 @@ func rodar() error {
 	}, r))
 	go deps.Fila.Rodar(ctx, 5*time.Second)
 	go modPlataforma.RodarExclusoes(ctx, deps.Travas, 30*time.Second)
+	modFinanceiro.Rodar(ctx)
 
 	falhas := make(chan error, 2)
 	for _, s := range []*http.Server{publica, gestao} {
@@ -138,4 +158,41 @@ func garantirTabelas(ctx context.Context, c *dynamo.Cliente, tabelas []dynamo.De
 		case <-time.After(espera):
 		}
 	}
+}
+
+// empresasDaPlataforma diz às licenças se a empresa existe e está ativa (p é ligado depois de a plataforma nascer).
+type empresasDaPlataforma struct{ p *plataforma.Modulo }
+
+func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error) {
+	return e.p.EmpresaAtiva(ctx, empresa)
+}
+
+// licencaDoFinanceiro: o financeiro vale com o módulo ligado e licenciado para a empresa.
+type licencaDoFinanceiro struct{ l licencasapi.Licencas }
+
+func (a licencaDoFinanceiro) Vigente(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error) {
+	if ligado, err := a.l.ModuloLigado(ctx, modulo); err != nil || !ligado {
+		return false, err
+	}
+	return a.l.EmpresaTemAcessoAoModulo(ctx, empresa, modulo)
+}
+
+// usuariosDaPlataforma acha os destinatários dos avisos do financeiro.
+type usuariosDaPlataforma struct{ p *plataforma.Modulo }
+
+func (a usuariosDaPlataforma) Buscar(ctx context.Context, id string) (financeiro.Destinatario, bool, error) {
+	u, ok, err := a.p.BuscarUsuario(ctx, id)
+	if err != nil || !ok {
+		return financeiro.Destinatario{}, ok, err
+	}
+	return financeiro.Destinatario{
+		Email: u.Email, Ativo: u.Situacao == plataforma.UsuarioAtivo, EmpresaID: u.EmpresaID, Acessos: u.Acessos,
+	}, true, nil
+}
+
+// correioPelaFila manda os e-mails do financeiro pela fila (com as novas tentativas do envio).
+type correioPelaFila struct{ f *fila.Fila }
+
+func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string) error {
+	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
 }

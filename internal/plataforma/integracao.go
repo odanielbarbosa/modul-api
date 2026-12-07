@@ -1,0 +1,42 @@
+package plataforma
+
+import (
+	"context"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
+)
+
+// licencasDaEmpresaNova devolve o que a empresa nova passa a usar: os itens do contrato e das licenças, para a mesma
+// transação que a cria, e os módulos liberados. Sem o módulo de licenças (testes da plataforma), nada a gravar e os
+// módulos pedidos ou os do contrato padrão.
+func (m *Modulo) licencasDaEmpresaNova(ctx context.Context, empresa tenant.EmpresaID, pedidos []string) (licencasapi.EmpresaNova, error) {
+	if m.licencas == nil {
+		modulos := pedidos
+		if len(modulos) == 0 {
+			modulos = catalogo.DoContratoPadrao()
+		}
+		return licencasapi.EmpresaNova{Modulos: modulos}, nil
+	}
+	return m.licencas.ItensDaEmpresaNova(ctx, empresa, pedidos)
+}
+
+// EmpresaAtiva diz se a empresa existe e está ativa (para o módulo de licenças).
+func (m *Modulo) EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error) {
+	return m.empresas.ativa(ctx, empresa)
+}
+
+// BuscarUsuario acha o usuário pelo id (para os avisos do financeiro).
+func (m *Modulo) BuscarUsuario(ctx context.Context, id string) (Usuario, bool, error) {
+	return m.usuarios.buscar(ctx, id)
+}
+
+// trialDoCadastro devolve o trial do cadastro (todos os licenciáveis até fim, mais o plano padrão) para a transação
+// que cria a empresa. Sem o módulo de licenças (testes da plataforma), nada a gravar e os licenciáveis.
+func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, fim string) (licencasapi.EmpresaNova, error) {
+	if m.licencas == nil {
+		return licencasapi.EmpresaNova{Modulos: catalogo.Licenciaveis()}, nil
+	}
+	return m.licencas.ItensDoCadastro(ctx, empresa, catalogo.Licenciaveis(), fim)
+}

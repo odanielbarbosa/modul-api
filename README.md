@@ -51,6 +51,10 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_AUTH_COOKIE_SECURE` | true | `false` só em dev sem https |
 | `MODUL_SETUP_TOKEN` | — | liga o `POST /setup` (header `X-Setup-Token`) |
 | `MODUL_GOOGLE_CLIENT_ID` | — | "Entrar com o Google" (ainda não portado) |
+| `MODUL_S3_ENDPOINT` | — (S3 da AWS) | serviço de arquivos compatível com S3 (no compose, o Garage) |
+| `MODUL_S3_BUCKET` / `MODUL_S3_REGIAO` | `modul` / `AWS_REGION` | bucket e região dos arquivos |
+| `MODUL_S3_CHAVE` / `MODUL_S3_SEGREDO` | — (cadeia padrão da AWS) | credenciais do serviço de arquivos |
+| `MODUL_APP_URL` | — | URL pública do front (link dos e-mails de aviso) |
 | `MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS` | 20 | prazo de cada requisição |
 
 ## Estrutura
