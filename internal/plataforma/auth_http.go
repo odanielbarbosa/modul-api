@@ -469,7 +469,8 @@ func (m *Modulo) escreverCookie(w http.ResponseWriter, s SessaoEmitida) {
 func (m *Modulo) apagarCookie(w http.ResponseWriter) { http.SetCookie(w, m.cookie("", -1)) }
 
 func (m *Modulo) cookie(valor string, maxAge int) *http.Cookie {
-	return &http.Cookie{
+	// Secure vem da config: false só em dev sem https.
+	return &http.Cookie{ //nolint:gosec // G124: Secure configurável
 		Name: NomeDoCookie, Value: valor, Path: m.cfg.CaminhoDoCookie, MaxAge: maxAge,
 		HttpOnly: true, Secure: m.cfg.CookieSeguro, SameSite: http.SameSiteStrictMode,
 	}

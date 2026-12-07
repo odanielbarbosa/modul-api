@@ -14,7 +14,7 @@ func IPDoCliente(r *http.Request) string {
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	if ip := net.ParseIP(host); ip == nil || !(ip.IsPrivate() || ip.IsLoopback()) {
+	if ip := net.ParseIP(host); ip == nil || (!ip.IsPrivate() && !ip.IsLoopback()) {
 		return host
 	}
 	encaminhado := r.Header.Values("X-Forwarded-For")

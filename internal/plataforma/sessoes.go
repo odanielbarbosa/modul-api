@@ -39,7 +39,7 @@ type Sessao struct {
 	UsadaEm int64 `dynamodbav:"usadaEm,omitempty"`
 }
 
-// ToleranciaDeReuso: o mesmo refresh token de novo dentro deste tempo é de abas abrindo juntas.
+// ToleranciaDeReuso é a janela em que o mesmo refresh token de novo conta como abas abrindo juntas, não como roubo.
 const ToleranciaDeReuso = 10 * time.Second
 
 // Vale diz se a sessão não venceu e está dentro dos limites atuais (validade desde que nasceu, duração máxima desde

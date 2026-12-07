@@ -26,8 +26,8 @@ const (
 	UsuarioInativo = "INATIVO"
 )
 
-// IntervaloDoUltimoAcesso: o último acesso é gravado no máximo uma vez neste intervalo (senão seria uma escrita a
-// cada login e refresh).
+// IntervaloDoUltimoAcesso é o mínimo entre duas gravações do último acesso (senão seria uma escrita a cada login e
+// refresh).
 const IntervaloDoUltimoAcesso = time.Hour
 
 // Usuario é o cadastro de quem entra no sistema. Um MEMBRO pertence a uma empresa; o OPERADOR da plataforma, a
