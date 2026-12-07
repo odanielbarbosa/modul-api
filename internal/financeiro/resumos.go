@@ -173,3 +173,20 @@ func (d deltas) aplicar(m *Modulo, e tenant.EmpresaID, t *transacao) {
 		t.atualizar(m.chave(e, sk), "SET "+strings.Join(sets, ", ")+" ADD "+strings.Join(adds, ", "), "", nomes, valores)
 	}
 }
+
+// somarResumos junta as mudanças de um lançamento às da transação (aplicadas uma vez só, no executar).
+func (t *transacao) somarResumos(e tenant.EmpresaID, d deltas) {
+	if t.resumos == nil {
+		t.resumos = deltas{}
+	}
+	t.empresa = e
+	for sk, x := range d {
+		y := t.resumos.em(sk)
+		for c, v := range x.campos {
+			y.campos[c] += v
+		}
+		for f, v := range x.fixos {
+			y.fixos[f] = v
+		}
+	}
+}

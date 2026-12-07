@@ -326,6 +326,10 @@ func (m *Modulo) doIndice(ctx context.Context, indice int, pk, prefixo string, l
 type transacao struct {
 	tabela string
 	itens  []types.TransactWriteItem
+	// resumos somam as mudanças de todos os lançamentos da transação: um item de resumo só pode aparecer uma vez
+	// nela (parcelas da mesma obra ou contraparte), então o ADD sai junto, no executar.
+	resumos deltas
+	empresa tenant.EmpresaID
 }
 
 func (m *Modulo) novaTransacao() *transacao { return &transacao{tabela: m.tabela} }
@@ -377,6 +381,10 @@ func (t *transacao) mensagem(f *fila.Fila, tipo string, dados any) error {
 }
 
 func (m *Modulo) executar(ctx context.Context, t *transacao) error {
+	if len(t.resumos) > 0 {
+		t.resumos.aplicar(m, t.empresa, t)
+		t.resumos = nil
+	}
 	if len(t.itens) == 0 {
 		return nil
 	}

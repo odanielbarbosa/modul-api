@@ -47,7 +47,9 @@ type Lancamento struct {
 	Parcela            int      `dynamodbav:"parcela,omitempty"`
 	Parcelas           int      `dynamodbav:"parcelas,omitempty"`
 	QuantidadeDeAnexos int64    `dynamodbav:"quantidadeDeAnexos"`
-	Versao             int64    `dynamodbav:"versao"`
+	// ContratoID é o contrato (Gestão de Contratos) que gerou a conta; vazio = lançada à mão.
+	ContratoID string `dynamodbav:"contratoId,omitempty"`
+	Versao     int64  `dynamodbav:"versao"`
 
 	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
@@ -170,7 +172,7 @@ func (m *Modulo) trocarLancamento(t *transacao, e tenant.EmpresaID, atual *Lanca
 		}
 	}
 	d.somar(novo, 1)
-	d.aplicar(m, e, t)
+	t.somarResumos(e, d)
 	return nil
 }
 
@@ -321,6 +323,7 @@ type respostaDoLancamento struct {
 	Parcela            *int     `json:"parcela"`
 	Parcelas           *int     `json:"parcelas"`
 	QuantidadeDeAnexos int64    `json:"quantidadeDeAnexos"`
+	ContratoID         *string  `json:"contratoId"`
 }
 
 func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
@@ -330,6 +333,7 @@ func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
 		CriadoEm: Instante(l.CriadoEm), Recorrente: l.projetada, ObraID: nulo(l.ObraID), ObraNome: nulo(l.ObraNome),
 		ContraparteID: nulo(l.ContraparteID), ContraparteNome: nulo(l.ContraparteNome),
 		ParcelamentoID: nulo(l.ParcelamentoID), QuantidadeDeAnexos: l.QuantidadeDeAnexos,
+		ContratoID: nulo(l.ContratoID),
 	}
 	if l.projetada {
 		r.ID = l.RecorrenteID + "@" + l.DataVencimento
