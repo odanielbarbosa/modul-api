@@ -22,7 +22,12 @@ type chamador struct {
 	id      string
 	empresa string
 	acessos map[string]bool
+	// sistema: fluxo interno (provisionar empresa, criar o administrador), sem as conferências de quem pede.
+	sistema bool
 }
+
+// chamadorDoSistema é o Chamador.sistema() do Java.
+var chamadorDoSistema = chamador{sistema: true}
 
 func chamadorDe(u auth.Usuario) chamador {
 	c := chamador{id: u.ID.String(), acessos: u.Acessos}
@@ -70,7 +75,7 @@ func (c chamador) exigirPodeAlterar(empresaAlvo string) error {
 }
 
 func (c chamador) exigirPodeCriarEm(empresaAlvo string) error {
-	if !c.podeEscreverEm(empresaAlvo) {
+	if !c.sistema && !c.podeEscreverEm(empresaAlvo) {
 		return errAcessoNegado("USUARIO_DE_OUTRA_EMPRESA", "Apenas o operador de plataforma pode criar usuários em outra empresa.")
 	}
 	return nil
@@ -94,6 +99,9 @@ func (c chamador) exigirPodeGerenciar(alvo Usuario) error {
 
 // exigirPodeConceder: só concede o acesso que tem.
 func (c chamador) exigirPodeConceder(concedidos []string) error {
+	if c.sistema {
+		return nil
+	}
 	for _, a := range concedidos {
 		if !c.acessos[strings.ToUpper(strings.TrimSpace(a))] {
 			return errAcessoNegado("ACESSO_NAO_CONCEDIVEL", "Você não pode conceder um acesso que não possui: "+a)

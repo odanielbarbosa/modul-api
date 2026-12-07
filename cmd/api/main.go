@@ -90,6 +90,7 @@ func rodar() error {
 		Remetente: cfg.EmailRemetente,
 	}, r))
 	go deps.Fila.Rodar(ctx, 5*time.Second)
+	go modPlataforma.RodarExclusoes(ctx, deps.Travas, 30*time.Second)
 
 	falhas := make(chan error, 2)
 	for _, s := range []*http.Server{publica, gestao} {

@@ -154,7 +154,7 @@ func chaveDeOrdemDoUsuario(u Usuario, campo string) string {
 	case "criadoEm":
 		return strconv.FormatInt(u.CriadoEm+1e15, 10) // mesmo número de dígitos: ordem de texto = de número
 	}
-	return strings.ToLower(u.Nome)
+	return chaveDeTexto(u.Nome)
 }
 
 type pedidoDeCriarUsuario struct {
@@ -223,6 +223,8 @@ func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string,
 	u := Usuario{
 		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa, Nome: strings.TrimSpace(n.nome), Email: email,
 		SenhaHash: hash, Acessos: acessos, Situacao: UsuarioAtivo, CriadoEm: agora, SenhaProvisoria: n.senhaProvisoria,
+		// Nasce com senha provisória = nunca definiu a própria senha = primeiro acesso pendente (como no Java).
+		PrimeiroAcessoPendente: n.senhaProvisoria,
 	}
 	if operador {
 		u.Tipo = auth.TipoOperador

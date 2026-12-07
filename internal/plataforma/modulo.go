@@ -63,6 +63,7 @@ type Modulo struct {
 	senhas   *senhas
 	fila     *fila.Fila
 	google   *verificadorGoogle
+	limpezas []limpezaRegistrada
 }
 
 // Novo cria o módulo.
@@ -103,6 +104,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.HandleFunc("POST /setup", m.setup)
 	m.rotasDoCadastro(rt)
 	m.rotasDeUsuarios(rt)
+	m.rotasDeEmpresas(rt)
 }
 
 // RotasSemIdempotencia devolve os prefixos que não usam Idempotency-Key (no Java, @SemIdempotencia): no login e na

@@ -116,24 +116,24 @@ func (m *Modulo) salvarEmpresa(ctx context.Context, antes, depois Empresa, extra
 // que usam o domínio antigo (joao@antigo.com.br → joao@novo.com.br). Quem entra com o próprio e-mail não muda.
 //
 // No Java é uma transação só. Aqui os e-mails novos são conferidos antes de gravar qualquer coisa (já usado → 409) e
-// depois cada usuário é gravado na sua transação.
-func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) (Empresa, error) {
+// depois cada usuário é gravado na sua transação. Devolve também quantos usuários migraram.
+func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) (Empresa, int, error) {
 	novo, err := NormalizarDominio(dominio)
 	if err != nil {
-		return Empresa{}, err
+		return Empresa{}, 0, err
 	}
 	if novo == e.Dominio {
-		return e, nil
+		return e, 0, nil
 	}
 	if usado, err := m.empresas.existe(ctx, dynamo.Global("DOMINIO", novo)); err != nil || usado {
 		if err != nil {
-			return Empresa{}, err
+			return Empresa{}, 0, err
 		}
-		return Empresa{}, errDominioJaCadastrado(novo)
+		return Empresa{}, 0, errDominioJaCadastrado(novo)
 	}
 	todos, err := m.usuarios.daEmpresa(ctx, idDaEmpresa(e.ID))
 	if err != nil {
-		return Empresa{}, err
+		return Empresa{}, 0, err
 	}
 	sufixo := "@" + e.Dominio
 	var migrar []Usuario
@@ -145,9 +145,9 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 		email := local + "@" + novo
 		if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
 			if err != nil {
-				return Empresa{}, err
+				return Empresa{}, 0, err
 			}
-			return Empresa{}, errUsuarioJaExisteCom(email)
+			return Empresa{}, 0, errUsuarioJaExisteCom(email)
 		}
 		migrar = append(migrar, u)
 	}
@@ -155,7 +155,7 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 	depois.Dominio = novo
 	salva, err := m.salvarEmpresa(ctx, e, depois)
 	if err != nil {
-		return Empresa{}, err
+		return Empresa{}, 0, err
 	}
 	for _, u := range migrar {
 		local, _, _ := strings.Cut(u.Email, "@")
@@ -163,10 +163,10 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 		alterado.Email = local + "@" + novo
 		alterado.EmailConfirmadoEm = 0 // e-mail novo ainda não confirmado, como no Java
 		if _, err := m.salvarUsuario(ctx, u, alterado); err != nil {
-			return Empresa{}, err
+			return Empresa{}, 0, err
 		}
 	}
-	return salva, nil
+	return salva, len(migrar), nil
 }
 
 // daEmpresa lê todos os usuários da empresa (GSI1, por nome).

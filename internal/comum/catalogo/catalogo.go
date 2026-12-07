@@ -169,3 +169,15 @@ func Licenciaveis() []string {
 	sort.Strings(codigos)
 	return codigos
 }
+
+// DoContratoPadrao são os módulos que entram no contrato quando ninguém diz quais (setup, empresa provisionada).
+func DoContratoPadrao() []string {
+	var codigos []string
+	for _, m := range modulos {
+		if m.IncluidoNoContratoPadrao {
+			codigos = append(codigos, m.Codigo)
+		}
+	}
+	sort.Strings(codigos)
+	return codigos
+}

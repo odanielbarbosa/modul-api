@@ -434,7 +434,7 @@ func (m *Modulo) primeiroAcesso(w http.ResponseWriter, r *http.Request) error {
 			if !contem(u.Acessos, "MINHA_EMPRESA_EDITAR") {
 				return errDominioAcessoNegado
 			}
-			if _, err := m.alterarDominio(ctx, empresa, desejado); err != nil {
+			if _, _, err := m.alterarDominio(ctx, empresa, desejado); err != nil {
 				return err
 			}
 			// O login pode ter migrado: relê.

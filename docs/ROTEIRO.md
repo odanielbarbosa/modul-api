@@ -104,10 +104,28 @@ Notas da 1c:
 - Limite `convite` (30 em 10 min por IP e rota) em `GET /convites/{token}` e `POST /convites/{token}/pedidos`, como
   o Java.
 
-### 1d. Empresas
-- [ ] `GET/POST /empresas`, `GET/PUT/DELETE /empresas/{id}` (exclusão em etapas)
-- [ ] `ativar`, `inativar`, `PUT /empresas/{id}/dominio`, `POST /empresas/{id}/administrador`
-- [ ] `POST /contratos` (aceite dos termos)
+### 1d. Empresas ✅ (menos `POST /contratos`)
+- [x] `GET/POST /empresas`, `GET/PUT/DELETE /empresas/{id}` (exclusão em etapas)
+- [x] `ativar`, `inativar`, `PUT /empresas/{id}/dominio`, `POST /empresas/{id}/administrador`
+- [ ] `POST /contratos`: **não é aceite dos termos** — no Java é o `ContratoController` do `contratolicenca` (cria o
+  contrato de licença: `empresaId`, `inicioVigencia`, `modulos`; `LICENCAS_EDITAR`). Fica com licenças (fase 2). O
+  aceite dos termos já é gravado no `POST /cadastro` (`versaoDosTermos`, 1b).
+
+Notas da 1d:
+- Isolamento das rotas por id: o membro que pede outra empresa recebe 403 `EMPRESA.ACESSO_NEGADO` (é o que o Java
+  responde aqui, não 404); `/dominio` de outra empresa = 403 `PLATAFORMA.DOMINIO_ACESSO_NEGADO`.
+- A lista de empresas lê a partição `EMPRESAS` do GSI1 inteira e pagina em memória (como a de usuários). Ordem de
+  texto sem diferenciar maiúsculas e acentos (aproxima a collation do Postgres); `nomeFantasia` vazio vai por último.
+- **Licenças (fase 2):** `POST /empresas` não grava o contrato nem o plano padrão; a resposta diz os módulos
+  informados (sem validar os códigos) ou os do contrato padrão do catálogo (`GESTAO_FINANCEIRA`).
+- Inativar não revoga as sessões numa escrita à parte (o Java revoga): a conferência do token e a renovação da sessão
+  já recusam empresa inativa a cada requisição.
+- Exclusão: o `DELETE` marca EXCLUINDO (`exclusaoPedidaEm` na empresa); `RodarExclusoes` (no main, a cada 30 s, com
+  trava) apaga primeiro o que os outros módulos registrarem com `RegistrarLimpeza` (hoje nenhum: cada módulo novo
+  registra a sua no main) e depois usuários, e-mails únicos, convite, pedidos e, por fim, CNPJ, domínio e o cadastro.
+  O progresso por etapa (que o Java guarda para o console) não é gravado; sessões e links de usuários apagados vencem
+  pelo TTL.
+- Trocar o domínio: mesma ressalva da 1b (a empresa e cada usuário migrado em transações separadas).
 
 ## Fase 2: licenças, planos e módulos
 

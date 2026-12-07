@@ -5,6 +5,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 )
@@ -108,4 +111,15 @@ func paginar[T any, R any](lista []T, p paginacao, chave func(T, string) string,
 	}
 	return Pagina[R]{Itens: itens, Pagina: p.pagina, Tamanho: p.tamanho, TotalItens: int64(total),
 		TotalPaginas: (total + p.tamanho - 1) / p.tamanho}
+}
+
+// chaveDeTexto ordena texto como o Postgres (collation pt-BR): sem diferenciar maiúsculas nem acentos ("Ártico"
+// entre "Alfa" e "Beta").
+func chaveDeTexto(s string) string {
+	return strings.ToLower(strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s)))
 }
