@@ -52,8 +52,8 @@ Notas da 1a:
 - O limite de tentativas conta por janela fixa (o Java usa balde que reabastece aos poucos). Efeito parecido; o
   bloqueio solta de uma vez quando a janela vira.
 - Métrica `modul.auth.login` e eventos de segurança do login falho ficam para o console de operação (depois da virada).
-- O setup grava o contrato e as licenças na mesma transação (ligado na integração da fase 2). A cópia do Postgres precisa gravar a marca
-  `SISTEMA / META`, senão o `/setup` aceitaria rodar de novo.
+- O setup grava o contrato e as licenças na mesma transação (ligado na integração da fase 2). A cópia do Postgres grava a marca
+  `SISTEMA / META` (com `origem = "postgres"`), senão o `/setup` aceitaria rodar de novo ✅ (`cmd/migrar`).
 
 ### 1b. Cadastro e senha ✅
 - [x] Envio de e-mail pela fila (mesmo provedor do Java)
@@ -174,8 +174,9 @@ Ainda falta:
 2. **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário ainda não conferem `LimiteDeUsuarios`.
 3. **Exclusão da empresa (1d)**: registrar com `RegistrarLimpeza` a partição da empresa nas tabelas `licencas` e
    `financeiro` (e os arquivos dela no S3).
-4. **Cópia do Postgres (fase 6)**: `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
+4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar`, `docs/VIRADA-DADOS.md`): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
    `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
+   Licenças repetidas do mesmo módulo viram uma (`licencas.EscolherLicenca`: a vigente de validade mais longa).
 
 Notas da fase 2 (diferenças em relação ao Java):
 - **Uma licença por módulo e empresa.** O Java guarda várias (cada contrato cria as suas) e usa "a mais relevante".
@@ -331,7 +332,16 @@ Notas da 5:
 
 ## Fase 6: virada
 
-- [ ] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local
+- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`; como
+  rodar, o que fica de fora e como ler o relatório em `docs/VIRADA-DADOS.md`)
+  - Lê o Postgres numa transação só de leitura (modo plataforma do RLS), monta os itens com
+    `internal/<modulo>/migracao.go` (mesmas chaves, índices e resumos da API), grava com `Put` (rodar de novo não
+    duplica) e confere contagens por tipo e empresa e os totais do financeiro. Divergência sai com 1.
+  - Grava a marca `SISTEMA / META` (`origem = "postgres"`); recusa rodar se o `/setup` do Go já rodou.
+  - Não copia sessões, refresh tokens, links de senha e e-mail, filas e idempotência: todos entram de novo.
+    Leads, estoque, operação e auditoria ficam no Postgres até terem módulo no Go.
+  - Teste com o schema das migrações Flyway do Java (`cmd/migrar/testdata/flyway`, atualizar se o Java ganhar
+    migração nova), duas empresas e conferência pela API do Go.
 - [ ] Ensaio numa cópia do banco de produção
 - [ ] e2e do front contra o Go
 - [ ] Esconder no front as telas que ainda não existem no Go (operação, atividade, clientes, leads), para não mostrar erro
