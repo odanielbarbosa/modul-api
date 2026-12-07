@@ -247,8 +247,8 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	u.SenhaHash = hash
 	var extras []types.TransactWriteItem
 	var assunto, html, para string
-	switch {
-	case g == nil:
+	switch g {
+	case nil:
 		// Credenciais para o e-mail de contato, só se tudo for gravado.
 		para = strings.TrimSpace(contato)
 		assunto, html = emailBoasVindas(u.Email, senha, m.cfg.URLDoApp)

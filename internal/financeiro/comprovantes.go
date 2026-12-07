@@ -331,7 +331,7 @@ func (m *Modulo) baixarComprovante(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	defer conteudo.Close()
+	defer func() { _ = conteudo.Close() }()
 	w.Header().Set("Content-Type", a.TipoConteudo)
 	w.Header().Set("Content-Length", strconv.FormatInt(a.Tamanho, 10))
 	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+rfc5987(a.NomeArquivo))

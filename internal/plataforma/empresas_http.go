@@ -2,6 +2,7 @@ package plataforma
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,7 +101,7 @@ func (m *Modulo) empresaAlvo(r *http.Request, acessoDoOperador string) (Empresa,
 	if err != nil {
 		return Empresa{}, err
 	}
-	if !(quem.Operador() && quem.Tem(acessoDoOperador)) && (quem.Operador() || quem.Empresa.String() != id) {
+	if (!quem.Operador() || !quem.Tem(acessoDoOperador)) && (quem.Operador() || quem.Empresa.String() != id) {
 		return Empresa{}, errEmpresaDeOutro(id)
 	}
 	e, existe, err := m.empresas.buscar(r.Context(), id)
@@ -465,7 +466,7 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 			return err
 		}
 		err = m.gravarEmpresaNova(ctx, empresa, tenant.DoCadastro(idDaEmpresa), admin, nova.Itens...)
-		if err != errDominioOcupado || tentativa == 3 {
+		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
 			break
 		}
 	}

@@ -159,6 +159,7 @@ func hojeEm(agora time.Time) Data {
 	return novaData(l.Year(), l.Month(), l.Day())
 }
 
+// Zero diz se a data está vazia.
 func (d Data) Zero() bool { return d.t.IsZero() }
 
 func (d Data) String() string {
@@ -194,12 +195,23 @@ func (d *Data) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (d Data) Antes(o Data) bool  { return d.t.Before(o.t) }
+// Antes diz se d vem antes de o.
+func (d Data) Antes(o Data) bool { return d.t.Before(o.t) }
+
+// Depois diz se d vem depois de o.
 func (d Data) Depois(o Data) bool { return d.t.After(o.t) }
-func (d Data) Igual(o Data) bool  { return d.t.Equal(o.t) }
-func (d Data) Ano() int           { return d.t.Year() }
-func (d Data) Mes() time.Month    { return d.t.Month() }
-func (d Data) Dia() int           { return d.t.Day() }
+
+// Igual diz se é o mesmo dia.
+func (d Data) Igual(o Data) bool { return d.t.Equal(o.t) }
+
+// Ano da data.
+func (d Data) Ano() int { return d.t.Year() }
+
+// Mes da data.
+func (d Data) Mes() time.Month { return d.t.Month() }
+
+// Dia do mês.
+func (d Data) Dia() int { return d.t.Day() }
 
 // MaisDias soma dias.
 func (d Data) MaisDias(n int) Data { return Data{d.t.AddDate(0, 0, n)} }

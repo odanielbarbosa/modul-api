@@ -206,7 +206,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 // registrar põe a rota atrás do acesso, da empresa do token e da licença do módulo.
 func (m *Modulo) registrar(rt *web.Roteador, padrao, acesso string, h web.Handler) {
-	rt.Handle(padrao, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(web.Handler(m.licenciado(h)))))
+	rt.Handle(padrao, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.licenciado(h))))
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO, como o interceptor do Java.

@@ -45,11 +45,10 @@ func lerCorpo(r *http.Request, destino any, opcional bool, manuais func() []erro
 
 // regrasDoValor são o @NotNull, o @Positive e o @PositiveOrZero de um BigDecimal.
 type regrasDoValor struct {
-	campo                   string
-	obrigatorio, positivo   bool
-	naoNegativo             bool
-	msgNulo, msgSinal       string
-	permiteAusenteSemRegras bool
+	campo                 string
+	obrigatorio, positivo bool
+	naoNegativo           bool
+	msgNulo, msgSinal     string
 }
 
 func (rv regrasDoValor) conferir(v valorInformado) []erros.CampoInvalido {

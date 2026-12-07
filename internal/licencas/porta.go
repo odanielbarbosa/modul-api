@@ -16,7 +16,7 @@ import (
 
 // A implementação de api.Licencas, para os outros módulos.
 
-// EmpresaTemAcessoAoModulo: no plano da empresa ou com licença vigente hoje. Guarda a resposta por até 60 s.
+// EmpresaTemAcessoAoModulo diz se o módulo está no plano da empresa ou com licença vigente hoje. Guarda a resposta por até 60 s.
 func (m *Modulo) EmpresaTemAcessoAoModulo(ctx context.Context, e tenant.EmpresaID, modulo string) (bool, error) {
 	if !e.Valida() {
 		return false, nil
@@ -35,7 +35,7 @@ func (m *Modulo) EmpresaTemAcessoAoModulo(ctx context.Context, e tenant.EmpresaI
 	})
 }
 
-// ModuloLigado: nem desligado pelo ambiente nem pelo operador (só vale para módulo que ele pode desligar).
+// ModuloLigado diz que o módulo não está desligado pelo ambiente nem pelo operador (só vale para módulo que ele pode desligar).
 func (m *Modulo) ModuloLigado(ctx context.Context, modulo string) (bool, error) {
 	definicao, ok := catalogo.Buscar(modulo)
 	if !ok {
@@ -59,7 +59,7 @@ func (m *Modulo) desligadosPeloOperador(ctx context.Context) (map[string]desliga
 	return m.desligado.obter(struct{}{}, func() (map[string]desligado, error) { return m.s.listarDesligados(ctx) })
 }
 
-// ItensDaEmpresaNova: ver api.Licencas.
+// ItensDaEmpresaNova implementa api.Licencas.ItensDaEmpresaNova.
 func (m *Modulo) ItensDaEmpresaNova(ctx context.Context, e tenant.EmpresaID, informados []string) (api.EmpresaNova, error) {
 	agora := m.relogio.Agora().UnixMilli()
 	c := contratacao{Licencas: map[string]Licenca{}}
@@ -148,7 +148,7 @@ func (m *Modulo) novoContrato(ctx context.Context, e tenant.EmpresaID, c *contra
 	return m.s.putDoContrato(e, k)
 }
 
-// LimiteDeUsuarios: o do plano da empresa; nil = sem limite.
+// LimiteDeUsuarios devolve o limite do plano da empresa; nil = sem limite.
 func (m *Modulo) LimiteDeUsuarios(ctx context.Context, e tenant.EmpresaID) (*int, error) {
 	c, _, err := m.s.lerContratacao(ctx, e, false)
 	if err != nil {

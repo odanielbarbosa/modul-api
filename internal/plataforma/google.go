@@ -24,7 +24,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// URLDasChavesDoGooglePadrao: as chaves públicas que assinam os ID tokens do Google (RS256).
+// URLDasChavesDoGooglePadrao é o endereço das chaves públicas que assinam os ID tokens do Google (RS256).
 const URLDasChavesDoGooglePadrao = "https://www.googleapis.com/oauth2/v3/certs"
 
 const (

@@ -19,7 +19,7 @@ func ler(t *testing.T, a arquivos.Arquivos, e tenant.EmpresaID, id string) (stri
 	if err != nil {
 		return "", err
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	b, err := io.ReadAll(r)
 	return string(b), err
 }

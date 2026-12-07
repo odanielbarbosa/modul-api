@@ -2,8 +2,9 @@ package financeiro
 
 import (
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // G501: não é segurança, é o UUID v3 do Java (desempate da ordem)
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -209,7 +210,7 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 
 // idSintetico é o UUID.nameUUIDFromBytes do Java (MD5, versão 3): o desempate da ordem igual ao de lá.
 func idSintetico(chave string) string {
-	h := md5.Sum([]byte(chave))
+	h := md5.Sum([]byte(chave)) //nolint:gosec // G401: idem, só identificador
 	h[6] = h[6]&0x0f | 0x30
 	h[8] = h[8]&0x3f | 0x80
 	return uuid.UUID(h).String()
@@ -305,7 +306,7 @@ func (m *Modulo) listarLancamentos(w http.ResponseWriter, r *http.Request) error
 	if err != nil {
 		return err
 	}
-	todos := append(reais, projetadas...)
+	todos := slices.Concat(reais, projetadas)
 	ordenar(todos, pag)
 	pagina := paginar(todos, pag)
 	resposta := Pagina[respostaDoLancamento]{Itens: make([]respostaDoLancamento, 0, len(pagina.Itens)),

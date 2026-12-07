@@ -118,7 +118,8 @@ func (s *SMTP) Enviar(ctx context.Context, m Mensagem) error {
 	var conexao net.Conn
 	var err error
 	if s.cfg.Porta == 465 {
-		conexao, err = tls.DialWithDialer(dialer, "tcp", endereco, &tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12})
+		seguro := &tls.Dialer{NetDialer: dialer, Config: &tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12}}
+		conexao, err = seguro.DialContext(ctx, "tcp", endereco)
 	} else {
 		conexao, err = dialer.DialContext(ctx, "tcp", endereco)
 	}

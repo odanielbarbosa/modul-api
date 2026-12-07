@@ -2,6 +2,7 @@ package licencas
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"regexp"
 	"slices"
@@ -370,7 +371,7 @@ func (m *Modulo) atribuirPlano(w http.ResponseWriter, r *http.Request) error {
 		c.PlanoID = p.ID
 		return []types.TransactWriteItem{m.s.conferirPlanoAtivo(p.ID)}, nil
 	})
-	if _, recusado := err.(errExtraRecusado); recusado {
+	if recusado := (errExtraRecusado{}); errors.As(err, &recusado) {
 		return errPlanoInativo(p.Codigo) // desativado ou excluído no meio do caminho
 	}
 	if err != nil {

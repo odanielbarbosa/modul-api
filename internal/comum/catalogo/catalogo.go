@@ -220,7 +220,7 @@ func PadraoNoContrato() []string {
 	return codigos
 }
 
-// DesligavelPeloOperador: só módulo de NEGÓCIO com rota própria; os de plataforma e o núcleo ficam sempre ligados.
+// DesligavelPeloOperador diz se o operador pode desligar o módulo: só módulo de NEGÓCIO com rota própria; os de plataforma e o núcleo ficam sempre ligados.
 func (m Modulo) DesligavelPeloOperador() bool { return m.Tipo == Negocio && m.PrefixoAPI != "" }
 
 // DoContratoPadrao são os módulos que entram no contrato quando ninguém diz quais (setup, empresa provisionada), em

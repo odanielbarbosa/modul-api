@@ -113,9 +113,6 @@ func chaveDoCodigo(codigo string) map[string]types.AttributeValue {
 	return chave(pkDosPlanos, "CODIGO#"+codigo)
 }
 
-// errConcorrencia: alguém gravou o item entre a leitura e a gravação.
-var errConcorrencia = errors.New("gravação concorrente")
-
 // ---- contratação ----
 
 func (s store) lerContratacao(ctx context.Context, e tenant.EmpresaID, consistente bool) (contratacao, bool, error) {

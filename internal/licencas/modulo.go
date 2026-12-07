@@ -141,7 +141,7 @@ func (m *Modulo) doOperador(acesso string, h web.Handler) http.Handler {
 	}))
 }
 
-var errIdInvalido = func(nome, valor string) error {
+var errIDInvalido = func(nome, valor string) error {
 	return erros.Novo(erros.RequisicaoInvalida, "COMUM.REQUISICAO_INVALIDA",
 		"Parâmetro '"+nome+"' inválido: "+valor)
 }
@@ -151,7 +151,7 @@ func empresaDoCaminho(r *http.Request) (tenant.EmpresaID, error) {
 	valor := r.PathValue("empresaId")
 	id, err := uuid.Parse(valor)
 	if err != nil || id == uuid.Nil {
-		return tenant.EmpresaID{}, errIdInvalido("empresaId", valor)
+		return tenant.EmpresaID{}, errIDInvalido("empresaId", valor)
 	}
 	return tenant.ParaOperador(id), nil
 }
@@ -160,7 +160,7 @@ func idDoCaminho(r *http.Request) (uuid.UUID, error) {
 	valor := r.PathValue("id")
 	id, err := uuid.Parse(valor)
 	if err != nil {
-		return uuid.Nil, errIdInvalido("id", valor)
+		return uuid.Nil, errIDInvalido("id", valor)
 	}
 	return id, nil
 }

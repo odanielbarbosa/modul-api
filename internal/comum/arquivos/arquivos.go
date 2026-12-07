@@ -25,7 +25,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// ErrNaoExiste: o arquivo pedido não está guardado.
+// ErrNaoExiste diz que o arquivo pedido não está guardado.
 var ErrNaoExiste = errors.New("arquivos: arquivo não existe")
 
 // Arquivos guarda, lê e apaga arquivos por empresa e módulo.
