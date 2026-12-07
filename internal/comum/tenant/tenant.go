@@ -1,5 +1,6 @@
 // Package tenant define a empresa da requisição. Substitui o RLS do Postgres: a empresa só nasce do token
-// (DoToken, chamado só pelo pacote auth) ou de uma decisão explícita do operador (ParaOperador), e as chaves do
+// (DoToken, chamado só pelo pacote auth), do cadastro do próprio usuário (DoCadastro, só no módulo plataforma) ou
+// de uma decisão explícita do operador (ParaOperador), e as chaves do
 // DynamoDB só se montam a partir dela. O teste de arquitetura garante quem pode chamar cada construtor.
 package tenant
 
@@ -20,6 +21,11 @@ func DoToken(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
 // ParaOperador é a empresa que o operador da plataforma escolheu agir sobre (ex.: ?empresaId= numa rota do operador).
 // Só em rota de operador, depois de conferir que o usuário é operador.
 func ParaOperador(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
+
+// DoCadastro é a empresa gravada no cadastro de um usuário, de uma sessão ou de um convite, lida pelo módulo
+// plataforma (dono desses cadastros) antes de existir token: login, refresh, setup. Só o pacote plataforma chama
+// (teste de arquitetura).
+func DoCadastro(id uuid.UUID) EmpresaID { return EmpresaID{id: id} }
 
 // Valida diz se é uma empresa de verdade (não o valor zero).
 func (e EmpresaID) Valida() bool { return e.id != uuid.Nil }

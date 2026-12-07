@@ -9,7 +9,7 @@ Backend do ModulAI em Go + DynamoDB. Código, nomes e mensagens em português.
 
 ## Multiempresa (substitui o RLS do Postgres)
 - Chave de dado de empresa só por `dynamo.DaEmpresa(empresa, ...)`. Escrever `"EMPRESA#"` fora de `comum/dynamo/chave.go` quebra o teste de arquitetura.
-- `tenant.EmpresaID` vem do token (`auth`) ou de `tenant.ParaOperador` em rota de operador. Nunca de parâmetro do cliente.
+- `tenant.EmpresaID` vem do token (`auth`), do cadastro do próprio usuário no módulo plataforma (`tenant.DoCadastro`, antes de existir token: login, refresh, setup) ou de `tenant.ParaOperador` em rota de operador. Nunca de parâmetro do cliente.
 - Toda escrita passa por `dynamo.Cliente` (`Gravar`, `Atualizar`, `Excluir`, `Transacao`), não pelo `API` cru: é isso que a idempotência usa para saber se houve efeito.
 
 ## Módulos

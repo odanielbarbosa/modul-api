@@ -65,16 +65,19 @@ func TestPrefixoDaEmpresaSoNoArquivoDasChaves(t *testing.T) {
 	}
 }
 
-// A empresa do token só nasce no pacote auth. Ninguém fabrica um tenant.DoToken com um id do corpo da requisição.
+// A empresa do token só nasce no pacote auth, e a do cadastro só no módulo plataforma. Ninguém fabrica um tenant com
+// um id do corpo da requisição.
 func TestEmpresaDoTokenSoNoAuth(t *testing.T) {
+	donos := map[string]string{"DoToken": "comum/auth/", "DoCadastro": "plataforma/"}
 	for _, a := range arquivos(t) {
-		if strings.HasPrefix(a.caminho, "comum/auth/") || strings.HasPrefix(a.caminho, "comum/tenant/") {
+		if strings.HasPrefix(a.caminho, "comum/tenant/") {
 			continue
 		}
 		ast.Inspect(a.ast, func(n ast.Node) bool {
-			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "DoToken" {
-				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "tenant" {
-					t.Errorf("%s: tenant.DoToken fora do pacote auth", a.caminho)
+			if sel, ok := n.(*ast.SelectorExpr); ok {
+				dono, vigiado := donos[sel.Sel.Name]
+				if id, ok := sel.X.(*ast.Ident); vigiado && ok && id.Name == "tenant" && !strings.HasPrefix(a.caminho, dono) {
+					t.Errorf("%s: tenant.%s fora de %s", a.caminho, sel.Sel.Name, dono)
 				}
 			}
 			return true
@@ -104,6 +107,8 @@ func TestFronteiraEntreModulos(t *testing.T) {
 				t.Errorf("%s: o comum não pode importar o módulo %s", a.caminho, alvo)
 			case dono == "app":
 				continue // a montagem conhece todos os módulos
+			case alvo == "app" && strings.HasSuffix(a.caminho, "_test.go"):
+				continue // o teste de um módulo monta a API inteira, como o main
 			case sub != "api":
 				t.Errorf("%s: importa %s; de outro módulo só o pacote api", a.caminho, caminho)
 			}

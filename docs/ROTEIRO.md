@@ -34,15 +34,25 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 
 ## Fase 1: acesso e empresas
 
-### 1a. Entrar no sistema (o mínimo para o front logar)
-- [ ] Tabela `plataforma`: empresa, usuário, e-mail único, sessão (refresh) com TTL
-- [ ] Conferência real do token (versão do usuário, usuário ativo, empresa ativa), no lugar do `auth.RecusaTudo`
-- [ ] `POST /setup`: cria o primeiro operador
-- [ ] `POST /auth/login`: BCrypt, limite de tentativas, cookie de sessão igual ao Java
-- [ ] `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/sair-de-todos`
-- [ ] `GET /auth/me`, `GET /auth/opcoes`, `GET /acessos/catalogo`
-- [ ] `POST /auth/trocar-senha` (inclui a senha provisória)
-- [ ] Rodar o front local apontando para o Go e entrar com usuário e operador
+### 1a. Entrar no sistema (o mínimo para o front logar) ✅
+- [x] Tabela `plataforma`: empresa (CNPJ e domínio únicos), usuário (e-mail único), sessão (refresh) com TTL
+- [x] Conferência real do token (versão do usuário, usuário ativo, empresa ativa), no lugar do `auth.RecusaTudo`
+- [x] `POST /setup`: cria a primeira empresa e o operador (uso único)
+- [x] `POST /auth/login`: BCrypt, limites por IP e por e-mail, cookie de sessão igual ao Java
+- [x] `POST /auth/refresh` (rotação, abas concorrentes, reuso), `POST /auth/logout`, `POST /auth/sair-de-todos`
+- [x] `GET /auth/me`, `GET /auth/opcoes`, `GET /acessos/catalogo`
+- [x] `POST /auth/trocar-senha` (inclui a senha provisória)
+- [x] Front local apontando para o Go: entrar, recarregar (refresh pelo cookie) e sair com o operador
+- [ ] Entrar com um membro de empresa pela tela (depende de criar usuários, 1c)
+
+Notas da 1a:
+- A conferência do token lê o usuário e a empresa a cada requisição (o Java guarda 60 s em memória). Se o custo de
+  leitura pesar, pôr um cache curto.
+- O limite de tentativas conta por janela fixa (o Java usa balde que reabastece aos poucos). Efeito parecido; o
+  bloqueio solta de uma vez quando a janela vira.
+- Métrica `modul.auth.login` e eventos de segurança do login falho ficam para o console de operação (depois da virada).
+- O setup ainda não grava as licenças dos módulos (fase 2). A cópia do Postgres precisa gravar a marca
+  `SISTEMA / META`, senão o `/setup` aceitaria rodar de novo.
 
 ### 1b. Cadastro e senha
 - [ ] Envio de e-mail pela fila (mesmo provedor do Java)
@@ -63,11 +73,13 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 
 ## Fase 2: licenças, planos e módulos
 
+- [ ] `GET /plataforma/modulos` (o front chama logo depois do login; hoje dá 404)
+- [ ] O `POST /setup` grava o contrato e as licenças (padrão: GESTAO_FINANCEIRA)
 - [ ] `GET /modulos`, `GET /modulos/catalogo` ("Minhas licenças")
 - [ ] `GET/POST /empresas/{empresaId}/licencas`, `suspender`, `reativar`
 - [ ] `GET/PUT/DELETE /empresas/{empresaId}/plano`
 - [ ] `GET/POST /planos`, `GET/PUT/DELETE /planos/{id}`
-- [ ] `GET /plataforma/modulos`, `PUT /plataforma/modulos/{codigo}`
+- [ ] `PUT /plataforma/modulos/{codigo}`
 - [ ] Bloqueio por módulo nas rotas (sem licença ativa → mesmo erro do Java)
 
 ## Fase 3: Gestão Financeira

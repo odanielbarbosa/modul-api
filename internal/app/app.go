@@ -39,6 +39,11 @@ type Modulo interface {
 	Rotas(rt *web.Roteador)
 }
 
+// SemIdempotencia é o módulo que tem rotas sem Idempotency-Key (prefixos de caminho).
+type SemIdempotencia interface {
+	RotasSemIdempotencia() []string
+}
+
 // Opcoes da montagem.
 type Opcoes struct {
 	Conferencia            auth.Conferencia
@@ -75,6 +80,12 @@ func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 	if conferencia == nil {
 		conferencia = auth.RecusaTudo{}
 	}
+	var ignorados []string
+	for _, m := range modulos {
+		if s, ok := m.(SemIdempotencia); ok {
+			ignorados = append(ignorados, s.RotasSemIdempotencia()...)
+		}
+	}
 	tempo := o.TempoDaRequisicao
 	if tempo == 0 {
 		tempo = 20 * time.Second
@@ -86,7 +97,7 @@ func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 		web.TempoLimite(tempo),
 		web.CORS(o.OrigensDoCORS),
 		auth.Autenticar(d.Emissor, conferencia, o.RotaComSenhaProvisoria),
-		idempotencia.Nova(d.Dynamo, d.Relogio).Middleware,
+		idempotencia.Nova(d.Dynamo, d.Relogio).Ignorando(ignorados...).Middleware,
 	)
 }
 

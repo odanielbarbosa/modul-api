@@ -16,6 +16,8 @@ $env:MODUL_AMBIENTE='dev'; $env:JWT_SECRET='desenvolvimento-local-com-pelo-menos
 
 Ou tudo em container: `docker compose up -d --build`.
 
+Para o front local (`ng serve` em :4200) usar o Go, rode a API com `MODUL_CORS_ALLOWED_ORIGINS=http://localhost:4200`, `MODUL_AUTH_COOKIE_PATH=/auth` e `MODUL_AUTH_COOKIE_SECURE=false`. O primeiro operador sai do `POST /setup` com o header `X-Setup-Token` igual ao `MODUL_SETUP_TOKEN`.
+
 - API: http://localhost:8081
 - Gestão: http://localhost:8082/saude, `/saude/pronto` (confere o DynamoDB) e `/metrics` (Prometheus)
 
@@ -43,6 +45,12 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_TABELA_PREFIXO` | modul- | prefixo das tabelas |
 | `MODUL_CRIAR_TABELAS` | sim, se há endpoint | cria as tabelas na subida |
 | `MODUL_CORS_ALLOWED_ORIGINS` | — | origens separadas por vírgula |
+| `MODUL_AUTH_VALIDADE_DA_SESSAO` | 1h | parado mais que isso, o login cai |
+| `MODUL_AUTH_DURACAO_MAXIMA_DA_SESSAO` | 8h | teto da sessão desde o login |
+| `MODUL_AUTH_COOKIE_PATH` | /api/auth | caminho do cookie da sessão; em dev, `/auth` |
+| `MODUL_AUTH_COOKIE_SECURE` | true | `false` só em dev sem https |
+| `MODUL_SETUP_TOKEN` | — | liga o `POST /setup` (header `X-Setup-Token`) |
+| `MODUL_GOOGLE_CLIENT_ID` | — | "Entrar com o Google" (ainda não portado) |
 | `MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS` | 20 | prazo de cada requisição |
 
 ## Estrutura
@@ -57,5 +65,7 @@ internal/comum/...      fundação compartilhada (sem regra de negócio)
   idempotencia          Idempotency-Key igual ao Java
   fila, trava, limite   outbox/fila, travas distribuídas, rate limit
   tenant                EmpresaID (só nasce do token)
-internal/<modulo>       um pacote por módulo (fase 1 em diante)
+  catalogo              módulos e acessos (a matriz de permissões)
+internal/plataforma     usuários, empresas, sessão de login, setup e a conferência do token
+internal/<modulo>       os próximos módulos
 ```

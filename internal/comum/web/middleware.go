@@ -144,7 +144,7 @@ func CORS(origens []string) Middleware {
 					"Location", "Idempotent-Replayed"}, ", "))
 				if r.Method == http.MethodOptions && r.Header.Get("Access-Control-Request-Method") != "" {
 					h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-					h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, X-Request-Id")
+					h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Origin, X-Requested-With, Idempotency-Key, X-Request-Id")
 					h.Set("Access-Control-Max-Age", "3600")
 					w.WriteHeader(http.StatusNoContent)
 					return
