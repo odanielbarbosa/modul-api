@@ -335,9 +335,26 @@ Notas da 5:
 - [ ] Ensaio numa cópia do banco de produção
 - [ ] e2e do front contra o Go
 - [ ] Esconder no front as telas que ainda não existem no Go (operação, atividade, clientes, leads), para não mostrar erro
-- [ ] `docker-compose.prod.yml` com `dynamodb` (memória limitada), S3 local e `api`
-- [ ] Backup consistente do SQLite do DynamoDB Local e do S3 local no cron da VPS, mais a exportação em JSON das tabelas; teste de restauração
-- [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar
+- [x] `deploy/docker-compose.prod.yml` com `dynamodb` (memória limitada), S3 local e `api`; imagem publicada no GHCR pelo CI
+- [x] Backup consistente do SQLite do DynamoDB Local e do S3 local no cron da VPS, mais a exportação em JSON das tabelas (`cmd/exportar`); teste de restauração
+- [ ] Trocar `/api/*` no Caddy para o Go. Java e Postgres parados por 30 dias para voltar atrás, se precisar (scripts e passo a passo prontos em `docs/VIRADA.md`; falta executar na janela)
+
+Notas da 6 (produção, `docs/VIRADA.md`):
+- **Pilha na VPS** em `/opt/modul-api/deploy` (cópia de `deploy/`), `.env` em `/opt/modul-api/.env` (modo 600, criado
+  pelo `deploy/virada/01-criar-env.sh` a partir do `.env` do Java). Projeto compose `modul-api-prod`; containers
+  `modul-api`, `modul-dynamodb` e `modul-s3`; volumes `modul-api-dynamodb` e `modul-api-s3`. Nenhuma porta publicada: a
+  API entra na rede do Caddy do Java (`modul_modul-net`); DynamoDB e Garage numa rede interna sem internet.
+- **Imagem**: o CI publica `ghcr.io/odanielbarbosa/modul-api:<sha>` (e `latest`) na main. Leva dois binários: `/api`
+  (`/api saude` é o healthcheck: a imagem é distroless) e `/exportar`.
+- **Caddy**: sobreposição `deploy/caddy/caddy-go.yml` do compose do Java (só `modul-backend:8081` → `modul-api:8081`),
+  aplicada e desfeita por script, sem editar o arquivo do Java. Mudar o Caddyfile embutido em `configs:` exige
+  `--force-recreate` (o compose não recria o container só por isso).
+- **Backup** (`deploy/backup`): `.backup` do SQLite + `/exportar` + objetos do Garage num tar cifrado com age,
+  mesmo `offsite:` do Java, 03:30 UTC; teste de restauração numa pilha temporária sem internet aos domingos.
+  Testado de ponta a ponta localmente (backup, teste de restauração, restauração na pilha, troca e volta do Caddy).
+- **Não existe no Go** (o que quebra na virada, lista completa no VIRADA.md): `/operacao/*` do console técnico e
+  `GET /operacao/empresas` e `GET /operacao/assistente` da gestão; `POST /erros-front`, `POST /operacao/web-vitals`,
+  `POST /operacao/csp`, `/readyz`; `POST /operacao/backups` (o backup do Go só grava o resumo local).
 
 ## Depois da virada (anotado para não esquecer)
 
@@ -346,5 +363,6 @@ Um por vez, em Go:
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
 3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
-4. `POST /erros-front` (erros do front para o console).
-5. Estoque.
+4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
+5. **Caddy neste repositório** (hoje é uma sobreposição do compose do Java; ver `docs/VIRADA.md`, "Cuidado com o Caddy").
+6. Estoque.
