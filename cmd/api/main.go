@@ -16,6 +16,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/email"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
@@ -52,10 +53,12 @@ func rodar() error {
 	deps := app.NovasDeps(cliente, r, emissor)
 	modPlataforma := plataforma.Novo(plataforma.Deps{
 		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
+		Fila: deps.Fila,
 	}, plataforma.Config{
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
 		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
+		URLDoApp: cfg.URLDoApp,
 	})
 	modulos := []app.Modulo{modPlataforma}
 
@@ -82,6 +85,10 @@ func rodar() error {
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
+	email.Registrar(deps.Fila, email.Novo(email.Config{
+		Host: cfg.EmailHost, Porta: cfg.EmailPorta, Usuario: cfg.EmailUsuario, Senha: cfg.EmailSenha,
+		Remetente: cfg.EmailRemetente,
+	}, r))
 	go deps.Fila.Rodar(ctx, 5*time.Second)
 
 	falhas := make(chan error, 2)

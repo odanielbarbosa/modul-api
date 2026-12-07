@@ -157,3 +157,15 @@ func AcessoValido(codigo string) bool {
 	}
 	return false
 }
+
+// Licenciaveis são os códigos dos módulos que exigem licença, em ordem (o trial do cadastro libera todos).
+func Licenciaveis() []string {
+	var codigos []string
+	for _, m := range modulos {
+		if m.Licenciavel {
+			codigos = append(codigos, m.Codigo)
+		}
+	}
+	sort.Strings(codigos)
+	return codigos
+}

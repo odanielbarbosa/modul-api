@@ -1,0 +1,545 @@
+package plataforma
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+	_ "time/tzdata" // o fuso de São Paulo também na imagem sem tzdata
+
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
+
+	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+)
+
+// Limites dos fluxos de entrada (os do application.yml do Java).
+var (
+	limiteDoEsqueciPorEmail   = regraDeLimite{"esqueci-senha-por-email", 3, time.Hour}
+	limiteDaConfirmacao       = regraDeLimite{"confirmacao-de-email", 5, time.Hour}
+	diasDeTrial               = 30
+	nomeDoAdministradorAntigo = "Administrador"
+)
+
+// fuso do sistema (RelogioConfig do Java): as datas (trial) são as de São Paulo.
+var fuso = func() *time.Location {
+	l, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		panic(err)
+	}
+	return l
+}()
+
+var (
+	errTokenInvalido = erros.Novo(erros.RequisicaoInvalida, "IDENTIDADE_ACESSO.TOKEN_INVALIDO",
+		"Link de redefinição inválido ou expirado. Peça um novo.")
+	errLinkDeConfirmacaoInvalido = erros.Novo(erros.RequisicaoInvalida, "IDENTIDADE_ACESSO.LINK_DE_CONFIRMACAO_INVALIDO",
+		"Link de confirmação inválido ou expirado. Entre no Modul e peça um novo.")
+	errDominioAcessoNegado = erros.Novo(erros.AcessoNegado, "PLATAFORMA.DOMINIO_ACESSO_NEGADO",
+		"Apenas quem gerencia a empresa pode alterar o domínio.")
+)
+
+func errFluxo(mensagem string) error {
+	return erros.Novo(erros.RegraDeNegocio, "PLATAFORMA.DADOS_INVALIDOS", mensagem)
+}
+
+func (m *Modulo) rotasDoCadastro(rt *web.Roteador) {
+	rt.HandleFunc("POST /cadastro", m.cadastrar)
+	rt.HandleFunc("POST /esqueci-senha", m.esqueciSenha)
+	rt.HandleFunc("POST /redefinir-senha", m.redefinirSenha)
+	rt.Handle("POST /primeiro-acesso", auth.Exigir(web.Handler(m.primeiroAcesso)))
+	rt.HandleFunc("POST /auth/confirmar-email", m.confirmarEmail)
+	rt.Handle("POST /auth/confirmar-email/reenviar", auth.Exigir(web.Handler(m.reenviarConfirmacao)))
+	rt.HandleFunc("POST /auth/google", m.entrarComGoogle)
+}
+
+// gerarSenhaProvisoria: 12 bytes aleatórios em base64url (16 caracteres), como a SenhaProvisoria do Java.
+func gerarSenhaProvisoria() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func (m *Modulo) publico(r *http.Request, rota string) error {
+	return m.consumir(r.Context(), limitePublico, rota+"|"+web.IPDoCliente(r))
+}
+
+type pedidoDeCadastro struct {
+	Empresa *struct {
+		RazaoSocial  string `json:"razaoSocial" validate:"naovazio" msg:"naovazio:razaoSocial é obrigatória"`
+		NomeFantasia string `json:"nomeFantasia"`
+		Cnpj         string `json:"cnpj" validate:"naovazio" msg:"naovazio:cnpj é obrigatório"`
+	} `json:"empresa" validate:"required" msg:"required:empresa é obrigatória"`
+	Email            string  `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
+	Nome             string  `json:"nome" validate:"max=150" msg:"max:nome deve ter no máximo 150 caracteres"`
+	Senha            *string `json:"senha" validate:"omitnil,min=8,max=72" msg:"min,max:senha deve ter de 8 a 72 caracteres"`
+	CredencialGoogle string  `json:"credencialGoogle" validate:"max=4096" msg:"max:credencial grande demais"`
+	VersaoDosTermos  *string `json:"versaoDosTermos" validate:"omitnil,max=20" msg:"max:versaoDosTermos deve ter no máximo 20 caracteres"`
+}
+
+var padraoDaVersaoDosTermos = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$`)
+
+type respostaDoCadastro struct {
+	Token           string    `json:"token"`
+	Tipo            string    `json:"tipo"`
+	ExpiraEm        time.Time `json:"expiraEm"`
+	SenhaProvisoria bool      `json:"senhaProvisoria"`
+	EmpresaID       string    `json:"empresaId"`
+	Email           string    `json:"email"`
+	Modulos         []string  `json:"modulos"`
+	TrialAte        string    `json:"trialAte"`
+}
+
+// gestor de uma empresa nova no cadastro (fluxos novos: com o próprio e-mail).
+type gestor struct {
+	nome, email, senha string
+	viaGoogle          bool
+}
+
+// cadastrar é o cadastro self-service: a empresa (domínio derivado da razão social), o gestor e já entra (token no
+// corpo e cookie da sessão). Três jeitos, como no Java: Google (credencialGoogle), senha escolhida (nome, email e
+// senha) ou o antigo (só email: login adm@<domínio> com senha provisória mandada para o e-mail).
+//
+// O trial e o plano padrão (contrato de licenças) são do módulo de licenças: aqui a resposta só diz quais módulos o
+// trial libera (fase 2).
+func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "cadastro"); err != nil {
+		return err
+	}
+	var pedido pedidoDeCadastro
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	if pedido.VersaoDosTermos != nil && !padraoDaVersaoDosTermos.MatchString(*pedido.VersaoDosTermos) {
+		return &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "versaoDosTermos",
+			Mensagem: "versaoDosTermos deve ser uma data no formato aaaa-mm-dd"}}}
+	}
+	// Quem é o gestor primeiro: credencial do Google inválida não cria empresa nenhuma.
+	g, err := m.gestorDoCadastro(ctx, pedido)
+	if err != nil {
+		return err
+	}
+	cnpj := SomenteDigitos(pedido.Empresa.Cnpj)
+	if !CnpjValido(cnpj) {
+		return errCnpjInvalido(pedido.Empresa.Cnpj)
+	}
+	if usado, err := m.empresas.existe(ctx, dynamo.Global("CNPJ", cnpj)); err != nil || usado {
+		if err != nil {
+			return err
+		}
+		return errCnpjJaCadastrado(cnpj)
+	}
+	agora := m.relogio.Agora()
+	idDaEmpresa := uuid.New()
+	empresa := Empresa{
+		ID: idDaEmpresa.String(), RazaoSocial: strings.TrimSpace(pedido.Empresa.RazaoSocial),
+		NomeFantasia: strings.TrimSpace(pedido.Empresa.NomeFantasia), Cnpj: cnpj, Situacao: EmpresaAtiva,
+		CriadaEm: agora.UnixMilli(),
+	}
+	if pedido.VersaoDosTermos != nil {
+		empresa.TermosVersao, empresa.TermosAceitosEm = strings.TrimSpace(*pedido.VersaoDosTermos), agora.UnixMilli()
+	}
+	var u Usuario
+	for tentativa := 0; ; tentativa++ {
+		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
+			return err
+		}
+		u, err = m.gravarCadastro(ctx, empresa, tenant.DoCadastro(idDaEmpresa), g, pedido.Email)
+		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
+			break
+		}
+	}
+	if err != nil {
+		return err
+	}
+	token, sessao, err := m.iniciarSessao(ctx, u)
+	if err != nil {
+		return err
+	}
+	m.escreverCookie(w, sessao)
+	return web.JSON(w, http.StatusCreated, respostaDoCadastro{
+		Token: token.Token, Tipo: token.Tipo, ExpiraEm: token.ExpiraEm.UTC(), SenhaProvisoria: token.SenhaProvisoria,
+		EmpresaID: empresa.ID, Email: u.Email, Modulos: catalogo.Licenciaveis(),
+		TrialAte: agora.In(fuso).AddDate(0, 0, diasDeTrial).Format(time.DateOnly),
+	})
+}
+
+// gestorDoCadastro decide o fluxo: Google, senha escolhida ou (nil) o antigo, que exige o e-mail de contato.
+func (m *Modulo) gestorDoCadastro(ctx context.Context, p pedidoDeCadastro) (*gestor, error) {
+	if strings.TrimSpace(p.CredencialGoogle) != "" {
+		conta, err := m.google.verificar(ctx, p.CredencialGoogle)
+		if err != nil {
+			return nil, err
+		}
+		nome := conta.Nome
+		if strings.TrimSpace(nome) == "" {
+			nome = p.Nome
+		}
+		if strings.TrimSpace(nome) == "" {
+			nome, _, _ = strings.Cut(conta.Email, "@")
+		}
+		return &gestor{nome: strings.TrimSpace(nome), email: conta.Email, senha: gerarSenhaProvisoria(), viaGoogle: true}, nil
+	}
+	if strings.TrimSpace(p.Email) == "" {
+		return nil, errFluxo("Informe o e-mail ou entre com o Google.")
+	}
+	if p.Senha == nil {
+		return nil, nil
+	}
+	if strings.TrimSpace(p.Nome) == "" {
+		return nil, errFluxo("Informe o seu nome.")
+	}
+	return &gestor{nome: strings.TrimSpace(p.Nome), email: strings.TrimSpace(p.Email), senha: *p.Senha}, nil
+}
+
+// gravarCadastro grava, numa transação, a empresa (CNPJ e domínio únicos), o administrador e os e-mails.
+func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.EmpresaID, g *gestor, contato string) (Usuario, error) {
+	agora := m.relogio.Agora().UnixMilli()
+	u := Usuario{
+		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa.ID,
+		Acessos: NormalizarAcessos(catalogo.AcessosDoAdminDaEmpresa()), Situacao: UsuarioAtivo, CriadoEm: agora,
+	}
+	senha := gerarSenhaProvisoria()
+	if g == nil {
+		u.Nome, u.Email, u.SenhaProvisoria, u.PrimeiroAcessoPendente = nomeDoAdministradorAntigo, "adm@"+empresa.Dominio, true, true
+	} else {
+		email, err := NormalizarEmail(g.email)
+		if err != nil {
+			return Usuario{}, err
+		}
+		if err := exigirTamanhoMaximoDaSenha(g.senha); err != nil {
+			return Usuario{}, err
+		}
+		u.Nome, u.Email, senha = g.nome, email, g.senha
+		if g.viaGoogle {
+			u.EmailConfirmadoEm = agora
+		}
+	}
+	if _, existe, err := m.usuarios.buscarPorEmail(ctx, u.Email); err != nil || existe {
+		if err != nil {
+			return Usuario{}, err
+		}
+		return Usuario{}, errUsuarioJaExisteCom(u.Email)
+	}
+	hash, err := m.senhas.codificar(senha)
+	if err != nil {
+		return Usuario{}, err
+	}
+	u.SenhaHash = hash
+	var extras []types.TransactWriteItem
+	var assunto, html, para string
+	switch {
+	case g == nil:
+		// Credenciais para o e-mail de contato, só se tudo for gravado.
+		para = strings.TrimSpace(contato)
+		assunto, html = emailBoasVindas(u.Email, senha, m.cfg.URLDoApp)
+	default:
+		para = u.Email
+		assunto, html = emailBoasVindasDoGestor(u.Nome, u.Email, g.viaGoogle, m.cfg.URLDoApp)
+		if !g.viaGoogle {
+			token, hashDoLink, item := m.emitirLink(linkDeConfirmacao, u.ID, validadeConfirmar)
+			u.ConfirmacaoAtual = hashDoLink
+			a, h := emailConfirmacao(u.Nome, u.Email, m.cfg.URLDoApp+"/confirmar-email/"+token, 7)
+			confirmacao, err := m.emailNaFila(u.Email, a, h)
+			if err != nil {
+				return Usuario{}, err
+			}
+			extras = append(extras, item, confirmacao)
+		}
+	}
+	boasVindas, err := m.emailNaFila(para, assunto, html)
+	if err != nil {
+		return Usuario{}, err
+	}
+	extras = append(extras, boasVindas)
+	daEmpresa, err := m.empresas.itensParaCriar(empresa, id)
+	if err != nil {
+		return Usuario{}, err
+	}
+	doUsuario, err := m.usuarios.itensParaCriar(u)
+	if err != nil {
+		return Usuario{}, err
+	}
+	itens := append(append(daEmpresa, doUsuario...), extras...)
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do usuário.
+	switch indiceRecusado(err) {
+	case -1:
+		return u, err
+	case 0:
+		return Usuario{}, errCnpjJaCadastrado(empresa.Cnpj)
+	case 1:
+		return Usuario{}, errDominioOcupado
+	default:
+		return Usuario{}, errUsuarioJaExisteCom(u.Email)
+	}
+}
+
+type pedidoDeEsqueciSenha struct {
+	Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+}
+
+// esqueciSenha manda o link de redefinição (30 min, uso único). Sempre 204: e-mail desconhecido, usuário inativo ou
+// o limite por e-mail de destino (3 por hora) respondem igual, sem e-mail.
+func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "esqueci-senha"); err != nil {
+		return err
+	}
+	var pedido pedidoDeEsqueciSenha
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	if err := m.consumir(ctx, limiteDoEsqueciPorEmail, strings.TrimSpace(pedido.Email)); err != nil {
+		if e, ok := erros.Como(err); ok && e.Tipo == erros.MuitasTentativas {
+			slog.InfoContext(ctx, "esqueci-senha ignorado (limite de pedidos para o mesmo e-mail)")
+			return semConteudo(w)
+		}
+		return err
+	}
+	email, err := NormalizarEmail(pedido.Email)
+	if err != nil {
+		return semConteudo(w)
+	}
+	u, existe, err := m.usuarios.buscarPorEmail(ctx, email)
+	if err != nil {
+		return err
+	}
+	if !existe || !u.Ativo() {
+		slog.InfoContext(ctx, "esqueci-senha ignorado (e-mail desconhecido ou usuário inativo)")
+		return semConteudo(w)
+	}
+	token, hash, item := m.emitirLink(linkDeRedefinicao, u.ID, validadeRedefinir)
+	assunto, html := emailRedefinicao(m.cfg.URLDoApp + "/redefinir-senha?token=" + url.QueryEscape(token))
+	mensagem, err := m.emailNaFila(u.Email, assunto, html)
+	if err != nil {
+		return err
+	}
+	if _, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+		item, m.marcarLinkVigente(linkDeRedefinicao, u.ID, hash), mensagem,
+	}}); err != nil {
+		return err
+	}
+	return semConteudo(w)
+}
+
+type pedidoDeRedefinicao struct {
+	Token     string `json:"token" validate:"naovazio,max=200" msg:"naovazio:token é obrigatório|max:token inválido"`
+	NovaSenha string `json:"novaSenha" validate:"naovazio,min=8,max=72" msg:"naovazio:novaSenha é obrigatória|min,max:novaSenha deve ter de 8 a 72 caracteres"`
+}
+
+// redefinirSenha pelo link do e-mail: a senha nova é definitiva, o link vale uma vez, todas as sessões caem e o
+// e-mail fica confirmado (o link chegou nele).
+func (m *Modulo) redefinirSenha(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "redefinir-senha"); err != nil {
+		return err
+	}
+	var pedido pedidoDeRedefinicao
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	if err := exigirNovaSenhaValida(pedido.NovaSenha); err != nil {
+		return err
+	}
+	u, hash, valido, err := m.lerLink(ctx, linkDeRedefinicao, pedido.Token)
+	if err != nil {
+		return err
+	}
+	if !valido {
+		return errTokenInvalido
+	}
+	senha, err := m.senhas.codificar(pedido.NovaSenha)
+	if err != nil {
+		return err
+	}
+	depois := u
+	depois.SenhaHash, depois.SenhaProvisoria, depois.RedefinicaoAtual = senha, false, ""
+	depois.GeracaoDeSessoes++
+	if depois.EmailConfirmadoEm == 0 {
+		depois.EmailConfirmadoEm = m.relogio.Agora().UnixMilli()
+	}
+	if _, err := m.salvarUsuario(ctx, u, depois, m.apagarLink(linkDeRedefinicao, hash)); err != nil {
+		return err
+	}
+	return semConteudo(w)
+}
+
+type pedidoDePrimeiroAcesso struct {
+	SenhaAtual string `json:"senhaAtual" validate:"naovazio" msg:"naovazio:senhaAtual é obrigatória"`
+	NovaSenha  string `json:"novaSenha" validate:"naovazio,min=8,max=72" msg:"naovazio:novaSenha é obrigatória|min,max:novaSenha deve ter de 8 a 72 caracteres"`
+	Dominio    string `json:"dominio"`
+}
+
+type respostaDoPrimeiroAcesso struct {
+	Token           string    `json:"token"`
+	Tipo            string    `json:"tipo"`
+	ExpiraEm        time.Time `json:"expiraEm"`
+	SenhaProvisoria bool      `json:"senhaProvisoria"`
+	Email           string    `json:"email"`
+	Dominio         *string   `json:"dominio"`
+}
+
+// primeiroAcesso: troca a senha provisória e, se mudar, o domínio de e-mail da empresa (os logins migram junto).
+// Devolve um token novo e grava o cookie de uma sessão nova (a troca de senha encerrou as outras).
+func (m *Modulo) primeiroAcesso(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "primeiro-acesso"); err != nil {
+		return err
+	}
+	var pedido pedidoDePrimeiroAcesso
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	u, existe, err := m.usuarios.buscar(ctx, quem.ID.String())
+	if err != nil {
+		return err
+	}
+	if !existe || !m.senhas.confere(pedido.SenhaAtual, u.SenhaHash) {
+		return errCredenciaisInvalidas
+	}
+	if err := exigirNovaSenhaValida(pedido.NovaSenha); err != nil {
+		return err
+	}
+	var dominio *string
+	if !u.Operador() {
+		empresa, achou, err := m.empresas.buscar(ctx, u.EmpresaID)
+		if err != nil {
+			return err
+		}
+		if !achou {
+			return errEmpresaNaoEncontrada(u.EmpresaID)
+		}
+		desejado := empresa.Dominio
+		if strings.TrimSpace(pedido.Dominio) != "" {
+			if desejado, err = NormalizarDominio(pedido.Dominio); err != nil {
+				return err
+			}
+		}
+		if desejado != empresa.Dominio {
+			if !contem(u.Acessos, "MINHA_EMPRESA_EDITAR") {
+				return errDominioAcessoNegado
+			}
+			if _, err := m.alterarDominio(ctx, empresa, desejado); err != nil {
+				return err
+			}
+			// O login pode ter migrado: relê.
+			if u, _, err = m.usuarios.buscar(ctx, u.ID); err != nil {
+				return err
+			}
+		}
+		dominio = &desejado
+	}
+	senha, err := m.senhas.codificar(pedido.NovaSenha)
+	if err != nil {
+		return err
+	}
+	depois := u
+	depois.SenhaHash, depois.SenhaProvisoria, depois.PrimeiroAcessoPendente = senha, false, false
+	depois.GeracaoDeSessoes++
+	if u, err = m.salvarUsuario(ctx, u, depois); err != nil {
+		return err
+	}
+	token, sessao, err := m.iniciarSessao(ctx, u)
+	if err != nil {
+		return err
+	}
+	m.escreverCookie(w, sessao)
+	return web.JSON(w, http.StatusOK, respostaDoPrimeiroAcesso{Token: token.Token, Tipo: token.Tipo,
+		ExpiraEm: token.ExpiraEm.UTC(), SenhaProvisoria: token.SenhaProvisoria, Email: u.Email, Dominio: dominio})
+}
+
+type pedidoDeConfirmacao struct {
+	Token string `json:"token" validate:"naovazio,max=200" msg:"naovazio:token é obrigatório|max:token grande demais"`
+}
+
+// confirmarEmail pelo link (público): 204 ou 400 LINK_DE_CONFIRMACAO_INVALIDO. Não abre sessão.
+func (m *Modulo) confirmarEmail(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "confirmar-email"); err != nil {
+		return err
+	}
+	var pedido pedidoDeConfirmacao
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	u, hash, valido, err := m.lerLink(ctx, linkDeConfirmacao, pedido.Token)
+	if err != nil {
+		return err
+	}
+	if !valido {
+		return errLinkDeConfirmacaoInvalido
+	}
+	depois := u
+	depois.ConfirmacaoAtual = ""
+	if depois.EmailConfirmadoEm == 0 {
+		depois.EmailConfirmadoEm = m.relogio.Agora().UnixMilli()
+	}
+	if _, err := m.salvarUsuario(ctx, u, depois, m.apagarLink(linkDeConfirmacao, hash)); err != nil {
+		return err
+	}
+	return semConteudo(w)
+}
+
+// reenviarConfirmacao manda de novo o "confirme o seu e-mail" a quem está logado. 204 sempre; já confirmado não
+// recebe nada.
+func (m *Modulo) reenviarConfirmacao(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "confirmar-email/reenviar"); err != nil {
+		return err
+	}
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	if err := m.consumir(ctx, limiteDaConfirmacao, quem.ID.String()); err != nil {
+		return err
+	}
+	u, existe, err := m.usuarios.buscar(ctx, quem.ID.String())
+	if err != nil {
+		return err
+	}
+	if !existe {
+		return erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO", "Usuário não encontrado: "+quem.ID.String())
+	}
+	if u.EmailConfirmadoEm != 0 {
+		return semConteudo(w)
+	}
+	token, hash, item := m.emitirLink(linkDeConfirmacao, u.ID, validadeConfirmar)
+	assunto, html := emailConfirmacao(u.Nome, u.Email, m.cfg.URLDoApp+"/confirmar-email/"+token, 7)
+	mensagem, err := m.emailNaFila(u.Email, assunto, html)
+	if err != nil {
+		return err
+	}
+	if _, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+		item, m.marcarLinkVigente(linkDeConfirmacao, u.ID, hash), mensagem,
+	}}); err != nil {
+		return err
+	}
+	return semConteudo(w)
+}
+
+func semConteudo(w http.ResponseWriter) error {
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func contem(lista []string, valor string) bool {
+	for _, v := range lista {
+		if v == valor {
+			return true
+		}
+	}
+	return false
+}

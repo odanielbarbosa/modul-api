@@ -16,6 +16,7 @@ import (
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
 	"github.com/odanielbarbosa/modul-api/internal/comum/limite"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
@@ -32,6 +33,10 @@ type Config struct {
 	CookieSeguro          bool
 	TokenDeSetup          string
 	GoogleClientID        string
+	// URLDoApp é a URL pública do front, base dos links dos e-mails.
+	URLDoApp string
+	// URLDasChavesDoGoogle (JWKS) do "Entrar com o Google"; vazio = a do Google.
+	URLDasChavesDoGoogle string
 }
 
 // Deps do módulo.
@@ -40,6 +45,8 @@ type Deps struct {
 	Relogio relogio.Relogio
 	Emissor *auth.Emissor
 	Limites *limite.Limites
+	// Fila leva os e-mails (e, depois, os eventos) junto com a gravação.
+	Fila *fila.Fila
 }
 
 // Modulo plataforma.
@@ -54,6 +61,8 @@ type Modulo struct {
 	c        *dynamo.Cliente
 	tabela   string
 	senhas   *senhas
+	fila     *fila.Fila
+	google   *verificadorGoogle
 }
 
 // Novo cria o módulo.
@@ -68,11 +77,14 @@ func Novo(d Deps, cfg Config) *Modulo {
 		cfg.CaminhoDoCookie = "/api/auth"
 	}
 	tabela := d.Dynamo.Tabela(Tabela.Nome)
-	return &Modulo{
+	m := &Modulo{
 		cfg: cfg, relogio: d.Relogio, emissor: d.Emissor, limites: d.Limites, c: d.Dynamo, tabela: tabela,
 		usuarios: usuarios{d.Dynamo, tabela}, empresas: empresas{d.Dynamo, tabela}, sessoes: sessoes{d.Dynamo, tabela},
 		senhas: novasSenhas(),
 	}
+	m.fila = d.Fila
+	m.google = novoVerificadorGoogle(cfg.GoogleClientID, cfg.URLDasChavesDoGoogle, d.Relogio)
+	return m
 }
 
 // Tabelas do módulo.
@@ -89,11 +101,14 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("POST /auth/trocar-senha", auth.Exigir(web.Handler(m.trocarSenha)))
 	rt.Handle("GET /acessos/catalogo", auth.Exigir(web.Handler(m.catalogoDeAcessos)))
 	rt.HandleFunc("POST /setup", m.setup)
+	m.rotasDoCadastro(rt)
 }
 
 // RotasSemIdempotencia devolve os prefixos que não usam Idempotency-Key (no Java, @SemIdempotencia): no login e na
 // sessão, repetir a resposta guardada não gravaria o cookie de novo.
-func (m *Modulo) RotasSemIdempotencia() []string { return []string{"/auth/", "/setup"} }
+func (m *Modulo) RotasSemIdempotencia() []string {
+	return []string{"/auth/", "/setup", "/cadastro", "/esqueci-senha", "/redefinir-senha", "/primeiro-acesso"}
+}
 
 // RotaComSenhaProvisoria diz o que um token de senha provisória pode chamar (trocar a senha, ler o próprio usuário,
 // sair). O resto responde 403 COMUM.TROCA_DE_SENHA_OBRIGATORIA.

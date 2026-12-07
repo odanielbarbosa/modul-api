@@ -54,11 +54,29 @@ Notas da 1a:
 - O setup ainda não grava as licenças dos módulos (fase 2). A cópia do Postgres precisa gravar a marca
   `SISTEMA / META`, senão o `/setup` aceitaria rodar de novo.
 
-### 1b. Cadastro e senha
-- [ ] Envio de e-mail pela fila (mesmo provedor do Java)
-- [ ] `POST /cadastro`, `POST /auth/confirmar-email`, `POST /auth/confirmar-email/reenviar`
-- [ ] `POST /esqueci-senha`, `POST /redefinir-senha`, `POST /primeiro-acesso`
-- [ ] `POST /auth/google`
+### 1b. Cadastro e senha ✅
+- [x] Envio de e-mail pela fila (mesmo provedor do Java)
+- [x] `POST /cadastro`, `POST /auth/confirmar-email`, `POST /auth/confirmar-email/reenviar`
+- [x] `POST /esqueci-senha`, `POST /redefinir-senha`, `POST /primeiro-acesso`
+- [x] `POST /auth/google`
+
+Notas da 1b:
+- E-mail em `comum/email`: SMTP com STARTTLS (Gmail 587), com as variáveis do Java (`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
+  `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`, `MODUL_EMAIL_REMETENTE`) e `MODUL_APP_URL` para os links. Sem host, modo
+  LOG (só os links); em prod sem host ou sem `MODUL_APP_URL` a API não sobe, como no Java. Os modelos HTML são os do
+  Java, copiados para `internal/plataforma/emails/`.
+- O e-mail entra na fila na mesma transação da gravação e sai pelo processador da fila (até 5 s depois, não logo
+  depois do commit). Tentativas: as da fila (8, espera dobrando a partir de 30 s), não as 6 do Java (1 min a 6 h).
+- O Java apaga o destinatário e o corpo da linha ao enviar; aqui a mensagem concluída fica na fila até o TTL (7 dias),
+  com o corpo. Rever junto com o console de operação (fila de e-mails e reenvio pelo operador ficam para depois da
+  virada).
+- **Licenças (fase 2):** o cadastro não grava o contrato de trial (30 dias, todos os licenciáveis) nem o plano padrão;
+  a resposta já diz os módulos e o `trialAte` como o Java. O limite de usuários do plano também não é conferido.
+- Links de uso único (redefinição e confirmação): item `REDEFINICAO#<hash>` / `CONFIRMACAO#<hash>` com TTL e o hash
+  vigente guardado no usuário (link novo invalida o anterior).
+- Trocar o domínio (primeiro acesso) grava a empresa e depois cada usuário migrado na sua transação; os e-mails novos
+  são conferidos antes (no Java é tudo numa transação).
+- Métrica e evento de segurança do login pelo Google ficam para o console de operação.
 
 ### 1c. Usuários, convites e pedidos
 - [ ] `GET/POST /usuarios`, `GET/PUT /usuarios/{id}`, `ativar`, `inativar`, `resetar-senha`

@@ -55,6 +55,18 @@ type Config struct {
 	TokenDeSetup string
 	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
 	GoogleClientID string
+
+	// E-mail transacional, com as variáveis do Java (Spring Mail): SMTP em SPRING_MAIL_HOST, SPRING_MAIL_PORT (padrão
+	// 587, STARTTLS), SPRING_MAIL_USERNAME e SPRING_MAIL_PASSWORD; remetente em MODUL_EMAIL_REMETENTE (padrão
+	// no-reply@modul.com.br). Sem host, os e-mails só vão para o log (em prod a API não sobe).
+	EmailHost      string
+	EmailPorta     int
+	EmailUsuario   string
+	EmailSenha     string
+	EmailRemetente string
+	// URL pública do front (MODUL_APP_URL), base dos links dos e-mails. Obrigatória em prod; em dev,
+	// http://localhost:4200.
+	URLDoApp string
 }
 
 // Dev diz se é o ambiente de desenvolvimento.
@@ -91,6 +103,23 @@ func Carregar() (Config, error) {
 	erros = append(erros, err)
 	c.CriarTabelas, err = booleano("MODUL_CRIAR_TABELAS", c.EnderecoDoDynamo != "")
 	erros = append(erros, err)
+	c.EmailHost = texto("SPRING_MAIL_HOST", "")
+	c.EmailPorta, err = inteiro("SPRING_MAIL_PORT", 587)
+	erros = append(erros, err)
+	c.EmailUsuario = texto("SPRING_MAIL_USERNAME", "")
+	c.EmailSenha = os.Getenv("SPRING_MAIL_PASSWORD")
+	c.EmailRemetente = texto("MODUL_EMAIL_REMETENTE", "no-reply@modul.com.br")
+	c.URLDoApp = strings.TrimSuffix(texto("MODUL_APP_URL", ""), "/")
+	if c.URLDoApp == "" && c.Ambiente == "dev" {
+		c.URLDoApp = "http://localhost:4200"
+	}
+	if c.Ambiente == "prod" && c.EmailHost == "" {
+		erros = append(erros, errors.New("e-mail sem servidor SMTP em prod: defina SPRING_MAIL_HOST (e "+
+			"SPRING_MAIL_USERNAME/SPRING_MAIL_PASSWORD), senão os e-mails transacionais não saem"))
+	}
+	if c.Ambiente == "prod" && c.URLDoApp == "" {
+		erros = append(erros, errors.New("MODUL_APP_URL é obrigatória em prod (links dos e-mails)"))
+	}
 
 	if len(c.SegredoDoJWT) < 32 {
 		erros = append(erros, errors.New("JWT_SECRET precisa ter pelo menos 32 caracteres (256 bits)"))

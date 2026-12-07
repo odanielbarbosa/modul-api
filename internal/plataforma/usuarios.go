@@ -52,6 +52,9 @@ type Usuario struct {
 	UltimoAcessoEm         int64    `dynamodbav:"ultimoAcessoEm,omitempty"`
 	Versao                 int64    `dynamodbav:"versao"`
 	GeracaoDeSessoes       int64    `dynamodbav:"geracaoDeSessoes"`
+	// Hash do link de redefinição de senha e do de confirmação de e-mail vigentes (links.go).
+	RedefinicaoAtual string `dynamodbav:"redefinicaoAtual,omitempty"`
+	ConfirmacaoAtual string `dynamodbav:"confirmacaoAtual,omitempty"`
 }
 
 // Operador diz se é o operador da plataforma.
