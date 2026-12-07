@@ -354,7 +354,7 @@ func copiar(d *json.Decoder, b *bytes.Buffer) error {
 		if x == '[' {
 			fecha = ']'
 		}
-		b.WriteByte(byte(x))
+		b.WriteString(x.String())
 		primeiro := true
 		for d.More() {
 			if !primeiro {

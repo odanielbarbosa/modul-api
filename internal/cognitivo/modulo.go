@@ -135,7 +135,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("POST /operacao/empresas/{empresaId}/lia/pacotes", m.doOperador(acessoGestaoEditar, m.lancarPacote))
 }
 
-// RotasSemIdempotencia: pedir à Lia não grava dado de negócio (o @SemIdempotencia do Java).
+// RotasSemIdempotencia diz que pedir à Lia não grava dado de negócio (o @SemIdempotencia do Java).
 func (m *Modulo) RotasSemIdempotencia() []string { return []string{rotaInterpretar} }
 
 // daEmpresa: autenticado → módulo ligado (404) → membro de empresa (403 para o operador). Sem licença: a ajuda é

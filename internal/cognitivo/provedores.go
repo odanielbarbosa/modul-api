@@ -25,7 +25,7 @@ type Interpretador interface {
 	Interpretar(ctx context.Context, texto string, hoje time.Time, r Repertorio) (RespostaDoModelo, error)
 }
 
-// Indisponivel: o provedor falhou de um jeito temporário → 503 COGNITIVO.INDISPONIVEL com Retry-After, nunca 500.
+// Indisponivel diz que o provedor falhou de um jeito temporário → 503 COGNITIVO.INDISPONIVEL com Retry-After, nunca 500.
 type Indisponivel struct {
 	Motivo string
 	Causa  error
@@ -172,7 +172,7 @@ func NovoGemini(c ConfigGemini) *Gemini {
 	return &Gemini{cfg: c, cliente: &http.Client{}, Espera: dormir}
 }
 
-// Ativo: há chave.
+// Ativo diz se há chave.
 func (g *Gemini) Ativo() bool { return strings.TrimSpace(g.cfg.Chave) != "" }
 
 // Modelo em uso.
@@ -333,7 +333,7 @@ func NovoDeepSeek(c ConfigDeepSeek) *DeepSeek {
 	return &DeepSeek{cfg: c, cliente: &http.Client{}, Espera: dormir}
 }
 
-// Ativo: há chave.
+// Ativo diz se há chave.
 func (d *DeepSeek) Ativo() bool { return strings.TrimSpace(d.cfg.Chave) != "" }
 
 // Modelo em uso.
