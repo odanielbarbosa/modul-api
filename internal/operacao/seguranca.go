@@ -293,11 +293,15 @@ func (m *Modulo) painelDeSeguranca(w http.ResponseWriter, r *http.Request) error
 const (
 	anotacaoLoginFalho     = "loginFalho"
 	anotacaoEmpresaDoLogin = "loginEmpresa"
+	// o desafio do MFA do operador não é login falho; o código errado é.
+	codigoMFANecessario = "IDENTIDADE_ACESSO.MFA_NECESSARIO"
+	codigoMFAInvalido   = "IDENTIDADE_ACESSO.MFA_CODIGO_INVALIDO"
 )
 
 // eventoDaRequisicao diz que evento de segurança a requisição gerou (tipo vazio = nenhum):
 //   - POST /auth/login com o login recusado → LOGIN_FALHO (e-mail digitado, mascarado; empresa da conta);
 //   - POST /auth/google recusado (fora validação e limite) → LOGIN_FALHO;
+//   - POST /auth/mfa com o código errado → LOGIN_FALHO (a senha estava certa: vale olhar);
 //   - POST /auth/refresh com sessão reutilizada → NAO_AUTENTICADO;
 //   - 401 fora de /auth → NAO_AUTENTICADO; 403 → ACESSO_NEGADO;
 //   - 429 → LIMITE_EXCEDIDO, menos o da telemetria do navegador (Web Vitals e CSP).
@@ -308,7 +312,9 @@ func eventoDaRequisicao(med web.Medida) (tipo, email, empresa string) {
 		return "LOGIN_FALHO", mascararEmail(med.Anotacoes[anotacaoLoginFalho]), med.Anotacoes[anotacaoEmpresaDoLogin]
 	case med.Metodo == http.MethodPost && caminho == "/auth/google" && med.Status >= 400 &&
 		med.Status != http.StatusTooManyRequests && med.Codigo != "COMUM.DADOS_INVALIDOS" &&
-		med.Codigo != "COMUM.REQUISICAO_INVALIDA" && med.Status < 500:
+		med.Codigo != "COMUM.REQUISICAO_INVALIDA" && med.Codigo != codigoMFANecessario && med.Status < 500:
+		return "LOGIN_FALHO", "", ""
+	case med.Metodo == http.MethodPost && caminho == "/auth/mfa" && med.Codigo == codigoMFAInvalido:
 		return "LOGIN_FALHO", "", ""
 	case med.Status == http.StatusTooManyRequests:
 		if med.Metodo == http.MethodPost && (caminho == rotaWebVitals || caminho == rotaCsp) {

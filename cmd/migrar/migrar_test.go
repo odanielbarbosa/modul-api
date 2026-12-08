@@ -181,10 +181,12 @@ func contarItens(t *testing.T, c *dynamo.Cliente) map[string]int {
 		p := dynamodb.NewScanPaginator(c.API, &dynamodb.ScanInput{
 			TableName:                aws.String(c.Tabela(d.Nome)),
 			Select:                   "COUNT",
-			FilterExpression:         aws.String("NOT begins_with(#pk, :sessao) AND NOT begins_with(#pk, :familia)"),
+			FilterExpression:         aws.String("NOT begins_with(#pk, :sessao) AND NOT begins_with(#pk, :familia) AND NOT begins_with(#pk, :mfa)"),
 			ExpressionAttributeNames: map[string]string{"#pk": dynamo.PK},
 			ExpressionAttributeValues: map[string]types.AttributeValue{
 				":sessao": &types.AttributeValueMemberS{Value: "SESSAO#"}, ":familia": &types.AttributeValueMemberS{Value: "FAMILIA#"},
+				// o MFA que o login do operador pela API cadastra
+				":mfa": &types.AttributeValueMemberS{Value: "MFA"},
 			},
 		})
 		for p.HasMorePages() {

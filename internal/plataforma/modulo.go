@@ -5,6 +5,7 @@ package plataforma
 
 import (
 	"context"
+	"crypto/rand"
 	"net/http"
 	"time"
 
@@ -39,6 +40,8 @@ type Config struct {
 	URLDoApp string
 	// URLDasChavesDoGoogle (JWKS) do "Entrar com o Google"; vazio = a do Google.
 	URLDasChavesDoGoogle string
+	// ChaveDoMFA (32 bytes) cifra o segredo do MFA do operador (ver mfa.go). Vazia = uma chave aleatória (testes).
+	ChaveDoMFA []byte
 }
 
 // Deps do módulo.
@@ -82,6 +85,10 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if cfg.DuracaoMaximaDaSessao == 0 {
 		cfg.DuracaoMaximaDaSessao = 8 * time.Hour
 	}
+	if len(cfg.ChaveDoMFA) == 0 {
+		cfg.ChaveDoMFA = make([]byte, 32)
+		_, _ = rand.Read(cfg.ChaveDoMFA)
+	}
 	if cfg.CaminhoDoCookie == "" {
 		cfg.CaminhoDoCookie = "/api/auth"
 	}
@@ -107,6 +114,8 @@ func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.Definica
 // Rotas do módulo.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.HandleFunc("POST /auth/login", m.login)
+	rt.HandleFunc("POST /auth/mfa", m.confirmarMFA)
+	rt.HandleFunc("POST /auth/mfa/cadastro", m.cadastroDoMFA)
 	rt.HandleFunc("POST /auth/refresh", m.refresh)
 	rt.HandleFunc("POST /auth/logout", m.logout)
 	rt.HandleFunc("GET /auth/opcoes", m.opcoes)

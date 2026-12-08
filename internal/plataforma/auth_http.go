@@ -149,6 +149,18 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
+	return m.abrirSessaoDoLogin(ctx, w, u)
+}
+
+// abrirSessaoDoLogin abre a sessão de quem passou pela senha ou pelo Google. O operador ainda passa pelo MFA (o
+// desafio sai como 401 MFA_NECESSARIO; o acesso é registrado quando o código confere).
+func (m *Modulo) abrirSessaoDoLogin(ctx context.Context, w http.ResponseWriter, u Usuario) error {
+	if u.Operador() {
+		return m.desafiarMFA(ctx, u)
+	}
+	if err := m.usuarios.registrarAcesso(ctx, u.ID, m.relogio.Agora()); err != nil {
+		return err
+	}
 	token, sessao, err := m.iniciarSessao(ctx, u)
 	if err != nil {
 		return err
@@ -184,9 +196,6 @@ func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario,
 		if !ativa {
 			return Usuario{}, errEmpresaInativa
 		}
-	}
-	if err := m.usuarios.registrarAcesso(ctx, u.ID, m.relogio.Agora()); err != nil {
-		return Usuario{}, err
 	}
 	return u, nil
 }
