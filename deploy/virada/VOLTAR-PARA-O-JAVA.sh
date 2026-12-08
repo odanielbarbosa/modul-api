@@ -11,6 +11,7 @@ set -euo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 exigir_root
+exigir_caddy_do_java
 cd "$MODUL_DIR"
 
 log "subindo o Postgres e o Java"

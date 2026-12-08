@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -176,8 +177,7 @@ type novoUsuario struct {
 // montarUsuario aplica as regras da criação (CriarUsuarioUseCase): quem pode criar onde, o que pode conceder,
 // empresa ativa, e-mail livre, acessos do catálogo. empresa vazia = operador. Não grava: o chamador põe os itens
 // (usuarios.itensParaCriar) na transação dele.
-//
-// O limite de usuários do plano (LimiteDeUsuarios) é do módulo de licenças: ainda não é conferido (fase 2).
+// O limite de usuários do plano é conferido na gravação (gravarUsuarioNovo, gravarDecisao).
 func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string, n novoUsuario) (Usuario, error) {
 	if err := ch.exigirPodeCriarEm(empresa); err != nil {
 		return Usuario{}, err
@@ -235,17 +235,25 @@ func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string,
 	return u, nil
 }
 
-// gravarUsuarioNovo grava o usuário (e os extras) numa transação; e-mail tomado no meio = 409.
+// gravarUsuarioNovo grava o usuário (e os extras) numa transação, ocupando uma vaga do plano da empresa (422
+// IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS sem vaga); e-mail tomado no meio = 409.
 func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...types.TransactWriteItem) error {
 	itens, err := m.usuarios.itensParaCriar(u)
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
-	if i := indiceRecusado(err); i == 0 || i == 1 {
-		return errUsuarioJaExisteCom(u.Email)
-	}
-	return err
+	itens = append(itens, extras...)
+	return m.comVaga(ctx, u.EmpresaID, func(vaga []types.TransactWriteItem) error {
+		todos := append(slices.Clip(itens), vaga...)
+		_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: todos})
+		if vagaDisputada(err, todos) {
+			return errVagaDisputada
+		}
+		if i := indiceRecusado(err); i == 0 || i == 1 {
+			return errUsuarioJaExisteCom(u.Email)
+		}
+		return err
+	})
 }
 
 // criarUsuario: na empresa do token; empresaId no corpo só vale para o operador (EMPRESAS_EDITAR); o operador sem
@@ -331,7 +339,8 @@ func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, doUsuario(salvo))
 }
 
-// ativarUsuario. O limite de usuários do plano (licenças) ainda não é conferido aqui (fase 2).
+// ativarUsuario: o membro inativo que volta ocupa uma vaga do plano da empresa (422
+// IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS sem vaga).
 func (m *Modulo) ativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	u, ch, err := m.usuarioAlvo(r)
 	if err != nil {
@@ -342,7 +351,15 @@ func (m *Modulo) ativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := u
 	depois.Situacao = UsuarioAtivo
-	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	var salvo Usuario
+	if u.Ativo() || u.Operador() {
+		salvo, err = m.salvarUsuario(r.Context(), u, depois)
+	} else {
+		err = m.comVaga(r.Context(), u.EmpresaID, func(vaga []types.TransactWriteItem) error {
+			salvo, err = m.salvarUsuario(r.Context(), u, depois, vaga...)
+			return err
+		})
+	}
 	if err != nil {
 		return err
 	}

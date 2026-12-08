@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -480,10 +481,8 @@ type pedidoDeAprovacao struct {
 }
 
 // aprovarPedido cria o usuário (acessos do corpo ou, sem eles, VISUALIZAR dos módulos de negócio que o gestor também
-// tem) e avisa a pessoa: pelo Google, entra direto; sem Google, recebe o link "defina a sua senha" (7 dias).
-//
-// No Java o padrão é VISUALIZAR dos módulos licenciados para a empresa hoje (licenças). Até a fase 2, todos os
-// licenciáveis (o trial libera todos).
+// tem e que estão liberados para a empresa hoje) e avisa a pessoa: pelo Google, entra direto; sem Google, recebe o
+// link "defina a sua senha" (7 dias). Conta no limite de usuários do plano (422 IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS).
 func (m *Modulo) aprovarPedido(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var corpo pedidoDeAprovacao
@@ -502,7 +501,9 @@ func (m *Modulo) aprovarPedido(w http.ResponseWriter, r *http.Request) error {
 	if corpo.Acessos != nil {
 		acessos = *corpo.Acessos
 	} else {
-		acessos = acessosPadraoDoAprovado(ch)
+		if acessos, err = m.acessosPadraoDoAprovado(ctx, ch, e); err != nil {
+			return err
+		}
 	}
 	u, err := m.montarUsuario(ctx, ch, p.EmpresaID, novoUsuario{nome: p.Nome, email: p.Email, senha: gerarTokenOpaco(),
 		acessos: acessos, emailConfirmado: p.ViaGoogle})
@@ -531,20 +532,28 @@ func (m *Modulo) aprovarPedido(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := m.gravarDecisao(ctx, u, append(extras, aviso)); err != nil {
+	extras = append(extras, aviso)
+	err = m.comVaga(ctx, p.EmpresaID, func(vaga []types.TransactWriteItem) error {
+		return m.gravarDecisao(ctx, u, append(slices.Clip(extras), vaga...))
+	})
+	if err != nil {
 		return err
 	}
 	return web.JSON(w, http.StatusOK, doPedido(p))
 }
 
 // gravarDecisao grava o usuário novo junto com a decisão: posições 0-1 são do usuário (e-mail tomado = 409), a 2 é
-// o pedido (decidido no meio = 409 já decidido).
+// o pedido (decidido no meio = 409 já decidido); a vaga do plano tomada no meio = errVagaDisputada.
 func (m *Modulo) gravarDecisao(ctx context.Context, u Usuario, extras []types.TransactWriteItem) error {
 	itens, err := m.usuarios.itensParaCriar(u)
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	itens = append(itens, extras...)
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	if vagaDisputada(err, itens) {
+		return errVagaDisputada
+	}
 	switch indiceRecusado(err) {
 	case -1:
 		return err
@@ -555,17 +564,37 @@ func (m *Modulo) gravarDecisao(ctx context.Context, u Usuario, extras []types.Tr
 	}
 }
 
-// acessosPadraoDoAprovado: VISUALIZAR dos recursos de negócio licenciáveis concedidos ao admin da empresa, que o
-// gestor também tem.
-func acessosPadraoDoAprovado(ch chamador) []string {
+// acessosPadraoDoAprovado: VISUALIZAR dos recursos de negócio licenciáveis concedidos ao admin da empresa, ligados e
+// liberados para a empresa hoje (plano ou licença vigente), que o gestor também tem. Sem o módulo de licenças
+// (testes da plataforma), todos os licenciáveis.
+func (m *Modulo) acessosPadraoDoAprovado(ctx context.Context, ch chamador, e tenant.EmpresaID) ([]string, error) {
 	var acessos []string
 	for _, codigo := range catalogo.Licenciaveis() {
 		visualizar := codigo + "_VISUALIZAR"
-		if catalogo.AcessoValido(visualizar) && ch.acessos[visualizar] {
+		if !catalogo.AcessoValido(visualizar) || !ch.acessos[visualizar] {
+			continue
+		}
+		liberado, err := m.moduloLiberado(ctx, e, codigo)
+		if err != nil {
+			return nil, err
+		}
+		if liberado {
 			acessos = append(acessos, visualizar)
 		}
 	}
-	return acessos
+	return acessos, nil
+}
+
+// moduloLiberado: o módulo está ligado e a empresa tem acesso a ele hoje. Sem o módulo de licenças, sempre.
+func (m *Modulo) moduloLiberado(ctx context.Context, e tenant.EmpresaID, codigo string) (bool, error) {
+	if m.licencas == nil {
+		return true, nil
+	}
+	ligado, err := m.licencas.ModuloLigado(ctx, codigo)
+	if err != nil || !ligado {
+		return false, err
+	}
+	return m.licencas.EmpresaTemAcessoAoModulo(ctx, e, codigo)
 }
 
 // recusarPedido e avisa a pessoa por e-mail.

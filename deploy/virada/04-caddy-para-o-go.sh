@@ -13,6 +13,7 @@ set -euo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 exigir_root
+exigir_caddy_do_java
 exigir_env_go
 SOBREPOSICAO="$DIR_DEPLOY/caddy/caddy-go.yml"
 cd "$MODUL_DIR"
