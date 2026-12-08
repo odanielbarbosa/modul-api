@@ -11,7 +11,7 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 | Assunto | Decisão |
 |---|---|
 | Novidades no Java | Java só recebe correção. O saldo da Lia e as outras novidades ficam para depois da conversão, já em Go (ver "Depois da virada"). |
-| Console de operação e atividade | Ficam para depois da virada. Até lá, Beszel e logs do Docker. |
+| Console de operação e atividade | Ficam para depois da virada. Até lá, Beszel e logs do Docker. (Feitos; o Beszel e o `recursos.` saíram em 08/12/2026 e o console virou `/console` do `modul-operacao`.) |
 | Gestão de clientes e leads | Feito depois da virada: módulo `internal/leads` (`/rastreador-clientes/*`). |
 | Comprovantes e anexos | Continuam na VPS, num serviço compatível com S3 rodando no próprio compose. O código usa a API do S3, então ir para o S3 da AWS depois é só trocar o endereço. |
 | Backup | Continua onde está: o cron de backup da VPS. A pasta do DynamoDB Local e a do S3 local entram nele. |

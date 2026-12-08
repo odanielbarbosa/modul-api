@@ -7,7 +7,8 @@
 > do repositório e ficam só no histórico do git. O que segue é o registro de como foi feito. No dia a dia valem o
 > `02-subir.sh <sha>` (nova versão da API; volta = o mesmo comando com o SHA anterior), o `06-caddy-para-o-modul-api.sh`
 > (mudança no Caddyfile) e o `conferir.sh`. A pasta `/opt/modul` continua: o compose dela sobe os fronts (app,
-> `operacao.`, `console.`) e o `.env` dela guarda as chaves do backup.
+> `operacao.`; o `modul-console` deixou de ser servido: o `console.` só redireciona para `operacao./console`, ver "Um
+> subdomínio só para o operador") e o `.env` dela guarda as chaves do backup. O Beszel (`recursos.`) saiu.
 
 O passo a passo para o dono executar na VPS. A cópia dos dados (Postgres → DynamoDB, anexos → Garage) é do
 `cmd/migrar` e está em [`VIRADA-DADOS.md`](VIRADA-DADOS.md); aqui só se diz **onde** ela entra.
@@ -194,6 +195,36 @@ Java** e para: nesse caso não há nada a voltar. Termina com `ok` e a lista dos
 - O `up -d caddy` do compose do `/opt/modul` para com "nome em uso": não use. O Caddy só se recria pelo `06`.
 - `docker logs modul-caddy` continua igual. O Caddy só sobe pelo nome (perfil `caddy` no compose): um `up -d` da
   pilha Go sem nome de serviço não mexe nele.
+
+### Um subdomínio só para o operador (`console.` → `operacao./console`, sem `recursos.`)
+
+Decisão de 08/12/2026: o operador usa só `operacao.modulai.com.br`. As telas do console técnico passam para o
+`modul-operacao`, em `/console/...`, e o Caddy deste repositório muda assim:
+
+- `operacao.` continua igual (front `modul-operacao` + `/api`).
+- `console.` deixa de ter site próprio: responde só um redirecionamento permanente (308) para
+  `https://<OPERACAO_DOMAIN>/console{uri}` (caminho e query vão junto; `console.../erros?x=1` →
+  `operacao.../console/erros?x=1`). Sem `/api` e sem front; o certificado do `console.` continua sendo renovado.
+- `recursos.` (Beszel) **sai**: nem bloco no Caddyfile nem `RECURSOS_DOMAIN`. O Beszel roda num compose à parte em
+  `/opt/modul-recursos`, que o dono apaga (não é deste repositório). O `RECURSOS_DOMAIN` que sobrar no
+  `/opt/modul-api/.env` não é mais lido; pode apagar a linha. O DNS de `recursos.` também pode sair.
+- O CORS da API fica só com o app e a `operacao.`; o link dos e-mails de alerta do console (`MODUL_CONSOLE_URL`) passa a
+  ser `https://<OPERACAO_DOMAIN>/console` (padrão do compose; obrigatório em prod).
+
+Para aplicar (com o `modul-operacao` já servindo `/console`, senão o redirecionamento cai numa tela que não existe):
+
+1. [PC] copiar a pasta `deploy/` desta versão para `/opt/modul-api/deploy/` (scp).
+2. [VPS] `bash /opt/modul-api/deploy/virada/02-subir.sh <sha>` (a API com o CORS e o link novos).
+3. [VPS] `bash /opt/modul-api/deploy/virada/06-caddy-para-o-modul-api.sh` (sem flag). Ele mostra o diff do
+   `caddy adapt` (o bloco do `console.` trocado pelo `redir` e o do `recursos.` removido), a linha "sites que SAEM do
+   Caddy: recursos.modulai.com.br" e a linha de como o `console.` tem de responder depois
+   (`https://console.../ 308 ok -> https://operacao.../console/`). Sonda app, `/api`, `operacao.` e `console.`, recria
+   o Caddy e exige que todos respondam igual a antes, **menos o `console.`**, que tem de responder o 308 para a
+   `operacao./console/` com certificado válido. Não bateu em 40 s: mostra antes, esperado e agora e para com erro;
+   para voltar, a pasta `deploy/` anterior e o mesmo `06`.
+4. [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh`: confere também o 308 do `console.`.
+5. [VPS] Apagar o Beszel: `docker compose -f /opt/modul-recursos/docker-compose.yml down` e a pasta (é do dono, fora
+   deste repositório).
 
 ## Como voltar atrás
 

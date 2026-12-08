@@ -5,7 +5,8 @@
 #
 # Mostra: estado dos containers, /saude/pronto da API (pela rede interna), para onde o Caddy manda a /api, a
 # contagem de itens por tabela (pelo /exportar, numa pasta temporária), a quantidade de arquivos no Garage, a
-# memória de cada container e, se o Caddy já aponta para o Go, a resposta pública de https://<DOMAIN>/api/auth/opcoes.
+# memória de cada container e, se o Caddy já aponta para o Go, a resposta pública de https://<DOMAIN>/api/auth/opcoes
+# e o redirecionamento do console. para https://<OPERACAO_DOMAIN>/console/.
 set -euo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -62,6 +63,16 @@ if [ "$destino" = go ]; then
 	publico=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "https://$dominio/api/auth/opcoes" || true)
 	log "https://$dominio/api/auth/opcoes: HTTP $publico"
 	[ "$publico" = 200 ] || falha "a /api pública não respondeu 200"
+
+	# O console. só redireciona (308) para as telas do console no modul-operacao.
+	operacao=$(env_get "$MODUL_API_ENV" OPERACAO_DOMAIN)
+	operacao="${operacao:-operacao.modulai.com.br}"
+	console=$(env_get "$MODUL_API_ENV" CONSOLE_DOMAIN)
+	console="${console:-console.modulai.com.br}"
+	redir=$(curl -sS -m 15 -o /dev/null -w '%{http_code} %{redirect_url}' "https://$console/" || true)
+	log "https://$console/: HTTP $redir"
+	[ "$redir" = "308 https://$operacao/console/" ] \
+		|| falha "o console. não redireciona (308) para https://$operacao/console/ (Caddyfile antigo? bash $DIR_DEPLOY/virada/06-caddy-para-o-modul-api.sh)"
 fi
 
 if [ "$problemas" -gt 0 ]; then

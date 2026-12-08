@@ -1,7 +1,8 @@
 // Package operacao é o Console de Operação da plataforma (no Java, br.com.modul.operacao): erros agrupados,
 // desempenho, segurança, logs, Web Vitals, backups, deploys, saúde, alertas por e-mail, as filas de e-mails e de
-// eventos, o uso das empresas e o gasto da Lia. O front é o modul-console (console.modulai.com.br); a gestão do
-// ModulAI (modul-operacao) usa /operacao/empresas e /operacao/assistente.
+// eventos, o uso das empresas e o gasto da Lia. O front são as telas em /console do modul-operacao
+// (operacao.modulai.com.br/console; o antigo console.modulai.com.br só redireciona para lá), que também usa
+// /operacao/empresas e /operacao/assistente na gestão do ModulAI.
 //
 // Regra de ouro, a mesma do Java: nada é gravado por requisição. Requisições, erros, eventos de segurança, Web
 // Vitals e logs são capturados em memória (pelos ganchos do internal/comum: web.Medida, logs.Copiar) e gravados em
@@ -138,7 +139,8 @@ type Config struct {
 	Versao string
 	// TokenDeBackup (BACKUP_NOTIFICAR_TOKEN): autentica o POST /operacao/backups; vazio = endpoint desligado (404).
 	TokenDeBackup string
-	// URLDoConsole: o link dos e-mails de alerta (MODUL_CONSOLE_URL; vazio = MODUL_APP_URL + /operacao).
+	// URLDoConsole: o link dos e-mails de alerta, as telas do console no modul-operacao (MODUL_CONSOLE_URL;
+	// em prod, https://<OPERACAO_DOMAIN>/console).
 	URLDoConsole string
 	// EmailConfigurado: há servidor SMTP (sem ele, os e-mails só vão para o log).
 	EmailConfigurado bool
