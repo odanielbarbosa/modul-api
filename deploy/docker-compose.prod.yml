@@ -112,12 +112,13 @@ services:
       # Gestão de Clientes: a base pública do CNPJ (Minha Receita) e a cota diária de buscas por empresa.
       MODUL_LEADS_FONTE_URL: ${MODUL_LEADS_FONTE_URL:-https://minhareceita.org}
       MODUL_LEADS_COTA_DIARIA: ${MODUL_LEADS_COTA_DIARIA:-300}
-      # E-mail transacional (Gmail com senha de app): os mesmos nomes do Spring que a API lê.
+      # E-mail transacional (SMTP da Hostinger com a caixa contato@; era o Gmail): os mesmos nomes do Spring que a API lê.
+      # O remetente aparece como "ModulAI <SPRING_MAIL_USERNAME>"; MODUL_EMAIL_REMETENTE no .env troca.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?defina SPRING_MAIL_USERNAME no .env}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?defina SPRING_MAIL_PASSWORD no .env}
-      MODUL_EMAIL_REMETENTE: ${SPRING_MAIL_USERNAME}
+      MODUL_EMAIL_REMETENTE: ${MODUL_EMAIL_REMETENTE:-ModulAI <${SPRING_MAIL_USERNAME}>}
       # A Lia (vazia = assistente desligado).
       MODUL_COGNITIVO_PROVEDOR: ${MODUL_COGNITIVO_PROVEDOR:-gemini}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
