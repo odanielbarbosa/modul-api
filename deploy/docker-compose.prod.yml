@@ -6,8 +6,9 @@
 #   (os scripts deploy/virada/*.sh fazem isso; não precisa digitar)
 #
 # Segredos só no /opt/modul-api/.env (modo 600; modelo em deploy/.env.exemplo). Só o Caddy publica portas (80/443):
-# a API é alcançada por ele na rede modul_modul-net, pelo nome modul-api:8081. A porta de gestão (8082: saúde e
-# métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna.
+# a API é alcançada por ele na rede modul-api-borda (só os dois), pelo nome modul-api:8081. A porta de gestão (8082:
+# saúde e métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna. A API NÃO está na modul_modul-net,
+# onde ficam os fronts e os containers dos outros projetos da VPS: nenhum deles fala com ela sem passar pelo Caddy.
 #
 # O Caddy (perfil "caddy") só sobe quando chamado pelo nome: quem o (re)cria é o deploy/virada/06-caddy-para-o-modul-api.sh.
 # Um "up -d" sem nome de serviço não mexe nele.
@@ -143,7 +144,7 @@ services:
       start_period: 30s
     networks:
       interna:
-      caddy:
+      borda:
         # O Caddy chama modul-api:8081 (o nome do container já resolve; o alias deixa explícito).
         aliases: [modul-api]
 
@@ -173,7 +174,8 @@ services:
       # Sites de OUTROS projetos da VPS (ex.: loja Casa do Encanador): cada um põe o seu <projeto>.caddy em
       # /opt/caddy-sites e conecta o container dele na rede modul_modul-net. Nenhum deploy do ModulAI toca nessa pasta.
       - ${CADDY_SITES_DIR:-/opt/caddy-sites}:/etc/caddy/sites:ro
-    networks: [caddy]
+    # caddy: os fronts e os sites de /opt/caddy-sites; borda: só ele e a API.
+    networks: [caddy, borda]
 
   # Só para construir a imagem das ferramentas do backup (sqlite3, rclone, curl); nunca fica rodando.
   #   docker compose -f docker-compose.prod.yml --env-file ../.env --profile ferramentas build ferramentas
@@ -188,7 +190,12 @@ networks:
   interna:
     name: modul-api-interna
     internal: true
-  # A rede do Caddy, onde estão a API, os fronts (modul-frontend, modul-operacao) e os sites de /opt/caddy-sites:
+  # Só o Caddy e a API (criada por este compose). A API não fica na rede do Caddy abaixo: lá também estão os containers
+  # dos outros projetos da VPS, que assim falariam com ela direto (porta 8082 inclusa) e mandariam o X-Forwarded-For
+  # que quisessem, furando os limites de tentativa por IP.
+  borda:
+    name: modul-api-borda
+  # A rede do Caddy, onde estão os fronts (modul-frontend, modul-operacao) e os sites de /opt/caddy-sites:
   # todos a acham pelo nome modul_modul-net.
   # Externa: este compose nunca a cria nem a apaga, e um "down" do projeto do Java não a remove enquanto o Caddy e a
   # API estiverem nela. Nasceu do compose do Java; se um dia faltar: docker network create modul_modul-net.

@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 
 	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
+	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -183,6 +184,11 @@ func (m *Modulo) anexar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	devolverVaga, err := arquivos.ReservarEnvio(r.Context())
+	if err != nil {
+		return err
+	}
+	defer devolverVaga()
 	nome, conteudo, grande, err := lerArquivo(w, r)
 	if err != nil {
 		return err

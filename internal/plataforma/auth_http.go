@@ -27,6 +27,9 @@ var (
 	limiteDaTrocaDeSenha   = regraDeLimite{"trocar-senha", 10, 15 * time.Minute}
 	limiteDoLoginPorEmail  = regraDeLimite{"login-por-email", 10, 15 * time.Minute}
 	limiteDoLoginPorEmailE = regraDeLimite{"login-por-email-e-ip", 5, 15 * time.Minute}
+	// Com o e-mail sob ataque, cada IP sem falhas ainda tenta: este é o teto dessas tentativas por e-mail, para um
+	// ataque com muitos IPs não chutar a senha sem fim.
+	limiteDoLoginSobAtaque = regraDeLimite{"login-sob-ataque", 30, time.Hour}
 	limitePublico          = regraDeLimite{"publico", 10, 10 * time.Minute}
 )
 
@@ -124,7 +127,7 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var pedido pedidoDeLogin
-	if err := web.LerJSON(r, &pedido); err != nil {
+	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
 		return err
 	}
 	tentativa, err := m.reservarLogin(ctx, pedido.Email, ip)
@@ -190,9 +193,10 @@ func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario,
 
 // tentativaDeLogin é a tentativa reservada: senha errada fica contada; qualquer outro desfecho devolve.
 type tentativaDeLogin struct {
-	m             *Modulo
-	email, par    string
-	gastouDoEmail bool
+	m               *Modulo
+	email, par      string
+	gastouDoEmail   bool
+	gastouSobAtaque bool
 }
 
 func (t tentativaDeLogin) naoConta(ctx context.Context) {
@@ -201,6 +205,9 @@ func (t tentativaDeLogin) naoConta(ctx context.Context) {
 	if t.gastouDoEmail {
 		t.m.devolver(ctx, limiteDoLoginPorEmail, t.email)
 	}
+	if t.gastouSobAtaque {
+		t.m.devolver(ctx, limiteDoLoginSobAtaque, t.email)
+	}
 }
 
 // reservarLogin reserva a tentativa ANTES de conferir a senha, em dois baldes de falhas (como o LimiteDeLogin do
@@ -208,6 +215,8 @@ func (t tentativaDeLogin) naoConta(ctx context.Context) {
 //   - e-mail + IP (5 em 15 min): o IP que errou demais a senha deste e-mail para;
 //   - e-mail (10 em 15 min, qualquer IP): passou disso, o e-mail está sob ataque distribuído e só entra quem vem de
 //     um IP que não errou para ele nesta janela. Assim ninguém tranca o dono, que entra do IP de sempre.
+//   - sob ataque, essas tentativas de IPs sem falhas têm um teto por e-mail (30 por hora): com muitos IPs, o atacante
+//     não chuta sem fim. Passou do teto, nem o dono entra até a hora virar (ou entra pelo "Esqueci a senha").
 func (m *Modulo) reservarLogin(ctx context.Context, email, ip string) (tentativaDeLogin, error) {
 	email = strings.TrimSpace(email)
 	par := email + "|" + ip
@@ -227,7 +236,13 @@ func (m *Modulo) reservarLogin(ctx context.Context, email, ip string) (tentativa
 		m.devolver(ctx, limiteDoLoginPorEmailE, par)
 		return tentativaDeLogin{}, errDoEmail
 	}
-	return tentativaDeLogin{m: m, email: email, par: par, gastouDoEmail: errDoEmail == nil}, nil
+	if errDoEmail != nil {
+		if err := m.consumir(ctx, limiteDoLoginSobAtaque, email); err != nil {
+			m.devolver(ctx, limiteDoLoginPorEmailE, par)
+			return tentativaDeLogin{}, err
+		}
+	}
+	return tentativaDeLogin{m: m, email: email, par: par, gastouDoEmail: errDoEmail == nil, gastouSobAtaque: errDoEmail != nil}, nil
 }
 
 // refresh: novo token de acesso pela sessão (cookie), relendo usuário e empresa do banco. Rotaciona o cookie, exceto

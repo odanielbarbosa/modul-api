@@ -163,12 +163,14 @@ func (i *Idempotencia) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// escopo separa as chaves por empresa (ou pelo operador, que não tem empresa).
+// escopo separa as chaves por empresa e usuário (o operador não tem empresa). Só a empresa não basta: outro usuário
+// da mesma empresa, com a mesma chave e o mesmo corpo, receberia a resposta guardada sem passar pela autorização da
+// rota, que roda depois deste middleware.
 func escopo(u auth.Usuario) string {
 	if u.Operador() {
 		return "OPERADOR-" + u.ID.String()
 	}
-	return u.Empresa.String()
+	return u.Empresa.String() + "-" + u.ID.String()
 }
 
 func impressao(r *http.Request, corpo []byte) string {

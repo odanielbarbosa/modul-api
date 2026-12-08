@@ -151,6 +151,16 @@ func TestEditarInativarAtivarEResetar(t *testing.T) {
 		codigo(t, rec) != "IDENTIDADE_ACESSO.USUARIO_COM_MAIS_ACESSOS" {
 		t.Fatalf("hierarquia: %d %s", rec.Code, rec.Body.String())
 	}
+	// nem reativa quem a Ana inativou e tem acesso que ela não tem (desfaria uma ação de quem está acima)
+	caio := a.criarUsuarioPelaAPI(ana.Token, `{"nome":"Caio","email":"caio@alfa.com","senha":"senha-do-caio",
+		"acessos":["GESTAO_FINANCEIRA_VISUALIZAR"]}`)
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + caio.ID + "/inativar", token: ana.Token}); rec.Code != 200 {
+		t.Fatalf("inativar o Caio: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + caio.ID + "/ativar", token: tokBia.Token}); rec.Code != 403 ||
+		codigo(t, rec) != "IDENTIDADE_ACESSO.USUARIO_COM_MAIS_ACESSOS" {
+		t.Fatalf("reativar acima da hierarquia: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios", token: tokBia.Token,
 		corpo: `{"nome":"X","email":"x@alfa.com","senha":"senha-do-x","acessos":["GESTAO_FINANCEIRA_VISUALIZAR"]}`}); rec.Code != 403 ||
 		codigo(t, rec) != "IDENTIDADE_ACESSO.ACESSO_NAO_CONCEDIVEL" {

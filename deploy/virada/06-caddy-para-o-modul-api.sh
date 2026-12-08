@@ -160,8 +160,10 @@ montagem() {
 	|| erro "o Caddy no ar lê os sites extras de '$(montagem /etc/caddy/sites)', não de $SITES (CADDY_SITES_DIR no $MODUL_API_ENV)"
 
 esperar_saudavel modul-api 10 || erro "a API Go não está saudável (bash $DIR_DEPLOY/virada/conferir.sh)"
-docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' "$REDE" | grep -qw modul-api \
-	|| erro "a API Go não está na rede $REDE"
+# A API fica na rede da borda; até o primeiro 02 depois desta mudança, ainda na do Caddy ($REDE). O Caddy novo entra
+# nas duas, então serve nos dois casos.
+na_rede modul-api "$REDE_DA_BORDA" || na_rede modul-api "$REDE" \
+	|| erro "a API Go não está na rede $REDE_DA_BORDA nem na $REDE"
 
 compose_caddy config -q
 compose_caddy config --format json | docker run --rm -i "$IMAGEM_FERRAMENTAS" jq -r .configs.caddyfile.content > "$TMP/Caddyfile"

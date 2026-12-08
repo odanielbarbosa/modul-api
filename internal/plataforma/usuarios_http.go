@@ -351,7 +351,7 @@ func (m *Modulo) ativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := ch.exigirPodeAlterar(u.EmpresaID); err != nil {
+	if err := ch.exigirPodeGerenciar(u); err != nil {
 		return err
 	}
 	depois := u

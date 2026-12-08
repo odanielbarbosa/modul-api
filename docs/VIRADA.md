@@ -33,8 +33,8 @@ errado e diz o que fazer; nenhum imprime segredo. Os comandos de **VOLTAR ATRÁS
 | Backup | `/etc/cron.d/modul-backup`, 03:15 | `/etc/cron.d/modul-api-backup`, 03:30 (mesmo age, mesmo `offsite:`) |
 
 Na virada o Caddy continua sendo o do compose do Java (`modul-caddy`); depois dela ele passa para este repositório
-(passo 6, [Caddy no modul-api](#6-caddy-no-modul-api-depois-da-virada)). A pilha Go entra na rede dele
-(`modul_modul-net`) e, fora o Caddy (80/443), **não publica porta nenhuma** no host: nem 8000 (DynamoDB), nem 3900
+(passo 6, [Caddy no modul-api](#6-caddy-no-modul-api-depois-da-virada)). A API fala com ele pela rede
+`modul-api-borda` (só os dois; a API não fica na `modul_modul-net`, onde estão os outros projetos da VPS) e, fora o Caddy (80/443), **não publica porta nenhuma** no host: nem 8000 (DynamoDB), nem 3900
 (Garage), nem 8081/8082 (API). O DynamoDB e o Garage ficam numa rede interna sem saída para a internet.
 
 ## 0. Pré-requisitos
@@ -163,7 +163,8 @@ muda: mesmo container (`modul-caddy`), mesmas portas (80, 443 e 443/udp), os mes
 certificados**: ele usa os volumes do Caddy do Java (`modul_caddy-data` e `modul_caddy-config`), então nada é
 reemitido. A CSP e os outros cabeçalhos das páginas continuam no nginx de cada front.
 
-**Rede.** Fica a mesma `modul_modul-net`: é por ela que o Caddy chega à API, aos fronts (`modul-frontend`,
+**Rede.** O Caddy fica em duas redes: a `modul-api-borda`, só dele e da API (criada pelo compose do Go), e a
+`modul_modul-net`, por onde ele chega aos fronts (`modul-frontend`,
 `modul-operacao`, `modul-console`, que continuam no compose do Java e no deploy de cada repositório, sem mudança), ao
 Beszel (`/opt/modul-recursos`) e aos sites de outros projetos. O compose do Go a usa como **externa**: nunca a cria
 nem a apaga, e ela não depende do projeto do Java estar de pé (um `down` lá não a remove com o Caddy e a API nela).

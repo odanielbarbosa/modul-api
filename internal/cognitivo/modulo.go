@@ -67,6 +67,10 @@ type Config struct {
 	TamanhoMaximoDoTexto int
 	// FranquiaPadraoPorMes: saldo da Lia por mês da empresa cujo plano não diz (MODUL_COGNITIVO_FRANQUIA_PADRAO, 150).
 	FranquiaPadraoPorMes int
+	// PedidosGlobaisPorDia: teto de pedidos ao provedor por dia somando TODAS as empresas (MODUL_COGNITIVO_TETO_DIARIO,
+	// padrão 3000). Os limites acima são por empresa; sem este, um script criando empresas em trial faria a conta do
+	// provedor crescer sem fim. 0 = sem teto.
+	PedidosGlobaisPorDia int
 	// Precos do provedor, para o custo estimado no Console (decimais em texto, sem ponto flutuante).
 	Precos Precos
 }
@@ -82,7 +86,7 @@ type Precos struct {
 // ConfigPadrao são os valores padrão do Java.
 func ConfigPadrao() Config {
 	return Config{PedidosPorDia: 200, PedidosDeAjudaPorDia: 20, TamanhoMaximoDoTexto: 1000, FranquiaPadraoPorMes: 150,
-		Precos: Precos{EntradaPorMilhaoUSD: "0.30", SaidaPorMilhaoUSD: "2.50", CotacaoDolar: "5.40"}}
+		PedidosGlobaisPorDia: 3000, Precos: Precos{EntradaPorMilhaoUSD: "0.30", SaidaPorMilhaoUSD: "2.50", CotacaoDolar: "5.40"}}
 }
 
 // Modulo ModulAI Cognitivo.

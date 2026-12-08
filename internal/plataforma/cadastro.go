@@ -120,7 +120,7 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var pedido pedidoDeCadastro
-	if err := web.LerJSON(r, &pedido); err != nil {
+	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
 		return err
 	}
 	if pedido.VersaoDosTermos != nil && !padraoDaVersaoDosTermos.MatchString(*pedido.VersaoDosTermos) {
@@ -411,7 +411,7 @@ func (m *Modulo) primeiroAcesso(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var pedido pedidoDePrimeiroAcesso
-	if err := web.LerJSON(r, &pedido); err != nil {
+	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
 		return err
 	}
 	quem, _ := auth.UsuarioDoContexto(ctx)

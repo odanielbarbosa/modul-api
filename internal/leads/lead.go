@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
@@ -326,6 +327,10 @@ type corpoDoLeadNovo struct {
 	CNPJ string `json:"cnpj" validate:"naovazio,max=20" msg:"naovazio:cnpj é obrigatório|max:cnpj deve ter no máximo 20 caracteres"`
 }
 
+// leadsPorMinutoPorEmpresa: CNPJs consultados por minuto por empresa ao adicionar lead, abaixo do teto da base
+// pública (30 por minuto, somando todas): uma empresa sozinha não deixa as outras sem consulta.
+const leadsPorMinutoPorEmpresa = 10
+
 // adicionar guarda a empresa da base pública (pelo CNPJ) como lead NOVO: os dados vêm da base, nunca do cliente.
 // Já é lead → 409 LEADS.JA_E_LEAD; a base não conhece → 404 LEADS.EMPRESA_NAO_ENCONTRADA.
 func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
@@ -345,6 +350,12 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 	}
 	if ja {
 		return erroJaELead()
+	}
+	if m.limites != nil {
+		// Cada CNPJ novo é uma consulta à base pública, cujo teto por minuto é de todas as empresas juntas.
+		if err := m.limites.Consumir(ctx, "leads-cnpj:"+e.String(), leadsPorMinutoPorEmpresa, time.Minute); err != nil {
+			return err
+		}
 	}
 	daBase, ok, err := m.base.PorCnpj(ctx, cnpj)
 	if err != nil {

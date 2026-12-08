@@ -408,6 +408,37 @@ func TestACotaDoDiaEMenorSemALicenca(t *testing.T) {
 	a.pedirOK(a.token(uuid.New(), gratis.empresa, nil), "de novo")
 }
 
+func TestTetoDiarioSomaTodasAsEmpresasEDevolveACota(t *testing.T) {
+	a := montar(t)
+	a.relogio.Avancar(37 * 24 * time.Hour) // um dia só deste teste, se a tabela for compartilhada
+	a.m.cfg.PedidosGlobaisPorDia = 3
+	um := a.membro("CognitivoTetoUm Ltda", false)
+	dois := a.membro("CognitivoTetoDois Ltda", false)
+	a.pedirOK(um.token, "a")
+	a.pedirOK(um.token, "b")
+	a.pedirOK(dois.token, "c")
+	p := a.erro(422, "COGNITIVO.TETO_DIARIO", dois.token, "POST", "/cognitivo/interpretar", `{"texto":"d"}`)
+	if p.Detail != "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo." {
+		t.Fatalf("detalhe: %q", p.Detail)
+	}
+	// o pedido recusado pelo teto não gasta a cota da empresa
+	if n := a.pedidosGravados(dois.empresa); n != 1 {
+		t.Fatalf("pedidos da empresa dois: %d", n)
+	}
+	// o provedor fora devolve também o teto: com o teto cheio, a falha não pode deixar o dia preso
+	a.m.cfg.PedidosGlobaisPorDia = 4
+	a.modelo.mu.Lock()
+	a.modelo.falha = errors.New("fora do ar")
+	a.modelo.mu.Unlock()
+	if rec := a.pedir(dois.token, "e"); rec.Code < 500 {
+		t.Fatalf("provedor fora: %d %s", rec.Code, rec.Body.String())
+	}
+	a.modelo.mu.Lock()
+	a.modelo.falha = nil
+	a.modelo.mu.Unlock()
+	a.pedirOK(dois.token, "f")
+}
+
 func TestComALicencaOSaldoDoMesAcabaEOPacoteDoOperadorLibera(t *testing.T) {
 	a := montar(t)
 	m := a.membro("CognitivoSaldo Ltda", true, "COGNITIVO_VISUALIZAR")
