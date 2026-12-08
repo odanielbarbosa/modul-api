@@ -16,6 +16,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
+	"github.com/odanielbarbosa/modul-api/internal/leads"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
@@ -52,7 +53,7 @@ type Destino struct {
 
 // Tabelas que a cópia garante antes de gravar (as mesmas que a API cria).
 var Tabelas = []dynamo.DefinicaoDeTabela{comum.Tabela, plataforma.Tabela, licencas.Tabela, financeiro.Tabela,
-	contratos.Tabela, cognitivo.Tabela}
+	contratos.Tabela, cognitivo.Tabela, leads.Tabela}
 
 // NovoDestino liga o DynamoDB e o S3 com as opções (as variáveis da API).
 func NovoDestino(ctx context.Context, o Opcoes) (Destino, error) {
@@ -89,7 +90,7 @@ func Migrar(ctx context.Context, o Opcoes, d Destino) (*Relatorio, error) {
 	p.rel.Empresas = len(p.empresas)
 	leituras := map[string]func(context.Context, *origem) error{
 		moduloPlataforma: p.lerPlataforma, moduloLicencas: p.lerLicencas, moduloFinanceiro: p.lerFinanceiro,
-		moduloContratos: p.lerContratos, moduloCognitivo: p.lerCognitivo,
+		moduloContratos: p.lerContratos, moduloCognitivo: p.lerCognitivo, moduloLeads: p.lerLeads,
 	}
 	for _, m := range todosOsModulos {
 		if o.copia(m) {

@@ -171,7 +171,7 @@ no Caddyfile embutido em `configs:` (o compose não recria o container por isso;
 
 - **Todos entram de novo.** As sessões (refresh token) não são copiadas; o token de acesso do Java vale no Go por
   até 15 min (mesmo `JWT_SECRET`), depois a tela de login aparece. A senha é a mesma.
-- **Telas escondidas no app** (o Go ainda não tem): console de operação, atividade, gestão de clientes e leads.
+- **Telas escondidas no app** (o Go ainda não tem): console de operação, atividade. (A gestão de clientes voltou: já tem módulo no Go.)
 - **Erros do navegador, CSP e Web Vitals** deixam de chegar ao console (o front manda e o Go responde 404, sem efeito
   visível para o usuário).
 - Ninguém percebe o resto: mesmas rotas, mesmo JSON, mesmos erros (é a regra do repo).

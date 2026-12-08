@@ -36,9 +36,10 @@ const (
 	moduloFinanceiro = "financeiro"
 	moduloContratos  = "contratos"
 	moduloCognitivo  = "cognitivo"
+	moduloLeads      = "leads"
 )
 
-var todosOsModulos = []string{moduloPlataforma, moduloLicencas, moduloFinanceiro, moduloContratos, moduloCognitivo}
+var todosOsModulos = []string{moduloPlataforma, moduloLicencas, moduloFinanceiro, moduloContratos, moduloCognitivo, moduloLeads}
 
 // Saídas do comando.
 const (

@@ -26,6 +26,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
+	"github.com/odanielbarbosa/modul-api/internal/leads"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
@@ -101,6 +102,14 @@ func rodar() error {
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
+	modLeads := leads.Novo(leads.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma},
+	}, leads.Config{
+		Fonte: cfg.FonteDosLeads, URLDaFonte: cfg.URLDaFonteDosLeads, ChamadasPorMinuto: cfg.ChamadasPorMinutoDosLeads,
+		BuscasPorDia: cfg.CotaDiariaDosLeads,
+	})
+	modulos = append(modulos, modLeads)
+	modPlataforma.RegistrarLimpeza(leads.Tabela.Nome, modLeads.LimparEmpresa)
 	cc := cfg.Cognitivo
 	interpretador, err := cognitivo.NovoInterpretador(cognitivo.ConfigDoProvedor{
 		Provedor: cc.Provedor,

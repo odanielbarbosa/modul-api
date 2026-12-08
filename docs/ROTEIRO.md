@@ -12,7 +12,7 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 |---|---|
 | Novidades no Java | Java só recebe correção. O saldo da Lia e as outras novidades ficam para depois da conversão, já em Go (ver "Depois da virada"). |
 | Console de operação e atividade | Ficam para depois da virada. Até lá, Beszel e logs do Docker. |
-| Gestão de clientes e leads | Ficam para depois da virada. |
+| Gestão de clientes e leads | Feito depois da virada: módulo `internal/leads` (`/rastreador-clientes/*`). |
 | Comprovantes e anexos | Continuam na VPS, num serviço compatível com S3 rodando no próprio compose. O código usa a API do S3, então ir para o S3 da AWS depois é só trocar o endereço. |
 | Backup | Continua onde está: o cron de backup da VPS. A pasta do DynamoDB Local e a do S3 local entram nele. |
 | Banco em produção (07/12/2026) | DynamoDB Local na VPS, sem AWS por enquanto. Modelagem do jeito do DynamoDB (agregado no item, coleções na partição da empresa, cópia em vez de junção, totais na gravação): `docs/MODELAGEM.md`. |
@@ -339,7 +339,7 @@ Notas da 5:
     duplica) e confere contagens por tipo e empresa e os totais do financeiro. Divergência sai com 1.
   - Grava a marca `SISTEMA / META` (`origem = "postgres"`); recusa rodar se o `/setup` do Go já rodou.
   - Não copia sessões, refresh tokens, links de senha e e-mail, filas e idempotência: todos entram de novo.
-    Leads, estoque, operação e auditoria ficam no Postgres até terem módulo no Go.
+    Estoque, operação e auditoria ficam no Postgres até terem módulo no Go.
   - Teste com o schema das migrações Flyway do Java (`cmd/migrar/testdata/flyway`, atualizar se o Java ganhar
     migração nova), duas empresas e conferência pela API do Go.
 - [ ] Ensaio numa cópia do banco de produção
@@ -372,7 +372,7 @@ Um por vez, em Go:
 
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
-3. **Gestão de clientes** (`/rastreador-clientes/*`) e **leads**.
+3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
 4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
 5. **Caddy neste repositório** (hoje é uma sobreposição do compose do Java; ver `docs/VIRADA.md`, "Cuidado com o Caddy").
 6. Estoque.

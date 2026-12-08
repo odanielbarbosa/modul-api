@@ -105,6 +105,9 @@ services:
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
       MODUL_MODULOS_DESLIGADOS: ${MODUL_MODULOS_DESLIGADOS:-}
+      # Gestão de Clientes: a base pública do CNPJ (Minha Receita) e a cota diária de buscas por empresa.
+      MODUL_LEADS_FONTE_URL: ${MODUL_LEADS_FONTE_URL:-https://minhareceita.org}
+      MODUL_LEADS_COTA_DIARIA: ${MODUL_LEADS_COTA_DIARIA:-300}
       # E-mail transacional (Gmail com senha de app): os mesmos nomes do Spring que a API lê.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}

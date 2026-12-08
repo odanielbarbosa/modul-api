@@ -59,7 +59,8 @@ Ajustes que aparecem como **aviso** no relatório (copiam, não impedem):
   `recurso_conhecido`: estado de processamento, efêmero.
 - Convites inativos (só o link ativo vale).
 - `inicio_do_aviso` do contrato: é derivado, o Go calcula.
-- Leads, estoque, operação (métricas, erros, alertas, eventos de segurança) e auditoria: ainda não há módulo no Go (ver "Depois da virada" no ROTEIRO).
+- Estoque, operação (métricas, erros, alertas, eventos de segurança) e auditoria: ainda não há módulo no Go (ver "Depois da virada" no ROTEIRO).
+- Leads (Gestão de Clientes): módulo no Go veio depois da virada; a cópia é só dele, com `migrar.sh producao --modulo leads` (precisa do Postgres de pé).
   Os dados ficam no Postgres, que fica parado e guardado.
 
 ## Como rodar em produção

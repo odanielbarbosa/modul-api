@@ -42,6 +42,7 @@ const (
 	contratoK1  = "b0000000-0000-4000-8000-000000000001"
 	comprovante = "b0000000-0000-4000-8000-000000000002"
 	anexoK1     = "b0000000-0000-4000-8000-000000000003"
+	leadA       = "b0000000-0000-4000-8000-000000000004"
 
 	senhaOriginal   = "Senha-Original-1"
 	tokenDoConvite  = "token-do-convite-da-alfa"
@@ -66,11 +67,11 @@ func popular(t *testing.T, url, pasta string) {
 		t.Fatal(err)
 	}
 	acessosA := "MINHA_EMPRESA_VISUALIZAR,MINHA_EMPRESA_EDITAR,USUARIOS_VISUALIZAR,USUARIOS_EDITAR," +
-		"GESTAO_FINANCEIRA_VISUALIZAR,GESTAO_FINANCEIRA_EDITAR,CONTRATOS_VISUALIZAR,CONTRATOS_EDITAR"
+		"GESTAO_FINANCEIRA_VISUALIZAR,GESTAO_FINANCEIRA_EDITAR,CONTRATOS_VISUALIZAR,CONTRATOS_EDITAR,LEADS_VISUALIZAR,LEADS_EDITAR"
 	sql := strings.NewReplacer(
 		"{A}", empresaA, "{B}", empresaB, "{OP}", operador, "{ANA}", ana, "{BRUNO}", bruno, "{HASH}", string(hash),
 		"{ACESSOS_A}", acessosA, "{MAT}", material, "{VENDAS}", vendas, "{MATB}", materialB, "{FORN}", fornecedor,
-		"{OBRA}", obraA, "{OBRAB}", obraB, "{P1}", parcelasP1, "{REC}", recorrente, "{K1}", contratoK1,
+		"{OBRA}", obraA, "{OBRAB}", obraB, "{P1}", parcelasP1, "{REC}", recorrente, "{K1}", contratoK1, "{LEAD}", leadA,
 		"{AX}", comprovante, "{KX}", anexoK1, "{CONVITE}", hashHex(tokenDoConvite),
 		"{SHA_RECIBO}", hashHex(conteudoRecibo), "{SHA_PDF}", hashHex(conteudoDoPDF),
 		"{TAM_RECIBO}", fmt.Sprint(len(conteudoRecibo)), "{TAM_PDF}", fmt.Sprint(len(conteudoDoPDF)),
@@ -104,7 +105,8 @@ VALUES ('{CL}', '{A}', 'ATIVO', '2026-11-21', NULL, '2026-11-21 10:00:00-03');
 INSERT INTO contratolicenca.licenca (id, empresa_id, contrato_id, modulo, status, validade, criada_em)
 VALUES (gen_random_uuid(), '{A}', '{CL}', 'GESTAO_FINANCEIRA', 'ATIVA', NULL, '2026-11-21 10:00:00-03'),
        (gen_random_uuid(), '{A}', NULL, 'GESTAO_FINANCEIRA', 'ATIVA', '2026-01-31', '2026-11-30 10:00:00-03'),
-       (gen_random_uuid(), '{A}', '{CL}', 'CONTRATOS', 'ATIVA', NULL, '2026-11-21 10:00:00-03');
+       (gen_random_uuid(), '{A}', '{CL}', 'CONTRATOS', 'ATIVA', NULL, '2026-11-21 10:00:00-03'),
+       (gen_random_uuid(), '{A}', '{CL}', 'LEADS', 'ATIVA', NULL, '2026-11-21 10:00:00-03');
 INSERT INTO contratolicenca.modulo_desligado (codigo, desligado_em, desligado_por) VALUES ('MERCADO_SOLIDARIO', '2026-11-23 10:00:00-03', '{OP}');
 
 INSERT INTO gestaofinanceira.categoria (id, empresa_id, nome, tipo, criado_em, versao)
@@ -148,6 +150,13 @@ VALUES ('{A}', '2026-12-01', 3, 1000, 600, 400), ('{A}', '2026-11-20', 1, 500, 0
 INSERT INTO cognitivo.franquia_mes (empresa_id, mes, usados) VALUES ('{A}', '2026-12-01', 3);
 INSERT INTO cognitivo.pacote (id, empresa_id, quantidade, restante, valido_ate, valor, cortesia, observacao, lancado_por, criado_em)
 VALUES (gen_random_uuid(), '{A}', 100, 90, '2027-06-30', 49.90, false, 'Pacote de dezembro', 'Operador', '2026-12-01 10:00:00-03');
+
+INSERT INTO leads.lead (id, empresa_id, cnpj, razao_social, nome_fantasia, cnae_codigo, cnae_descricao, municipio, municipio_ibge, uf, telefone, email, porte, data_abertura, ativa, etapa, anotacoes, proximo_contato, criado_em, versao, instagram, whatsapp)
+VALUES ('{LEAD}', '{A}', '11444777000161', 'PADARIA BOM PAO LTDA', 'Bom Pão', '1091102', 'Padaria e confeitaria', 'BLUMENAU', 4202404, 'SC', '(47) 3333-4444', 'contato@bompao.com.br', 'MICRO EMPRESA', '2015-03-10', true, 'INTERESSADO', 'Ligar de manhã', '2026-12-05', '2026-11-26 10:00:00-03', 2, 'bompao', '5547999998888'),
+       (gen_random_uuid(), '{B}', '11444777000161', 'PADARIA BOM PAO LTDA', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, false, 'NOVO', NULL, NULL, '2026-11-27 10:00:00-03', 0, NULL, NULL);
+INSERT INTO leads.interacao (id, empresa_id, lead_id, tipo, data_hora, texto, autor_id, autor_nome, criado_em)
+VALUES (gen_random_uuid(), '{A}', '{LEAD}', 'LIGACAO', '2026-11-28 14:30:00.123456-03', 'Pediu proposta', '{ANA}', 'Ana Souza', '2026-11-28 14:31:00-03');
+INSERT INTO leads.uso_da_busca (empresa_id, dia, buscas) VALUES ('{A}', '2026-11-28', 4);
 `)
 	executarSQL(t, url, sql)
 	gravarNoDisco(t, filepath.Join(pasta, empresaA, "gestaofinanceira", comprovante), conteudoRecibo)
@@ -354,6 +363,26 @@ func conferirPelaAPI(t *testing.T, api *apiDoGo) {
 	}
 	r = api.chamar(http.MethodGet, "/gestao-contratos/contratos/"+contratoK1+"/lancamentos", tokenA, nil)
 	api.esperar(r, http.StatusOK, "contas do contrato")
+
+	// Gestão de Clientes: o lead com o acompanhamento, a interação e o funil.
+	r = api.chamar(http.MethodGet, "/rastreador-clientes/empresas/"+leadA, tokenA, nil)
+	api.esperar(r, http.StatusOK, "lead")
+	for _, trecho := range []string{`"cnpj":"11444777000161"`, `"etapa":"INTERESSADO"`, `"versao":2`, `"municipioIbge":4202404`,
+		`"proximoContato":"2026-12-05"`, `"whatsapp":"5547999998888"`, `"dataAbertura":"2015-03-10"`} {
+		if !strings.Contains(string(r.corpo), trecho) {
+			t.Errorf("lead sem %s: %s", trecho, r.corpo)
+		}
+	}
+	r = api.chamar(http.MethodGet, "/rastreador-clientes/empresas/"+leadA+"/interacoes", tokenA, nil)
+	api.esperar(r, http.StatusOK, "interações")
+	if !strings.Contains(string(r.corpo), `"dataHora":"2026-11-28T17:30:00.123Z"`) {
+		t.Errorf("interações: %s", r.corpo)
+	}
+	r = api.chamar(http.MethodGet, "/rastreador-clientes/funil", tokenA, nil)
+	api.esperar(r, http.StatusOK, "funil")
+	if !strings.Contains(string(r.corpo), `"INTERESSADO":1`) {
+		t.Errorf("funil: %s", r.corpo)
+	}
 
 	// Isolamento: a empresa B não vê nada da A (e a A não vê a B).
 	for _, caminho := range []string{
