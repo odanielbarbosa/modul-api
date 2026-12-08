@@ -374,5 +374,5 @@ Um por vez, em Go:
 2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
 3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
 4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
-5. **Caddy neste repositório** (hoje é uma sobreposição do compose do Java; ver `docs/VIRADA.md`, "Cuidado com o Caddy").
+5. **Caddy neste repositório**: serviço `caddy` (perfil `caddy`) do `deploy/docker-compose.prod.yml`, mesmos volumes de certificado, troca pelo `deploy/virada/06-caddy-para-o-modul-api.sh` e volta pelo `VOLTAR-CADDY-DO-JAVA.sh --confirmar` (`docs/VIRADA.md`, passo 6; falta rodar na VPS).
 6. Estoque.
