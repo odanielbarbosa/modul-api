@@ -17,7 +17,8 @@ const esperaPorVaga = 10 * time.Second
 
 var vagas = make(chan struct{}, EnviosSimultaneos)
 
-// ErrEnviosOcupados: todas as vagas de upload seguiram ocupadas durante a espera (503, tente de novo em instantes).
+// ErrEnviosOcupados diz que todas as vagas de upload seguiram ocupadas durante a espera (503, tente de novo em
+// instantes).
 var ErrEnviosOcupados = &erros.Erro{Tipo: erros.Indisponivel, Codigo: "COMUM.ENVIOS_OCUPADOS",
 	Mensagem: "Muitos arquivos sendo enviados agora. Tente de novo em instantes.", TentarDeNovoEm: 5}
 
