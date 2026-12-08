@@ -48,8 +48,11 @@ func (m *Modulo) salvarUsuario(ctx context.Context, antes, depois Usuario, extra
 	if len(itens) == 1 {
 		emailNovo = -2
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	itens = append(itens, extras...)
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	switch i := indiceRecusado(err); {
+	case vagaDisputada(err, itens):
+		return Usuario{}, errVagaDisputada
 	case i == 0:
 		return Usuario{}, erros.VersaoDesatualizada
 	case i == emailNovo:

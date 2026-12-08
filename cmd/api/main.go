@@ -102,6 +102,8 @@ func rodar() error {
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
+	modPlataforma.RegistrarLimpeza(financeiro.Tabela.Nome, modFinanceiro.LimparEmpresa)
+	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modLeads := leads.Novo(leads.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma},
 	}, leads.Config{
