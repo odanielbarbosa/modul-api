@@ -293,7 +293,7 @@ func TestErroDoFrontViraGrupoEAlerta(t *testing.T) {
 	pendentes, err := a.fila.Listar(ctx, fila.Pendente)
 	if err != nil || len(pendentes) != 1 || pendentes[0].Tipo != email.Tipo ||
 		!strings.Contains(string(pendentes[0].Dados), `"para":"ops@modul.com.br"`) ||
-		!strings.Contains(string(pendentes[0].Dados), `[Modul Operação] Erro novo: TypeError`) {
+		!strings.Contains(string(pendentes[0].Dados), `[ModulAI Operação] Erro novo: TypeError`) {
 		t.Fatalf("fila: %+v %v", pendentes, err)
 	}
 	var lista Pagina[respostaDeDisparo]

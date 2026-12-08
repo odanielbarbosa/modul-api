@@ -108,7 +108,7 @@ func TestCadastroRecusas(t *testing.T) {
 	}
 }
 
-var senhaNoEmail = regexp.MustCompile(`monospace;color:#02416d;">([^<]+)</p>`)
+var senhaNoEmail = regexp.MustCompile(`monospace;color:#101828;">([^<]+)</p>`)
 
 // O cadastro antigo (só o e-mail de contato): adm@<domínio> com senha provisória, e o primeiro acesso troca a senha
 // e o domínio (o login migra).

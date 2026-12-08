@@ -19,7 +19,7 @@ import (
 
 func TestMontar(t *testing.T) {
 	agora := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	m := Mensagem{Para: "ana@x.com.br", Assunto: "Modul — confirme o seu e-mail", CorpoHTML: "<p>Olá</p>"}
+	m := Mensagem{Para: "ana@x.com.br", Assunto: "ModulAI — confirme o seu e-mail", CorpoHTML: "<p>Olá</p>"}
 	bruto := string(Montar("no-reply@modul.com.br", m, agora))
 	cabecalho, corpo, _ := strings.Cut(bruto, "\r\n\r\n")
 	for _, esperado := range []string{"From: no-reply@modul.com.br", "To: ana@x.com.br", "Subject: =?UTF-8?q?",
