@@ -4,8 +4,8 @@
 # Variáveis (todas com padrão para a VPS; os testes locais trocam):
 #   MODUL_API_DIR   pasta da pilha Go (padrão /opt/modul-api; o .env fica nela e esta pasta deploy/ em deploy/)
 #   MODUL_API_ENV   o .env da pilha Go (padrão $MODUL_API_DIR/.env)
-#   MODUL_DIR       pasta da pilha do Java (padrão /opt/modul)
-#   MODUL_ENV_FILE  o .env do Java (padrão $MODUL_DIR/.env): chaves do age e destino offsite do backup
+#   MODUL_DIR       pasta do compose antigo (padrão /opt/modul): ainda sobe os fronts; o Java foi apagado em 08/12/2026
+#   MODUL_ENV_FILE  o .env dessa pasta (padrão $MODUL_DIR/.env): chaves do age e destino offsite do backup
 # shellcheck shell=bash
 
 DIR_DEPLOY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,9 +15,6 @@ MODUL_DIR="${MODUL_DIR:-/opt/modul}"
 MODUL_ENV_FILE="${MODUL_ENV_FILE:-$MODUL_DIR/.env}"
 COMPOSE_GO="$DIR_DEPLOY/docker-compose.prod.yml"
 IMAGEM_FERRAMENTAS=modul-api-ferramentas:local
-# Containers do Java (os mesmos nomes de variável dos scripts do modul-backend).
-PG_CONTAINER="${PG_CONTAINER:-modul-postgres}"
-BACKEND_CONTAINER="${BACKEND_CONTAINER:-modul-backend}"
 # Usados pelos scripts que incluem este arquivo.
 # shellcheck disable=SC2034
 REDE_INTERNA=modul-api-interna
@@ -108,8 +105,8 @@ destino_do_caddy() {
 	fi
 }
 
-# Caddy (deploy/virada/06-caddy-para-o-modul-api.sh e VOLTAR-CADDY-DO-JAVA.sh). O do ar se chama sempre modul-caddy;
-# o do Java, depois da troca, fica parado e intacto com outro nome, para a volta.
+# Caddy (deploy/virada/06-caddy-para-o-modul-api.sh). O do ar se chama sempre modul-caddy; durante a troca o anterior
+# fica parado com outro nome, para o script o devolver sozinho se o novo não servir os sites.
 # shellcheck disable=SC2034
 CADDY_CONTAINER=modul-caddy
 # shellcheck disable=SC2034
@@ -126,18 +123,6 @@ dono_do_caddy() {
 		modul) echo java ;;
 		*) echo '?' ;;
 	esac
-}
-
-# Recusa os scripts que recriam o Caddy pelo compose do Java (04, VOLTAR-PARA-O-JAVA) depois que o Caddy passou para
-# este repositório: o compose do Java recriaria um Caddy velho por cima (ou falharia no meio).
-exigir_caddy_do_java() {
-	local dono
-	dono=$(dono_do_caddy)
-	[ "$dono" = java ] && return 0
-	if [ "$dono" = modul-api ]; then
-		erro "o Caddy já é o do modul-api (passo 06): este script é de antes disso. Para voltar o Caddy ao compose do Java: bash $DIR_DEPLOY/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar (docs/VIRADA.md)"
-	fi
-	erro "o container modul-caddy está '$dono' (esperava o do compose do Java): nada foi feito"
 }
 
 # notificar_console JSON: manda o resumo do backup ou do teste de restauração ao Console de Operação

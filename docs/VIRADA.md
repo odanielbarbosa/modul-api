@@ -1,5 +1,14 @@
 # Virada: do Java para o Go em produção
 
+> **Concluída.** O Go está em produção desde 07/12/2026 e o Java foi **apagado** da VPS em 08/12/2026 (containers,
+> imagens e volumes do Java e do Postgres). Não há mais volta para o Java: os scripts dos passos que dependiam dele
+> (`03-congelar-java`, `04-caddy-para-o-go`, `05-desligar-java`, `migrar`, `ensaio-copia-do-postgres`,
+> `zerar-dados-go`, `VOLTAR-PARA-O-JAVA`, `VOLTAR-CADDY-DO-JAVA`) e a sobreposição `deploy/caddy/caddy-go.yml` saíram
+> do repositório e ficam só no histórico do git. O que segue é o registro de como foi feito. No dia a dia valem o
+> `02-subir.sh <sha>` (nova versão da API; volta = o mesmo comando com o SHA anterior), o `06-caddy-para-o-modul-api.sh`
+> (mudança no Caddyfile) e o `conferir.sh`. A pasta `/opt/modul` continua: o compose dela sobe os fronts (app,
+> `operacao.`, `console.`) e o `.env` dela guarda as chaves do backup.
+
 O passo a passo para o dono executar na VPS. A cópia dos dados (Postgres → DynamoDB, anexos → Garage) é do
 `cmd/migrar` e está em [`VIRADA-DADOS.md`](VIRADA-DADOS.md); aqui só se diz **onde** ela entra.
 
@@ -129,10 +138,8 @@ Aviso no ar, de preferência fora do horário comercial. Ordem:
    Antes de trocar ele confere que a API Go está saudável e alcançável pelo Caddy, que a única diferença no
    Caddyfile é `modul-backend:8081` → `modul-api:8081` nos três domínios (app, `operacao.`, `console.`) e que o
    Caddyfile novo passa no `caddy validate`. Depois recria o `modul-caddy` (1 a 2 s fora). O arquivo pronto é
-   [`deploy/caddy/caddy-go.yml`](../deploy/caddy/caddy-go.yml), uma sobreposição do compose do Java: o
+   `deploy/caddy/caddy-go.yml` (já removida), uma sobreposição do compose do Java: o
    `/opt/modul/docker-compose.prod.yml` **não é editado**.
-
-   > **VOLTAR ATRÁS:** [VPS] `bash /opt/modul-api/deploy/virada/VOLTAR-PARA-O-JAVA.sh`
 
 4. **Publicar o front** com as telas escondidas (deploy do `modul-frontend`, como sempre).
 5. **Conferir** — [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh` e o checklist acima, nas telas. Algo
@@ -178,51 +185,21 @@ Java** e para: nesse caso não há nada a voltar. Termina com `ok` e a lista dos
 4. [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh` e abrir no navegador o app, `operacao.`, `console.` e
    `recursos.`.
 
-> **VOLTAR ATRÁS (só se um site quebrou DEPOIS do `ok` do 06, nunca "por garantia"):**
-> [VPS] `bash /opt/modul-api/deploy/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar`
->
-> Tira o Caddy do Go e recria o do compose do Java como ele estava depois da virada (compose do Java +
-> `deploy/caddy/caddy-go.yml`, `/api` no Go). Não mexe na API, nos fronts, nos dados nem nos certificados. Sem o
-> `--confirmar` ele só explica e sai. Funciona enquanto o `/opt/modul` (compose e `.env` do Java) existir.
-
 **Depois do passo 6:**
 
 - Mudou o Caddyfile (em `configs: caddyfile` do compose deste repositório)? Copie a pasta `deploy/` e rode o mesmo
   [VPS] `bash /opt/modul-api/deploy/virada/06-caddy-para-o-modul-api.sh`: ele mostra o que muda, recria o Caddy e
   confere os sites antes e depois. Site de outro projeto (`/opt/caddy-sites`) continua sem recriar nada:
   [VPS] `docker exec modul-caddy caddy reload --config /etc/caddy/Caddyfile`.
-- Os comandos do Caddy no `/opt/modul` (`up -d caddy` do README-VPS do Java) e os scripts `04-caddy-para-o-go.sh` e
-  `VOLTAR-PARA-O-JAVA.sh` **param sem fazer nada** (o nome `modul-caddy` já está em uso / o script recusa e manda
-  para o `VOLTAR-CADDY-DO-JAVA.sh`). O site não cai por isso.
+- O `up -d caddy` do compose do `/opt/modul` para com "nome em uso": não use. O Caddy só se recria pelo `06`.
 - `docker logs modul-caddy` continua igual. O Caddy só sobe pelo nome (perfil `caddy` no compose): um `up -d` da
   pilha Go sem nome de serviço não mexe nele.
 
 ## Como voltar atrás
 
-> **VOLTAR PARA O JAVA:** [VPS] `bash /opt/modul-api/deploy/virada/VOLTAR-PARA-O-JAVA.sh`
->
-> Depois do passo 6 (Caddy no modul-api), rode antes o [VPS] `bash /opt/modul-api/deploy/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar`:
-> o `VOLTAR-PARA-O-JAVA.sh` recusa enquanto o Caddy for o deste repositório.
-
-Sobe o `modul-postgres` e o `modul-backend` (espera os dois saudáveis; se o Java não subir, **não** troca o Caddy),
-recria o `modul-caddy` sem a sobreposição (a `/api` volta para `modul-backend:8081`) e devolve o backup do Java ao
-cron. A pilha Go fica no ar, sem tráfego, com o que foi gravado nela (pare com [VPS] `docker stop modul-api`).
-Depois, reative o workflow "CI/CD" do `modul-backend`, se o tinha desligado, e publique o front anterior se as telas
-escondidas fizerem falta.
-
-**Atenção:** o que os usuários gravaram no Go depois da troca **não volta** para o Postgres (não há cópia de
-volta). Anote a hora da troca; se voltar, avise quem lançou algo nesse intervalo.
-
-O Java e o Postgres ficam **parados e intactos por 30 dias**. Não rode `docker compose ... down -v`, `docker volume
-prune` nem `docker system prune --volumes` nesse período. Depois dos 30 dias, com o Go estável, apagar o Java é uma
-decisão à parte (antes, guarde um último dump no cofre).
-
-**Cuidado com o Caddy (entre o passo 4 e o passo 6):** enquanto o Caddy for o do compose do Java, `docker compose -f
-docker-compose.prod.yml up -d caddy` em `/opt/modul` (como diz o README-VPS do Java) recria o Caddy **sem** a
-sobreposição e manda a `/api` para o Java parado (502). Para recriar o Caddy, use só o `04-caddy-para-o-go.sh`. E o
-`up -d caddy` sem `--force-recreate` **não** aplica mudança no Caddyfile embutido em `configs:` (o compose não recria o
-container por isso; visto no teste local). Depois do passo 6 isso acaba: o `up caddy` do Java para com "nome em uso"
-e o Caddy se recria só pelo `06-caddy-para-o-modul-api.sh`.
+Não há mais volta para o Java: ele foi apagado da VPS em 08/12/2026. Para voltar uma **versão** da API Go, rode o
+[VPS] `bash /opt/modul-api/deploy/virada/02-subir.sh <sha anterior>`; para dados, o backup diário
+(`deploy/backup/restaurar.sh`).
 
 ## O que muda para os usuários
 
