@@ -59,7 +59,7 @@ const (
 	errosNoResumo             = 5
 	maximoDoDetalhe           = 2000
 	retencaoDeDisparos        = 90
-	prefixoDoAssunto          = "[Modul Operação] "
+	prefixoDoAssunto          = "[ModulAI Operação] "
 )
 
 var regrasDeAlerta = []regraDeAlerta{
@@ -360,12 +360,12 @@ func htmlDoAlerta(a alerta, urlDoConsole string) string {
 	return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head><meta charset="UTF-8"></head>
-<body style="margin:0;padding:24px;background-color:#f8f8ec;font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#02416d;">
+<body style="margin:0;padding:24px;background-color:#F8FAFC;font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:#101828;">
   <div style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:12px;padding:24px;">
-    <p style="margin:0 0 4px 0;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#066699;">Console de Opera&ccedil;&atilde;o</p>
+    <p style="margin:0 0 4px 0;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#1D4ED8;">Console de Opera&ccedil;&atilde;o</p>
     <h1 style="margin:0 0 16px 0;font-size:20px;">` + escapeHTML.Replace(a.assunto) + `</h1>
     <ul style="margin:0 0 20px 0;padding-left:20px;font-size:14px;line-height:1.5;">` + linhas.String() + `</ul>
-    <a href="` + escapeHTML.Replace(urlDoConsole) + `" style="display:inline-block;background-color:#066699;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:14px;">Abrir o Console</a>
+    <a href="` + escapeHTML.Replace(urlDoConsole) + `" style="display:inline-block;background-color:#1D4ED8;color:#ffffff;text-decoration:none;padding:10px 16px;border-radius:8px;font-size:14px;">Abrir o Console</a>
   </div>
 </body>
 </html>

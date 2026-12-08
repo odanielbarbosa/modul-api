@@ -44,7 +44,7 @@ func (m *Modulo) emailNaFila(para, assunto, html string) (types.TransactWriteIte
 
 // Cadastro antigo (adm@domínio + senha provisória).
 func emailBoasVindas(login, senha, urlApp string) (string, string) {
-	return "Bem-vindo ao Modul — suas credenciais de acesso", fmt.Sprintf(modeloBoasVindas, login, senha, urlApp)
+	return "Bem-vindo ao ModulAI — suas credenciais de acesso", fmt.Sprintf(modeloBoasVindas, login, senha, urlApp)
 }
 
 // Cadastro novo: o gestor com o próprio e-mail, sem senha no e-mail.
@@ -55,21 +55,21 @@ func emailBoasVindasDoGestor(nome, login string, viaGoogle bool, urlApp string) 
 		comoEntrar = "Para entrar, use o bot&atilde;o <strong>Entrar com o Google</strong> com a conta <strong>" +
 			esc(login) + "</strong>."
 	}
-	return "Bem-vindo ao Modul — sua empresa foi criada",
+	return "Bem-vindo ao ModulAI — sua empresa foi criada",
 		fmt.Sprintf(modeloBoasVindasGestor, esc(nome), comoEntrar, esc(urlApp))
 }
 
 func emailRedefinicao(link string) (string, string) {
-	return "Modul — redefinição de senha", fmt.Sprintf(modeloRedefinicao, link)
+	return "ModulAI — redefinição de senha", fmt.Sprintf(modeloRedefinicao, link)
 }
 
 func emailAdministradorCriado(empresa, login, senha, urlApp string) (string, string) {
 	e := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace
-	return "Modul — seu acesso de administrador", fmt.Sprintf(modeloAdministrador, e(empresa), e(login), e(senha), e(urlApp))
+	return "ModulAI — seu acesso de administrador", fmt.Sprintf(modeloAdministrador, e(empresa), e(login), e(senha), e(urlApp))
 }
 
 func emailConfirmacao(nome, endereco, link string, dias int) (string, string) {
-	return "Modul — confirme o seu e-mail", layoutDoEmail("Confirme o seu e-mail &#9989;",
+	return "ModulAI — confirme o seu e-mail", layoutDoEmail("Confirme o seu e-mail &#9989;",
 		"Ol&aacute;, "+esc(nome)+"! Falta s&oacute; confirmar que <strong>"+esc(endereco)+
 			"</strong> &eacute; mesmo o seu e-mail.",
 		"O link vale por "+strconv.Itoa(dias)+" dias e pode ser usado uma vez. Depois de confirmar, voc&ecirc; "+
@@ -79,7 +79,7 @@ func emailConfirmacao(nome, endereco, link string, dias int) (string, string) {
 }
 
 func emailPedidoDeAcesso(nome, endereco, empresa, linkUsuarios string) (string, string) {
-	return "Modul — pedido de acesso à " + umaLinha(empresa), layoutDoEmail("Pedido de acesso &#128075;",
+	return "ModulAI — pedido de acesso à " + umaLinha(empresa), layoutDoEmail("Pedido de acesso &#128075;",
 		"<strong>"+esc(nome)+"</strong> ("+esc(endereco)+") pediu acesso &agrave; <strong>"+esc(empresa)+
 			"</strong> pelo link de convite.",
 		"Aprove ou recuse em <strong>Configura&ccedil;&otilde;es &rarr; Usu&aacute;rios</strong>. Ao aprovar, "+
@@ -98,14 +98,14 @@ func emailAprovado(nome, endereco, empresa, linkLogin, linkDefinirSenha string, 
 			"login). O seu login &eacute; <strong>" + esc(endereco) + "</strong>."
 		botao, link = "Definir minha senha", linkDefinirSenha
 	}
-	return "Modul — seu acesso à " + umaLinha(empresa) + " foi aprovado", layoutDoEmail("Acesso aprovado &#127881;",
+	return "ModulAI — seu acesso à " + umaLinha(empresa) + " foi aprovado", layoutDoEmail("Acesso aprovado &#127881;",
 		"Ol&aacute;, "+esc(nome)+"! O gestor da <strong>"+esc(empresa)+"</strong> aprovou o seu acesso ao Modul.",
 		comoEntrar, botao, link,
 		"Voc&ecirc; recebeu este e-mail porque pediu acesso a esta empresa no Modul.")
 }
 
 func emailRecusado(nome, empresa string) (string, string) {
-	return "Modul — pedido de acesso à " + umaLinha(empresa), layoutDoEmail("Pedido de acesso",
+	return "ModulAI — pedido de acesso à " + umaLinha(empresa), layoutDoEmail("Pedido de acesso",
 		"Ol&aacute;, "+esc(nome)+". O seu pedido de acesso &agrave; <strong>"+esc(empresa)+
 			"</strong> no Modul n&atilde;o foi aprovado.",
 		"Se acha que foi um engano, fale com o gestor da empresa.", "", "",
