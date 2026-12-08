@@ -35,6 +35,7 @@ func (vigente) Conferir(context.Context, auth.Usuario) (auth.Situacao, error) {
 type cenario struct {
 	h         http.Handler
 	token     string
+	colega    string // outro usuário da mesma empresa
 	execucoes *atomic.Int32
 	cliente   *dynamo.Cliente
 	relogio   *relogio.Fixo
@@ -51,7 +52,9 @@ func novoCenario(t *testing.T) *cenario {
 	if err != nil {
 		t.Fatal(err)
 	}
-	emitido, _ := emissor.Emitir(auth.DadosDoToken{UsuarioID: uuid.New(), EmpresaID: uuid.New()})
+	empresa := uuid.New()
+	emitido, _ := emissor.Emitir(auth.DadosDoToken{UsuarioID: uuid.New(), EmpresaID: empresa})
+	colega, _ := emissor.Emitir(auth.DadosDoToken{UsuarioID: uuid.New(), EmpresaID: empresa})
 	execucoes := new(atomic.Int32)
 	rota := web.Handler(func(w http.ResponseWriter, req *http.Request) error {
 		if req.URL.Path == "/tamanho" { // devolve quantos bytes do corpo chegaram à rota
@@ -87,7 +90,7 @@ func novoCenario(t *testing.T) *cenario {
 	})
 	h := web.Encadear(rota, web.RequestID, web.Recuperar, auth.Autenticar(emissor, vigente{}, nil),
 		idempotencia.Nova(c, r).Middleware)
-	return &cenario{h: h, token: emitido.Token, execucoes: execucoes, cliente: c, relogio: r}
+	return &cenario{h: h, token: emitido.Token, colega: colega.Token, execucoes: execucoes, cliente: c, relogio: r}
 }
 
 func (c *cenario) post(t *testing.T, chave, caminho, corpo string) *httptest.ResponseRecorder {
@@ -250,5 +253,24 @@ func TestCorpoGrandePassaInteiro(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &r)
 	if rec.Code != 200 || r.Bytes != tamanho {
 		t.Fatalf("status %d, chegaram %d de %d bytes", rec.Code, r.Bytes, tamanho)
+	}
+}
+
+// A chave é do usuário, não só da empresa: o colega com a mesma chave e o mesmo corpo roda a rota (e passa pela
+// autorização dela) em vez de receber a resposta guardada de outro.
+func TestMesmaChaveDeOutroUsuarioDaEmpresaNaoRepete(t *testing.T) {
+	c := novoCenario(t)
+	chave := uuid.NewString()
+	if rec := c.post(t, chave, "/coisas", `{}`); rec.Code != 201 {
+		t.Fatal(rec.Code)
+	}
+	dono := c.token
+	c.token = c.colega
+	if rec := c.post(t, chave, "/coisas", `{}`); rec.Code != 201 || c.execucoes.Load() != 2 {
+		t.Fatalf("colega: %d execuções %d", rec.Code, c.execucoes.Load())
+	}
+	c.token = dono
+	if rec := c.post(t, chave, "/coisas", `{}`); rec.Code != 201 || c.execucoes.Load() != 2 {
+		t.Fatalf("o dono repete: %d execuções %d", rec.Code, c.execucoes.Load())
 	}
 }

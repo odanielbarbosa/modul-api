@@ -109,6 +109,8 @@ type Config struct {
 //   - PedidosPorDia (MODUL_COGNITIVO_COTA_DIARIA, padrão 200): trava técnica por dia da empresa com a licença;
 //   - PedidosDeAjudaPorDia (MODUL_COGNITIVO_AJUDA_POR_DIA, padrão 20): cota diária da empresa sem a licença;
 //   - FranquiaPadraoPorMes (MODUL_COGNITIVO_FRANQUIA_PADRAO, padrão 150, pode ser 0): saldo da Lia por mês sem plano;
+//   - PedidosGlobaisPorDia (MODUL_COGNITIVO_TETO_DIARIO, padrão 3000, 0 = sem teto): pedidos por dia somando todas as
+//     empresas, contra o abuso de custo com empresas criadas em série;
 //   - preços para o custo estimado (MODUL_COGNITIVO_PRECO_ENTRADA_USD 0.30, MODUL_COGNITIVO_PRECO_SAIDA_USD 2.50,
 //     MODUL_COGNITIVO_COTACAO_DOLAR 5.40), decimais em texto;
 //   - Provedor (MODUL_COGNITIVO_PROVEDOR): gemini (padrão) ou deepseek; a chave do escolhido liga o assistente;
@@ -119,6 +121,7 @@ type Cognitivo struct {
 	PedidosPorDia        int
 	PedidosDeAjudaPorDia int
 	FranquiaPadraoPorMes int
+	PedidosGlobaisPorDia int
 	PrecoEntradaUSD      string
 	PrecoSaidaUSD        string
 	CotacaoDolar         string
@@ -299,6 +302,8 @@ func carregarCognitivo() (Cognitivo, error) {
 	c.PedidosDeAjudaPorDia, err = inteiro("MODUL_COGNITIVO_AJUDA_POR_DIA", 20)
 	erros = append(erros, err)
 	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_COGNITIVO_FRANQUIA_PADRAO", 150)
+	erros = append(erros, err)
+	c.PedidosGlobaisPorDia, err = inteiroOuZero("MODUL_COGNITIVO_TETO_DIARIO", 3000)
 	erros = append(erros, err)
 	c.PrecoEntradaUSD, err = decimal("MODUL_COGNITIVO_PRECO_ENTRADA_USD", "0.30", false)
 	erros = append(erros, err)

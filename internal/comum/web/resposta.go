@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"runtime/debug"
 	"strconv"
@@ -53,6 +54,20 @@ func LerJSON(r *http.Request, destino any) error {
 		return erros.Novo(erros.RequisicaoInvalida, "COMUM.REQUISICAO_INVALIDA", "O corpo da requisição não é um JSON válido.")
 	}
 	return Validar(destino)
+}
+
+// LerJSONDeSessao é o LerJSON das rotas públicas que abrem sessão (login, Google, cadastro, primeiro acesso): exige
+// Content-Type application/json. Um formulário de outro site só manda text/plain, urlencoded ou multipart sem
+// preflight de CORS; com corpo text/plain montado como JSON, ele faria a vítima entrar na conta do atacante (CSRF de
+// login, o cookie da sessão é gravado na navegação de nível superior). application/json exige o preflight, que o
+// CORS da API recusa para origem fora da lista.
+func LerJSONDeSessao(r *http.Request, destino any) error {
+	tipo, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || tipo != "application/json" {
+		return erros.Novo(erros.RequisicaoInvalida, "COMUM.REQUISICAO_INVALIDA",
+			"O corpo da requisição precisa ser JSON (Content-Type: application/json).")
+	}
+	return LerJSON(r, destino)
 }
 
 // Problema escreve uma resposta de erro.

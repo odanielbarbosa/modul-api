@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -126,7 +127,7 @@ func montar(t *testing.T, cfg Config) *ambiente {
 	a.base.com(Empresa{CNPJ: cnpj2, RazaoSocial: "ACME COMERCIO LTDA", UF: "SC", DataAbertura: "2026-06-01", Ativa: true})
 	a.base.com(Empresa{CNPJ: cnpj3, RazaoSocial: "=BAIXADA SA", UF: "PR", Ativa: false})
 	m := Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Base: a.base,
-		Usuarios: usuariosFalsos{a.usuarioA.String(): "Ana Souza"}, Auditoria: a.trilha}, cfg)
+		Usuarios: usuariosFalsos{a.usuarioA.String(): "Ana Souza"}, Auditoria: a.trilha, Limites: d.Limites}, cfg)
 	a.m = m
 	a.trilha.tabela = m.tabela
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, m)
@@ -546,4 +547,39 @@ func TestLimparEmpresa(t *testing.T) {
 		t.Fatalf("sobrou: %+v", pagina)
 	}
 	a.adicionar(a.a, cnpj1)
+}
+
+// cnpjValidoDe completa a base de 12 dígitos com os dois verificadores.
+func cnpjValidoDe(base string) string {
+	digito := func(s string, pesos []int) byte {
+		soma := 0
+		for i, p := range pesos {
+			soma += int(s[i]-'0') * p
+		}
+		if r := soma % 11; r >= 2 {
+			return byte('0' + 11 - r)
+		}
+		return '0'
+	}
+	s := base + string(digito(base, []int{5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2}))
+	return s + string(digito(s, []int{6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2}))
+}
+
+// Cada CNPJ novo consulta a base pública, que tem um teto por minuto de todas as empresas: uma empresa só não gasta
+// tudo. Passou do limite dela → 429; a outra empresa segue adicionando.
+func TestAdicionarLimitaConsultasPorEmpresa(t *testing.T) {
+	a := montar(t, Config{})
+	for i := range leadsPorMinutoPorEmpresa {
+		cnpj := cnpjValidoDe(fmt.Sprintf("%08d0001", 10000000+i))
+		a.erro(404, "LEADS.EMPRESA_NAO_ENCONTRADA", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj+`"}`)
+	}
+	a.erro(429, "COMUM.MUITAS_TENTATIVAS", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`)
+	if rec := a.chamar(a.b, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`); rec.Code != 201 {
+		t.Fatalf("outra empresa: %d %s", rec.Code, rec.Body.String())
+	}
+	a.relogio.Avancar(time.Minute)
+	a.a = a.token(a.usuarioA, a.empresaA, []string{AcessoVisualizar, AcessoEditar})
+	if rec := a.chamar(a.a, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`); rec.Code != 201 {
+		t.Fatalf("depois de um minuto: %d %s", rec.Code, rec.Body.String())
+	}
 }

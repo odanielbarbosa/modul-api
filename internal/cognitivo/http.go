@@ -187,6 +187,9 @@ func (m *Modulo) devolverTudo(ctx context.Context, e tenant.EmpresaID, hoje time
 	if err := m.devolverPedido(ctx, e, hoje); err != nil {
 		slog.WarnContext(ctx, "cognitivo: pedido não devolvido à cota", "erro", err.Error())
 	}
+	if err := m.devolverAoTeto(ctx, hoje); err != nil {
+		slog.WarnContext(ctx, "cognitivo: pedido não devolvido ao teto do dia", "erro", err.Error())
+	}
 	if g != nil {
 		if err := m.devolver(ctx, e, *g); err != nil {
 			slog.WarnContext(ctx, "cognitivo: pedido não devolvido ao saldo", "erro", err.Error())
@@ -194,16 +197,36 @@ func (m *Modulo) devolverTudo(ctx context.Context, e tenant.EmpresaID, hoje time
 	}
 }
 
+// reservarNoTeto conta o pedido no teto global do dia, depois da cota da empresa. Estourou → devolve a cota da
+// empresa e recusa: os limites por empresa não seguram quem cria muitas empresas em trial.
+func (m *Modulo) reservarNoTeto(ctx context.Context, e tenant.EmpresaID, hoje time.Time) error {
+	ok, err := m.reservarPedidoGlobal(ctx, hoje, m.cfg.PedidosGlobaisPorDia)
+	if err == nil && ok {
+		return nil
+	}
+	if errDev := m.devolverPedido(ctx, e, hoje); errDev != nil {
+		slog.WarnContext(ctx, "cognitivo: pedido não devolvido à cota", "erro", errDev.Error())
+	}
+	if err != nil {
+		return err
+	}
+	slog.WarnContext(ctx, "cognitivo: teto diário de pedidos ao provedor atingido", "teto", m.cfg.PedidosGlobaisPorDia)
+	return regra("TETO_DIARIO", "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo.")
+}
+
 // reservarCota reserva o pedido ANTES de chamar o provedor. Com a licença, o limite é a trava técnica; sem, a cota
-// da ajuda (menor).
+// da ajuda (menor). Depois, o teto global do dia (reservarNoTeto).
 func (m *Modulo) reservarCota(ctx context.Context, e tenant.EmpresaID, hoje time.Time, licenciado bool) error {
 	limite := m.cfg.PedidosDeAjudaPorDia
 	if licenciado {
 		limite = m.cfg.PedidosPorDia
 	}
 	ok, err := m.reservarPedido(ctx, e, hoje, limite)
-	if err != nil || ok {
+	if err != nil {
 		return err
+	}
+	if ok {
+		return m.reservarNoTeto(ctx, e, hoje)
 	}
 	if licenciado {
 		return regra("COTA_ESGOTADA", "A empresa já fez "+strconv.Itoa(limite)+

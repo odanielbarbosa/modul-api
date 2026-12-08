@@ -30,6 +30,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/limite"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
@@ -83,6 +84,9 @@ type Deps struct {
 	Base BaseDeEmpresas
 	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
 	Auditoria auditoriaapi.Trilha
+	// Limites conta os leads adicionados por empresa (a base pública tem um teto por minuto somado de todas as
+	// empresas: sem isto, uma só gastaria tudo). nil = sem limite (testes).
+	Limites *limite.Limites
 }
 
 // Config do módulo (modul.leads do Java).
@@ -108,6 +112,7 @@ type Modulo struct {
 	usuarios Usuarios
 	base     BaseDeEmpresas
 	trilha   auditoriaapi.Trilha
+	limites  *limite.Limites
 	cfg      Config
 }
 
@@ -135,7 +140,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 			d.Base = NovaMinhaReceita(cfg.URLDaFonte, cfg.ChamadasPorMinuto, d.Relogio)
 		}
 	}
-	m := &Modulo{licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, trilha: d.Auditoria, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
+	m := &Modulo{licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, trilha: d.Auditoria, limites: d.Limites, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
 	if d.Dynamo != nil {
 		m.tabela = d.Dynamo.Tabela(Tabela.Nome)
 	}

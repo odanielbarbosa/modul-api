@@ -36,6 +36,11 @@ if ! docker pull -q "$IMAGEM" > /dev/null; then
 		erro "não consegui baixar $IMAGEM (pacote privado? docs/VIRADA.md, Pré-requisitos)"
 	fi
 fi
+# A API agora fica só na rede da borda: com o Caddy que já manda a /api para o Go e ainda fora dela, subir a API
+# deixaria a /api sem destino. O 06 recria o Caddy nas duas redes (e cria a da borda) sem tirar a API do ar.
+if [ "$(destino_do_caddy)" = go ] && ! na_rede "$CADDY_CONTAINER" "$REDE_DA_BORDA"; then
+	erro "o Caddy ainda não está na rede $REDE_DA_BORDA: rode antes o bash $DIR_DEPLOY/virada/06-caddy-para-o-modul-api.sh e depois este de novo"
+fi
 compose_go up -d --wait --wait-timeout 180 dynamodb s3 api
 compose_go ps
 log "pilha Go no ar. O Caddy manda a /api para: $(destino_do_caddy)"

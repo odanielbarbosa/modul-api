@@ -209,7 +209,7 @@ func (m *Modulo) entrarComGoogle(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var pedido pedidoDoGoogle
-	if err := web.LerJSON(r, &pedido); err != nil {
+	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
 		return err
 	}
 	conta, err := m.google.verificar(ctx, pedido.Credencial)

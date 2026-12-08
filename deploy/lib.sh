@@ -92,6 +92,16 @@ esperar_saudavel() {
 	return 1
 }
 
+# Rede só do Caddy e da API (deploy/docker-compose.prod.yml, rede "borda"). A API saiu da modul_modul-net, onde
+# ficam também os containers dos outros projetos da VPS.
+# shellcheck disable=SC2034
+REDE_DA_BORDA=modul-api-borda
+
+# O container ($1) está na rede ($2)?
+na_rede() {
+	docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$1" 2> /dev/null | grep -qw -- "$2"
+}
+
 # Para onde o Caddy manda a /api hoje: "go", "java" ou "?".
 destino_do_caddy() {
 	local cfg

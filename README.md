@@ -86,6 +86,7 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_COGNITIVO_GEMINI_URL` | https://generativelanguage.googleapis.com/v1beta | base da API do Gemini |
 | `MODUL_COGNITIVO_DEEPSEEK_MODELO` / `MODUL_COGNITIVO_DEEPSEEK_URL` | deepseek-chat / https://api.deepseek.com | modelo e base da DeepSeek |
 | `MODUL_COGNITIVO_COTA_DIARIA` / `MODUL_COGNITIVO_AJUDA_POR_DIA` | 200 / 20 | pedidos à Lia por dia e empresa, com e sem a licença |
+| `MODUL_COGNITIVO_TETO_DIARIO` | 3000 | pedidos à Lia por dia somando todas as empresas (0 = sem teto); estourou, 422 `COGNITIVO.TETO_DIARIO` até o dia virar |
 | `MODUL_COGNITIVO_FRANQUIA_PADRAO` | 150 | saldo da Lia por mês da empresa cujo plano não diz |
 | `MODUL_COGNITIVO_PRECO_ENTRADA_USD` / `MODUL_COGNITIVO_PRECO_SAIDA_USD` / `MODUL_COGNITIVO_COTACAO_DOLAR` | 0.30 / 2.50 / 5.40 | preço por milhão de tokens e cotação, para o custo estimado |
 

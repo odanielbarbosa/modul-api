@@ -3,6 +3,7 @@ package plataforma
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,6 +54,7 @@ func montar(t *testing.T) *ambiente {
 
 type pedido struct {
 	metodo, caminho, corpo, token, cookie string
+	remoto                                string // endereço de origem (vazio = 203.0.113.7)
 	cabecalhos                            map[string]string
 }
 
@@ -60,6 +62,9 @@ func (a *ambiente) chamar(p pedido) *httptest.ResponseRecorder {
 	a.t.Helper()
 	req := httptest.NewRequest(p.metodo, p.caminho, strings.NewReader(p.corpo))
 	req.RemoteAddr = "203.0.113.7:5000"
+	if p.remoto != "" {
+		req.RemoteAddr = p.remoto + ":5000"
+	}
 	if p.corpo != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -353,6 +358,27 @@ func TestLimiteDeSenhasErradasPorEmail(t *testing.T) {
 	}
 	// Acerto não conta: depois da janela, entra.
 	a.relogio.Avancar(16 * time.Minute)
+	a.entrar("op@modul.com.br", "senha-forte-1")
+}
+
+// Ataque distribuído: cada IP erra uma vez. Passado o balde do e-mail (10), IPs sem falhas ainda tentam, até o teto
+// por e-mail (30 por hora); depois, nem o dono entra até a hora virar.
+func TestLoginSobAtaqueDistribuidoTemTetoPorEmail(t *testing.T) {
+	a := montar(t)
+	a.setup()
+	errar := func(i int) *httptest.ResponseRecorder {
+		return a.chamar(pedido{metodo: "POST", caminho: "/auth/login", remoto: fmt.Sprintf("198.51.100.%d", i),
+			corpo: `{"email":"op@modul.com.br","senha":"errada"}`})
+	}
+	for i := 1; i <= 40; i++ {
+		if rec := errar(i); rec.Code != 401 {
+			t.Fatalf("tentativa %d: %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := errar(41); rec.Code != 429 || codigo(t, rec) != "COMUM.MUITAS_TENTATIVAS" {
+		t.Fatalf("depois do teto: %d %s", rec.Code, rec.Body.String())
+	}
+	a.relogio.Avancar(time.Hour)
 	a.entrar("op@modul.com.br", "senha-forte-1")
 }
 

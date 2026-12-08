@@ -96,6 +96,49 @@ func (m *Modulo) devolverPedido(ctx context.Context, e tenant.EmpresaID, dia tim
 	return err
 }
 
+// tipoDoTeto: o item global (fora de qualquer empresa) que conta os pedidos de todas as empresas no dia.
+const tipoDoTeto = "COGNITIVO_TETO"
+
+func chaveDoTeto(dia time.Time) map[string]types.AttributeValue {
+	return map[string]types.AttributeValue{dynamo.PK: s(dynamo.Global(tipoDoTeto, dia.Format(formatoDeDia))), dynamo.SK: s(tipoDoTeto)}
+}
+
+// reservarPedidoGlobal conta 1 pedido no teto do dia se ainda cabe; teto 0 = sem teto (sempre cabe, nada é gravado).
+func (m *Modulo) reservarPedidoGlobal(ctx context.Context, dia time.Time, teto int) (bool, error) {
+	if teto <= 0 {
+		return true, nil
+	}
+	_, err := m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(m.tabela), Key: chaveDoTeto(dia),
+		UpdateExpression:    aws.String("SET " + dynamo.ExpiraEm + " = :expira ADD pedidos :um"),
+		ConditionExpression: aws.String("attribute_not_exists(pedidos) OR pedidos < :teto"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":um": n(1), ":teto": n(int64(teto)), ":expira": n(dia.AddDate(0, 0, 7).Unix()),
+		},
+	})
+	if dynamo.CondicaoFalhou(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// devolverAoTeto tira 1 pedido do teto do dia (o provedor não respondeu); sem teto, não há o que devolver.
+func (m *Modulo) devolverAoTeto(ctx context.Context, dia time.Time) error {
+	if m.cfg.PedidosGlobaisPorDia <= 0 {
+		return nil
+	}
+	_, err := m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
+		TableName: aws.String(m.tabela), Key: chaveDoTeto(dia),
+		UpdateExpression:          aws.String("ADD pedidos :menosUm"),
+		ConditionExpression:       aws.String("pedidos > :zero"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":menosUm": n(-1), ":zero": n(0)},
+	})
+	if dynamo.CondicaoFalhou(err) {
+		return nil
+	}
+	return err
+}
+
 // somarTokens soma os tokens do pedido no dia.
 func (m *Modulo) somarTokens(ctx context.Context, e tenant.EmpresaID, dia time.Time, entrada, saida int64) error {
 	set, valores := chavesDoUso(e, dia)

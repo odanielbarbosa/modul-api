@@ -115,7 +115,7 @@ func rodar() error {
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modLeads := leads.Novo(leads.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma},
-		Auditoria: modAuditoria,
+		Auditoria: modAuditoria, Limites: deps.Limites,
 	}, leads.Config{
 		Fonte: cfg.FonteDosLeads, URLDaFonte: cfg.URLDaFonteDosLeads, ChamadasPorMinuto: cfg.ChamadasPorMinutoDosLeads,
 		BuscasPorDia: cfg.CotaDiariaDosLeads,
@@ -141,7 +141,7 @@ func rodar() error {
 		Interpretador: interpretador,
 	}, cognitivo.Config{
 		PedidosPorDia: cc.PedidosPorDia, PedidosDeAjudaPorDia: cc.PedidosDeAjudaPorDia, TamanhoMaximoDoTexto: 1000,
-		FranquiaPadraoPorMes: cc.FranquiaPadraoPorMes,
+		FranquiaPadraoPorMes: cc.FranquiaPadraoPorMes, PedidosGlobaisPorDia: cc.PedidosGlobaisPorDia,
 		Precos: cognitivo.Precos{EntradaPorMilhaoUSD: cc.PrecoEntradaUSD, SaidaPorMilhaoUSD: cc.PrecoSaidaUSD,
 			CotacaoDolar: cc.CotacaoDolar},
 	})
