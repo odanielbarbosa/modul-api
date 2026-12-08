@@ -381,7 +381,7 @@ Um por vez, em Go:
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
 2. ~~**Console de operação** (`/operacao/*`, 27 rotas)~~ (feito: `internal/operacao`, ver "Console de Operação" abaixo) e ~~**atividade** (`/atividade/*`)~~ (feito: `internal/atividade` e a trilha em `internal/auditoria`, gravada pelos módulos na mesma transação da mudança; acessos e erros vêm do Console pela `internal/operacao/api`; a trilha antiga do Postgres não é copiada).
 3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
-4. ~~`POST /erros-front`, `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente`; `POST /operacao/backups`~~ (feito junto com o Console). Falta o `deploy/backup/backup.sh` do Go chamar o `POST /operacao/backups`: hoje ele só grava o resumo local, com `tipo` `backup-go`, que a rota recusa (mandar `backup`).
+4. ~~`POST /erros-front`, `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente`; `POST /operacao/backups`~~ (feito junto com o Console). O backup e o teste de restauração do Go notificam a rota (`tipo` `backup`/`restore`).
 5. **Caddy neste repositório**: serviço `caddy` (perfil `caddy`) do `deploy/docker-compose.prod.yml`, mesmos volumes de certificado, troca pelo `deploy/virada/06-caddy-para-o-modul-api.sh` e volta pelo `VOLTAR-CADDY-DO-JAVA.sh --confirmar` (`docs/VIRADA.md`, passo 6; falta rodar na VPS).
 6. ~~**Estoque** (`/gestao-estoque/*`)~~ (feito: `internal/estoque`, notas abaixo).
 
