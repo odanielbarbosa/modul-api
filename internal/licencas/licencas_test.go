@@ -63,6 +63,7 @@ type ambiente struct {
 	operador string
 	membroA  string
 	membroB  string
+	trilha   *trilhaFalsa
 }
 
 func montar(t *testing.T, desligadosPorAmbiente ...string) *ambiente {
@@ -75,7 +76,9 @@ func montar(t *testing.T, desligadosPorAmbiente ...string) *ambiente {
 	c := dynamotest.Cliente(t, app.Tabelas(&Modulo{})...)
 	a := &ambiente{t: t, relogio: r, emissor: emissor, empresaA: uuid.New(), empresaB: uuid.New(), inativa: uuid.New()}
 	empresas := empresasFalsas{a.empresaA.String(): true, a.empresaB.String(): true}
-	m, err := Novo(Deps{Dynamo: c, Relogio: r, Empresas: empresas}, Config{DesligadosPorAmbiente: desligadosPorAmbiente})
+	a.trilha = &trilhaFalsa{tabela: c.Tabela(Tabela.Nome)}
+	m, err := Novo(Deps{Dynamo: c, Relogio: r, Empresas: empresas, Auditoria: a.trilha},
+		Config{DesligadosPorAmbiente: desligadosPorAmbiente})
 	if err != nil {
 		t.Fatal(err)
 	}

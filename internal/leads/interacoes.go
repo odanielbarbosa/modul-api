@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -182,13 +183,13 @@ func (m *Modulo) registrarInteracao(w http.ResponseWriter, r *http.Request) erro
 		}
 	}
 	t := m.novaTransacao()
-	lida := l.Versao
+	antes := l
 	if l.atualizarFunil(etapa, corpo.ProximoContato) {
-		if err := m.salvarLead(t, e, lida, &l); err != nil {
+		if err := m.salvarLead(ctx, t, e, antes, &l); err != nil {
 			return err
 		}
 	} else {
-		cond, valores := versaoIgual(lida)
+		cond, valores := versaoIgual(antes.Versao)
 		t.conferir(m.chave(e, skLead(id)), cond, valores)
 	}
 	item, err := m.item(e, skInteracao(id, i.ID), i)
@@ -196,6 +197,10 @@ func (m *Modulo) registrarInteracao(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	t.gravar(item, naoExiste, nil)
+	if err := m.auditar(ctx, t, e, entidadeInteracao, i.ID, auditoriaapi.Criou,
+		auditoriaapi.Criacao(i.naTrilha())); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			// O lead mudou (ou foi excluído) entre a leitura e a gravação.
@@ -246,9 +251,22 @@ func (m *Modulo) excluirInteracao(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	ctx, e := r.Context(), empresa(r)
+	var i Interacao
+	ok, err := m.obter(ctx, e, skInteracao(id, interacao), &i)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return erroInteracaoNaoEncontrada(interacao)
+	}
 	t := m.novaTransacao()
-	t.excluir(m.chave(empresa(r), skInteracao(id, interacao)), existe, nil)
-	if err := m.executar(r.Context(), t); err != nil {
+	t.excluir(m.chave(e, skInteracao(id, interacao)), existe, nil)
+	if err := m.auditar(ctx, t, e, entidadeInteracao, i.ID, auditoriaapi.Excluiu,
+		auditoriaapi.Exclusao(i.naTrilha())); err != nil {
+		return err
+	}
+	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			return erroInteracaoNaoEncontrada(interacao)
 		}

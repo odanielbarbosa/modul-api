@@ -10,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
@@ -63,15 +64,15 @@ func (m *Modulo) novaAlteracao(antes, depois Contrato, tipo string, data Data, d
 	}
 }
 
-// gravarAlteracao põe a alteração na transação da mudança do contrato.
-func (m *Modulo) gravarAlteracao(e tenant.EmpresaID, a Alteracao) func(*transacao) error {
+// gravarAlteracao põe a alteração (e o registro dela na trilha) na transação da mudança do contrato.
+func (m *Modulo) gravarAlteracao(ctx context.Context, e tenant.EmpresaID, a Alteracao) func(*transacao) error {
 	return func(t *transacao) error {
 		item, err := m.item(e, skAlteracao(a.ContratoID, a.CriadoEm, a.ID), a, nil)
 		if err != nil {
 			return err
 		}
 		t.gravar(item, naoExiste, nil)
-		return nil
+		return m.auditar(ctx, t, e, entidadeAlteracao, a.ID, auditoriaapi.Criou, auditoriaapi.Criacao(a.naTrilha()))
 	}
 }
 
@@ -189,7 +190,7 @@ func (m *Modulo) aditivo(w http.ResponseWriter, r *http.Request) error {
 		data = m.hoje()
 	}
 	a := m.novaAlteracao(antes, depois, Aditivo, data, corpo.Descricao, nil, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(e, a)); err != nil {
+	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)
@@ -318,7 +319,7 @@ func (m *Modulo) reajustar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	a := m.novaAlteracao(antes, depois, Reajuste, dataBase, descricao, &p, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(e, a)); err != nil {
+	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)

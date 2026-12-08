@@ -121,6 +121,20 @@ func TestAnexos(t *testing.T) {
 
 	// excluir o anexo; depois excluir o contrato leva os anexos e os arquivos junto
 	a.ok(204, a.a, "DELETE", caminho+"/"+id, "", nil)
+	var criou, excluiu registroLido
+	for _, r := range a.trilha.registros(t) {
+		if r.Entidade == "anexo" && r.EntidadeID == id {
+			if r.Acao == "CRIOU" {
+				criou = r
+			} else {
+				excluiu = r
+			}
+		}
+	}
+	if criou.valor("nomeArquivo") != "<nil> → contrato assinado.pdf" || criou.valor("contratoId") != "<nil> → "+c.ID ||
+		excluiu.Acao != "EXCLUIU" || excluiu.valor("sha256") != hexSha(pdf)+" → <nil>" || excluiu.UsuarioID != a.usuarioA {
+		t.Fatalf("trilha do anexo: %+v %+v", criou, excluiu)
+	}
 	if p := a.erro(404, "CONTRATOS.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, ""); p.Detail != "Anexo "+id+" não existe." {
 		t.Fatalf("anexo excluído: %q", p.Detail)
 	}

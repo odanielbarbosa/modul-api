@@ -544,7 +544,11 @@ func (m *Modulo) gravarDecisao(ctx context.Context, u Usuario, extras []types.Tr
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, nil, &u))
+	if err != nil {
+		return err
+	}
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(itens, extras...), trilha...)})
 	switch indiceRecusado(err) {
 	case -1:
 		return err

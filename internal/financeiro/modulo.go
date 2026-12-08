@@ -31,6 +31,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
@@ -106,6 +107,8 @@ type Deps struct {
 	Licencas Licencas
 	Usuarios Usuarios
 	Correio  Correio
+	// Auditoria grava a trilha de auditoria na transação de cada mudança; nil = auditoriaapi.Desligada.
+	Auditoria auditoriaapi.Trilha
 }
 
 // Config do módulo.
@@ -125,6 +128,7 @@ type Modulo struct {
 	licencas Licencas
 	usuarios Usuarios
 	correio  Correio
+	trilha   auditoriaapi.Trilha
 	cfg      Config
 }
 
@@ -133,12 +137,16 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Licencas == nil {
 		d.Licencas = LiberaTudo{}
 	}
+	if d.Auditoria == nil {
+		d.Auditoria = auditoriaapi.Desligada{}
+	}
 	if d.Usuarios == nil {
 		d.Usuarios = SemUsuarios{}
 	}
 	m := &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
-		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, cfg: cfg,
+		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, trilha: d.Auditoria,
+		cfg: cfg,
 	}
 	if d.Fila != nil {
 		m.registrarTratadores(d.Fila)

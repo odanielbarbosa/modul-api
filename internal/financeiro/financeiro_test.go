@@ -61,6 +61,7 @@ type ambiente struct {
 	usuarios usuariosFixos
 	correio  *correioDeTeste
 	emissor  *auth.Emissor
+	trilha   *trilhaDeTeste
 	// tokens: A e B são duas empresas com acesso total; leitor (empresa A) só visualiza.
 	a, b, leitor string
 	empresaA     uuid.UUID
@@ -74,12 +75,12 @@ func montar(t *testing.T, arqs arquivos.Arquivos) *ambiente {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := dynamotest.Cliente(t, app.Tabelas(&Modulo{})...)
+	c := dynamotest.Cliente(t, append(app.Tabelas(&Modulo{}), tabelaDaTrilha)...)
 	d := app.NovasDeps(c, r, emissor)
 	a := &ambiente{t: t, fila: d.Fila, relogio: r, licenca: &licencaFixa{ok: true}, usuarios: usuariosFixos{},
-		correio: &correioDeTeste{}, emissor: emissor, empresaA: uuid.New(), usuarioA: uuid.New()}
+		correio: &correioDeTeste{}, emissor: emissor, empresaA: uuid.New(), usuarioA: uuid.New(), trilha: novaTrilhaDeTeste(t, c)}
 	a.m = Novo(Deps{Dynamo: c, Relogio: r, Fila: d.Fila, Travas: d.Travas, Arquivos: arqs, Licencas: a.licenca,
-		Usuarios: a.usuarios, Correio: a.correio}, Config{URLDoApp: "https://app.modul.com.br/"})
+		Usuarios: a.usuarios, Correio: a.correio, Auditoria: a.trilha}, Config{URLDoApp: "https://app.modul.com.br/"})
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, a.m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
 	a.a = a.token(a.usuarioA, a.empresaA, todos)

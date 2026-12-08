@@ -489,7 +489,12 @@ func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.Emp
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(daEmpresa, doAdmin...), licencas...)})
+	trilha, err := m.itensDaTrilha(m.registroDaEmpresa(ctx, nil, &e), m.registroDoUsuario(ctx, nil, &admin))
+	if err != nil {
+		return err
+	}
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: append(append(append(daEmpresa, doAdmin...), licencas...), trilha...)})
 	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do administrador.
 	switch indiceRecusado(err) {
 	case -1:

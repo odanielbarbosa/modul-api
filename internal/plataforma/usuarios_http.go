@@ -241,7 +241,11 @@ func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...typ
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, nil, &u))
+	if err != nil {
+		return err
+	}
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(itens, extras...), trilha...)})
 	if i := indiceRecusado(err); i == 0 || i == 1 {
 		return errUsuarioJaExisteCom(u.Email)
 	}

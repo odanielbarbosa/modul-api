@@ -349,6 +349,9 @@ func (m *Modulo) criarObra(w http.ResponseWriter, r *http.Request) error {
 	t := m.novaTransacao()
 	t.gravar(item, naoExiste, nil)
 	t.gravar(nome, naoExiste, nil)
+	if err := m.auditar(ctx, t, e, entObra, o.ID, nil, camposDaObra(o)); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			return erroObraJaExiste(o.Nome)
@@ -406,6 +409,9 @@ func (m *Modulo) editarObra(w http.ResponseWriter, r *http.Request) error {
 		}
 		t.gravar(nome, naoExiste, nil)
 	}
+	if err := m.auditar(ctx, t, e, entObra, id, camposDaObra(atual), camposDaObra(nova)); err != nil {
+		return err
+	}
 	if nova.Nome != atual.Nome {
 		if err := t.mensagem(m.fila, msgObraRenomeada, renomeado{EmpresaID: e.String(), ID: id, Nome: nova.Nome}); err != nil {
 			return err
@@ -452,6 +458,10 @@ func (m *Modulo) excluirObra(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		t.excluir(m.chave(e, k.SK), "")
+	}
+	// só a obra vai para a trilha: o orçamento sai junto, como a exclusão em cascata do banco no Java (sem trilha)
+	if err := m.auditar(ctx, t, e, entObra, o.ID, camposDaObra(o), nil); err != nil {
+		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
 		return err
@@ -662,6 +672,10 @@ func (m *Modulo) definirOrcamento(w http.ResponseWriter, r *http.Request) error 
 		}
 		orc.Itens = append(orc.Itens, ItemDoOrcamento{CategoriaID: c.ID, Categoria: c.Nome, Valor: it.Valor.centavos})
 	}
+	anterior, err := m.orcamento(ctx, e, id)
+	if err != nil {
+		return err
+	}
 	t := m.novaTransacao()
 	// a obra ainda existe (uma exclusão no meio não deixa orçamento órfão)
 	t.conferir(m.chave(e, skObra(id)), "attribute_exists(PK)")
@@ -673,6 +687,9 @@ func (m *Modulo) definirOrcamento(w http.ResponseWriter, r *http.Request) error 
 			return err
 		}
 		t.gravar(item, "", nil)
+	}
+	if err := m.auditarTodos(t, m.registrosDoOrcamento(ctx, e, id, anterior.Itens, orc.Itens)...); err != nil {
+		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
