@@ -93,8 +93,10 @@ type Config struct {
 	CotaDiariaDosLeads        int
 
 	// Console de Operação (modul.operacao do Java): BACKUP_NOTIFICAR_TOKEN autentica o POST /operacao/backups do
-	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta (vazio =
-	// MODUL_APP_URL + /operacao); MODUL_LOGS_NO_CONSOLE (padrão true) manda as linhas de log para a aba Logs.
+	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta, as telas do
+	// console no modul-operacao (em prod, https://<OPERACAO_DOMAIN>/console, posto pelo compose; obrigatória em prod;
+	// vazia em dev = http://localhost:4300/console, o ng serve do modul-operacao); MODUL_LOGS_NO_CONSOLE (padrão true)
+	// manda as linhas de log para a aba Logs.
 	TokenDeBackup string
 	URLDoConsole  string
 	LogsNoConsole bool
@@ -132,6 +134,9 @@ type Cognitivo struct {
 
 // Dev diz se é o ambiente de desenvolvimento.
 func (c Config) Dev() bool { return c.Ambiente == "dev" }
+
+// urlDoConsoleEmDev: as telas do console no modul-operacao rodando no ng serve (porta 4300).
+const urlDoConsoleEmDev = "http://localhost:4300/console"
 
 // Carregar lê e confere a configuração.
 func Carregar() (Config, error) {
@@ -199,8 +204,12 @@ func Carregar() (Config, error) {
 
 	c.TokenDeBackup = os.Getenv("BACKUP_NOTIFICAR_TOKEN")
 	c.URLDoConsole = strings.TrimRight(texto("MODUL_CONSOLE_URL", ""), "/")
-	if c.URLDoConsole == "" {
-		c.URLDoConsole = c.URLDoApp + "/operacao"
+	if c.URLDoConsole == "" && c.Ambiente == "dev" {
+		c.URLDoConsole = urlDoConsoleEmDev
+	}
+	if c.Ambiente == "prod" && c.URLDoConsole == "" {
+		erros = append(erros, errors.New("MODUL_CONSOLE_URL é obrigatória em prod (link dos e-mails de alerta: "+
+			"https://<OPERACAO_DOMAIN>/console)"))
 	}
 	c.LogsNoConsole, err = booleano("MODUL_LOGS_NO_CONSOLE", true)
 	erros = append(erros, err)

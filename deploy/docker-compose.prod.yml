@@ -102,8 +102,9 @@ services:
       MODUL_S3_ENDPOINT: http://s3:3900
       MODUL_S3_CHAVE: ${MODUL_S3_CHAVE}
       MODUL_S3_SEGREDO: ${MODUL_S3_SEGREDO}
-      # Os três fronts, cada um com a /api no próprio domínio (como no Java).
-      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modulai.com.br},https://${CONSOLE_DOMAIN:-console.modulai.com.br}
+      # Os dois fronts (app e operacao., que tem também as telas do console em /console), cada um com a /api no
+      # próprio domínio. O console. só redireciona para operacao./console: não chama a API.
+      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}
       MODUL_APP_URL: https://${DOMAIN}
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
@@ -127,9 +128,10 @@ services:
       MODUL_COGNITIVO_PRECO_ENTRADA_USD: ${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}
       MODUL_COGNITIVO_PRECO_SAIDA_USD: ${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}
       # Console de Operação: o token do POST /operacao/backups (vazio = endpoint desligado, 404), o link dos e-mails
-      # de alerta (vazio = MODUL_APP_URL + /operacao) e as linhas de log na aba Logs (padrão ligado).
+      # de alerta (padrão: as telas do console no modul-operacao, https://<OPERACAO_DOMAIN>/console) e as linhas de
+      # log na aba Logs (padrão ligado).
       BACKUP_NOTIFICAR_TOKEN: ${BACKUP_NOTIFICAR_TOKEN:-}
-      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${CONSOLE_DOMAIN:-console.modulai.com.br}}
+      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console}
       MODUL_LOGS_NO_CONSOLE: ${MODUL_LOGS_NO_CONSOLE:-true}
     healthcheck:
       # /saude/pronto (confere o DynamoDB) pela porta de gestão, de dentro do container (imagem sem shell).
@@ -145,9 +147,10 @@ services:
         aliases: [modul-api]
 
   # Proxy/HTTPS do ModulAI: o ÚNICO nas portas 80/443 da VPS (veio do compose do Java; docs/VIRADA.md, "Caddy no
-  # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN}, ${CONSOLE_DOMAIN} e
-  # ${RECURSOS_DOMAIN}; /api/* vai para a API sem o prefixo, o resto para o front de cada domínio. Os certificados e o
-  # estado ficam nos MESMOS volumes do Caddy do Java (modul_caddy-data e modul_caddy-config): nada é reemitido.
+  # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN} e ${CONSOLE_DOMAIN} (este
+  # só redireciona para ${OPERACAO_DOMAIN}/console); /api/* vai para a API sem o prefixo, o resto para o front de cada
+  # domínio. Os certificados e o estado ficam nos MESMOS volumes do Caddy do Java (modul_caddy-data e
+  # modul_caddy-config): nada é reemitido.
   # Mesmo nome de container (modul-caddy): os scripts e o "docker logs modul-caddy" continuam valendo, e um "up caddy"
   # esquecido no compose do Java falha (nome em uso) em vez de roubar as portas.
   caddy:
@@ -184,8 +187,8 @@ networks:
   interna:
     name: modul-api-interna
     internal: true
-  # A rede do Caddy, onde estão a API, os fronts (modul-frontend, modul-operacao, modul-console, ainda no compose do
-  # Java), o Beszel (/opt/modul-recursos) e os sites de /opt/caddy-sites: todos a acham pelo nome modul_modul-net.
+  # A rede do Caddy, onde estão a API, os fronts (modul-frontend, modul-operacao) e os sites de /opt/caddy-sites:
+  # todos a acham pelo nome modul_modul-net.
   # Externa: este compose nunca a cria nem a apaga, e um "down" do projeto do Java não a remove enquanto o Caddy e a
   # API estiverem nela. Nasceu do compose do Java; se um dia faltar: docker network create modul_modul-net.
   caddy:
@@ -222,14 +225,14 @@ configs:
       s3_region = "sa-east-1"
       api_bind_addr = "[::]:3900"
 
-  # O Caddyfile do Caddy acima: o mesmo do compose do Java depois da virada (/api dos três domínios para
-  # modul-api:8081), conferido pelo 06-caddy-para-o-modul-api.sh, que compara o "caddy adapt" deste com o do Caddy no
-  # ar antes de trocar. O compose troca ${DOMAIN} (e OPERACAO_DOMAIN, CONSOLE_DOMAIN, RECURSOS_DOMAIN, com os padrões
-  # operacao./console./recursos.modulai.com.br) pelo valor do /opt/modul-api/.env.
+  # O Caddyfile do Caddy acima (/api do app e da operacao. para modul-api:8081; console. só redireciona para
+  # operacao./console). O 06-caddy-para-o-modul-api.sh mostra o diff do "caddy adapt" deste com o do Caddy no ar antes
+  # de recriar. O compose troca ${DOMAIN} (e OPERACAO_DOMAIN, CONSOLE_DOMAIN, com os padrões
+  # operacao./console.modulai.com.br) pelo valor do /opt/modul-api/.env.
   # Corpo da /api limitado a 12 MB (acima disso, 413 já no Caddy): cabe o PDF de 10 MiB da Gestão de Contratos e corta
   # corpo JSON gigante antes de ocupar a memória da API.
   # Os cabeçalhos de segurança das páginas (CSP, X-Frame-Options, nosniff, Referrer-Policy) são do nginx de cada front;
-  # aqui só o HSTS, o -Server e, no Beszel (que não tem nginx nosso), o X-Frame-Options.
+  # aqui só o HSTS e o -Server.
   # Mudou o Caddyfile? Só vale com o container recriado: bash /opt/modul-api/deploy/virada/06-caddy-para-o-modul-api.sh
   caddyfile:
     content: |
@@ -270,41 +273,16 @@ configs:
       	}
       }
 
-      # Console técnico (modul-console): a mesma /api, no próprio domínio, com a sessão própria (como a gestão).
+      # Antigo domínio do console técnico: as telas agora são do modul-operacao, em /console. Aqui só o redirecionamento
+      # permanente (308, mantém método e corpo), com o caminho e a query:
+      # console.<dominio>/x?y → operacao.<dominio>/console/x?y.
+      # Nada de /api nem de front neste domínio.
       ${CONSOLE_DOMAIN:-console.modulai.com.br} {
-      	encode zstd gzip
       	header {
       		Strict-Transport-Security "max-age=31536000; includeSubDomains"
       		-Server
       	}
-      	handle_path /api/* {
-      		request_body {
-      			max_size 12MB
-      		}
-      		reverse_proxy modul-api:8081
-      	}
-      	handle {
-      		reverse_proxy modul-console:80
-      	}
-      }
-
-      # Recursos da VPS (Beszel, pasta recursos/ do modul-console, compose próprio em /opt/modul-recursos na rede
-      # modul_modul-net): CPU, memória, disco, rede e cada container. Login do próprio Beszel. Sem ele no ar, 502.
-      ${RECURSOS_DOMAIN:-recursos.modulai.com.br} {
-      	encode zstd gzip
-      	header {
-      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-      		X-Frame-Options "DENY"
-      		-Server
-      	}
-      	request_body {
-      		max_size 10MB
-      	}
-      	reverse_proxy modul-beszel:8090 {
-      		transport http {
-      			read_timeout 360s
-      		}
-      	}
+      	redir https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console{uri} 308
       }
 
       # Sites dos outros projetos da VPS (pasta /opt/caddy-sites, ver o volume do serviço caddy). Pasta vazia: nada muda

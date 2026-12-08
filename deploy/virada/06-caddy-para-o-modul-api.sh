@@ -12,12 +12,19 @@
 #   - o Caddyfile novo passa no "caddy validate" e dá EXATAMENTE a mesma configuração do Caddy no ar (compara o
 #     "caddy adapt" dos dois: só comentários podem mudar).
 # Na troca, o Caddy do Java é parado e guardado como modul-caddy-java e o novo sobe no lugar: poucos segundos fora do ar.
-# Depois, cada site (app, /api, operacao., console., recursos. e o http→https) tem de responder igual ao que respondia
-# antes, com o mesmo resultado de certificado; se não, o script devolve SOZINHO o Caddy do Java (o mesmo container que
-# estava no ar) e para. Deu certo: o container guardado é apagado (só o container; volumes e certificados ficam).
+# Depois, cada site (app, /api, operacao. e o http→https) tem de responder igual ao que respondia antes, com o mesmo
+# resultado de certificado e o mesmo destino de redirecionamento; se não, o script devolve SOZINHO o Caddy do Java (o
+# mesmo container que estava no ar) e para. Deu certo: o container guardado é apagado (só o container; volumes e
+# certificados ficam).
+#
+# A exceção é o console.: ele não precisa responder igual a antes, e sim como o Caddyfile deste repositório manda
+# (308 com certificado válido para https://<OPERACAO_DOMAIN>/console/). Na primeira vez depois da mudança ele sai de
+# 200 (front modul-console) para o 308; dali em diante é 308 antes e depois. O recursos. (Beszel) saiu do Caddyfile e
+# da sondagem.
 #
 # Já trocado? Rodar de novo recria o Caddy deste repositório com o Caddyfile atual (é assim que se aplica uma mudança
-# no Caddyfile daqui), com a mesma conferência dos sites antes e depois.
+# no Caddyfile daqui), com a mesma conferência dos sites antes e depois. O diff da configuração ("caddy adapt") e os
+# sites que entram ou saem aparecem antes de recriar.
 #
 set -euo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
@@ -44,43 +51,62 @@ dominio() {
 }
 DOMINIO=$(dominio DOMAIN "")
 [ -n "$DOMINIO" ] || erro "DOMAIN vazio em $MODUL_API_ENV"
+OPERACAO=$(dominio OPERACAO_DOMAIN operacao.modulai.com.br)
+CONSOLE=$(dominio CONSOLE_DOMAIN console.modulai.com.br)
 URLS=(
 	"http://$DOMINIO/"
 	"https://$DOMINIO/"
 	"https://$DOMINIO/api/auth/opcoes"
-	"https://$(dominio OPERACAO_DOMAIN operacao.modulai.com.br)/"
-	"https://$(dominio CONSOLE_DOMAIN console.modulai.com.br)/"
-	"https://$(dominio RECURSOS_DOMAIN recursos.modulai.com.br)/"
+	"https://$OPERACAO/"
+	"https://$CONSOLE/"
 )
+# O console. só redireciona (308) para as telas do console no modul-operacao: é assim que ele tem de responder depois
+# da troca, qualquer que fosse a resposta antes (ver esperado_depois).
+CONSOLE_ESPERADO="https://$CONSOLE/ 308 ok -> https://$OPERACAO/console/"
 
-# Uma linha por URL: "<url> <código HTTP> <certificado ok|falhou>". Sem seguir redirecionamento.
+# Uma linha por URL: "<url> <código HTTP> <certificado ok|falhou>[ -> <destino do redirecionamento>]". Sem seguir
+# redirecionamento.
 sondar() {
 	docker run --rm --network "$SONDA_REDE" -e ALVO="$SONDA_ALVO" "$IMAGEM_FERRAMENTAS" sh -c '
 		for url in "$@"; do
 			h=${url#*://}; h=${h%%/*}
 			case $url in https:*) p=443 ;; *) p=80 ;; esac
 			t=ok
-			c=$(curl -s -m 10 -o /dev/null -w "%{http_code}" --connect-to "$h:$p:$ALVO:$p" "$url") || {
+			r=$(curl -s -m 10 -o /dev/null -w "%{http_code} %{redirect_url}" --connect-to "$h:$p:$ALVO:$p" "$url") || {
 				t=falhou
-				c=$(curl -k -s -m 10 -o /dev/null -w "%{http_code}" --connect-to "$h:$p:$ALVO:$p" "$url") || c=000
+				r=$(curl -k -s -m 10 -o /dev/null -w "%{http_code} %{redirect_url}" --connect-to "$h:$p:$ALVO:$p" "$url") || r="000 "
 			}
-			echo "$url $c $t"
+			c=${r%% *}; d=${r#* }
+			echo "$url $c $t${d:+ -> $d}"
 		done' sh "${URLS[@]}"
 }
 
-# Espera os sites responderem como em $1 (tenta por 40 s). Mostra o último resultado se não bater.
+# Como os sites têm de responder depois da troca: igual a antes ($1), menos o console., que tem de responder como o
+# Caddyfile deste repositório manda ($CONSOLE_ESPERADO).
+esperado_depois() {
+	printf '%s\n' "$1" | awk -v u="https://$CONSOLE/" -v e="$CONSOLE_ESPERADO" '$1 == u { print e; next } { print }'
+}
+
+# Espera os sites responderem como em $2 (tenta por 40 s); $1 é como respondiam antes. Mostra os três se não bater.
 esperar_igual() {
-	local antes="$1" agora="" fim=$((SECONDS + 40))
+	local antes="$1" esperado="$2" agora="" fim=$((SECONDS + 40))
 	while [ "$SECONDS" -lt "$fim" ]; do
 		sleep 2
 		agora=$(sondar)
-		[ "$agora" = "$antes" ] && return 0
+		[ "$agora" = "$esperado" ] && return 0
 	done
-	log "os sites não responderam como antes. Antes:"
+	log "os sites não responderam como o esperado. Antes:"
 	printf '%s\n' "$antes" | sed 's/^/    /'
+	log "esperado:"
+	printf '%s\n' "$esperado" | sed 's/^/    /'
 	log "agora:"
 	printf '%s\n' "$agora" | sed 's/^/    /'
 	return 1
+}
+
+# Os hosts dos sites de uma configuração JSON ("caddy adapt"), um por linha (inclui os de /opt/caddy-sites).
+hosts_de() {
+	docker run --rm -i "$IMAGEM_FERRAMENTAS" jq -r '[.apps.http.servers[]?.routes[]?.match[]?.host[]?] | unique | .[]' < "$1"
 }
 
 # Configuração JSON ("caddy adapt") de um Caddyfile: a do container no ar ou a de um arquivo, com a imagem nova e a
@@ -156,6 +182,12 @@ if ! cmp -s "$TMP/no-ar.json" "$TMP/novo.json"; then
 		erro "a configuração nova difere da do Caddy no ar (diff acima: < no ar, > nova). Domínios no $MODUL_API_ENV iguais aos do /opt/modul/.env? (bash $DIR_DEPLOY/virada/01-criar-env.sh copia os que faltam). Nada foi feito"
 	fi
 	log "o Caddyfile muda (diff acima: < no ar, > novo); seguindo, porque o Caddy já é o deste repositório"
+	hosts_de "$TMP/no-ar.json" > "$TMP/hosts-no-ar" || erro "não consegui listar os sites da configuração no ar (jq)"
+	hosts_de "$TMP/novo.json" > "$TMP/hosts-novo" || erro "não consegui listar os sites da configuração nova (jq)"
+	saem=$(LC_ALL=C comm -23 "$TMP/hosts-no-ar" "$TMP/hosts-novo" | paste -sd ' ' -)
+	entram=$(LC_ALL=C comm -13 "$TMP/hosts-no-ar" "$TMP/hosts-novo" | paste -sd ' ' -)
+	[ -z "$saem" ] || log "sites que SAEM do Caddy (deixam de ter certificado e resposta): $saem"
+	[ -z "$entram" ] || log "sites que ENTRAM no Caddy: $entram"
 fi
 
 log "sondando os sites com o Caddy de agora"
@@ -163,13 +195,19 @@ ANTES=$(sondar)
 printf '%s\n' "$ANTES" | sed 's/^/    /'
 grep -q "^https://$DOMINIO/api/auth/opcoes 200 ok$" <<< "$ANTES" \
 	|| erro "https://$DOMINIO/api/auth/opcoes não responde 200 com certificado válido nem com o Caddy de agora: nada foi feito"
+ESPERADO=$(esperado_depois "$ANTES")
+if [ "$ESPERADO" != "$ANTES" ]; then
+	log "depois da troca o console. tem de responder assim (o resto, igual a antes):"
+	printf '    %s\n' "$CONSOLE_ESPERADO"
+fi
 
 # --- troca ---
 if [ "$DONO" = modul-api ]; then
 	log "recriando o Caddy deste repositório com o Caddyfile atual"
 	compose_caddy up -d --no-deps --force-recreate caddy
-	esperar_igual "$ANTES" || erro "o Caddy recriado não responde como antes (acima). Para voltar ao Caddyfile anterior, volte a pasta deploy/ anterior e rode este script de novo"
-	log "ok: Caddy recriado, sites respondendo como antes"
+	esperar_igual "$ANTES" "$ESPERADO" || erro "o Caddy recriado não responde como o esperado (acima). Para voltar ao Caddyfile anterior, volte a pasta deploy/ anterior e rode este script de novo"
+	log "ok: Caddy recriado, sites respondendo como o esperado:"
+	sondar | sed 's/^/    /'
 	exit 0
 fi
 
@@ -179,7 +217,7 @@ docker update --restart=no "$CADDY_CONTAINER" > /dev/null
 docker stop -t 10 "$CADDY_CONTAINER" > /dev/null
 docker rename "$CADDY_CONTAINER" "$CADDY_DO_JAVA_GUARDADO"
 compose_caddy up -d --no-deps caddy
-esperar_igual "$ANTES" || erro "o Caddy novo não serviu os sites como o do Java"
+esperar_igual "$ANTES" "$ESPERADO" || erro "o Caddy novo não serviu os sites como o do Java"
 if [ "$(dono_do_caddy)" != modul-api ] || [ "$(destino_do_caddy)" != go ]; then
 	erro "o $CADDY_CONTAINER no ar não é o deste repositório mandando a /api para o Go"
 fi
@@ -187,5 +225,5 @@ EM_TROCA=0
 # O container antigo sai (só ele; volumes e certificados ficam).
 docker rm "$CADDY_DO_JAVA_GUARDADO" > /dev/null
 
-log "ok: o Caddy agora é o do modul-api (docker compose do /opt/modul-api). Sites respondendo como antes:"
+log "ok: o Caddy agora é o do modul-api (docker compose do /opt/modul-api). Sites respondendo como o esperado:"
 sondar | sed 's/^/    /'

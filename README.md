@@ -33,6 +33,11 @@ O passo a passo da virada (subir, ensaiar, trocar o Caddy, voltar atrás e o que
 [`docs/VIRADA.md`](docs/VIRADA.md); a cópia dos dados, em [`docs/VIRADA-DADOS.md`](docs/VIRADA-DADOS.md). Cada passo é
 um script curto em `deploy/virada/`.
 
+O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a gestão (`operacao.`, front
+`modul-operacao` com as telas do console em `/console`), cada um com a `/api`. O `console.` só redireciona (308) para
+`https://operacao.<domínio>/console{uri}`; o `recursos.` (Beszel) saiu. Ver "Um subdomínio só para o operador" no
+[`docs/VIRADA.md`](docs/VIRADA.md).
+
 | Pasta | O que tem |
 |---|---|
 | `deploy/virada/` | `01-criar-env`, `02-subir` (também atualiza a versão), `conferir` e `06-caddy-para-o-modul-api` (recria o Caddy com o Caddyfile do compose). Os scripts da virada que dependiam do Java (cópia, congelar, desligar, voltar) saíram depois que ele foi apagado da VPS (08/12/2026); estão no histórico do git |
