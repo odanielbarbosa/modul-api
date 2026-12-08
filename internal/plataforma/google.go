@@ -247,13 +247,5 @@ func (m *Modulo) entrarComGoogle(w http.ResponseWriter, r *http.Request) error {
 			return errEmpresaInativa
 		}
 	}
-	if err := m.usuarios.registrarAcesso(ctx, u.ID, m.relogio.Agora()); err != nil {
-		return err
-	}
-	token, sessao, err := m.iniciarSessao(ctx, u)
-	if err != nil {
-		return err
-	}
-	m.escreverCookie(w, sessao)
-	return web.JSON(w, http.StatusOK, doToken(token))
+	return m.abrirSessaoDoLogin(ctx, w, u)
 }

@@ -43,6 +43,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "saude" {
 		os.Exit(saude())
 	}
+	// "api resetar-mfa <e-mail>": apaga o MFA do operador (ver resetar_mfa.go).
+	if len(os.Args) == 3 && os.Args[1] == "resetar-mfa" {
+		os.Exit(resetarMFA(os.Args[2]))
+	}
 	if err := rodar(); err != nil {
 		slog.Error("a API parou com erro", "erro", err.Error())
 		os.Exit(1)
@@ -88,7 +92,7 @@ func rodar() error {
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
 		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
-		URLDoApp: cfg.URLDoApp,
+		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
 	})
 	empresasAtivas.p = modPlataforma
 	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{

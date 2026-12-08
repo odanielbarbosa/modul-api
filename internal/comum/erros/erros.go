@@ -37,6 +37,8 @@ type Erro struct {
 	TentarDeNovoEm int
 	// Titulo troca o título padrão do tipo, quando não vazio.
 	Titulo string
+	// Dados que o front precisa para seguir (ex.: o desafio do MFA no login); vão no campo "dados" da resposta.
+	Dados map[string]string
 }
 
 func (e *Erro) Error() string { return e.Codigo + ": " + e.Mensagem }
@@ -80,6 +82,8 @@ type Problema struct {
 	Campos   []CampoInvalido `json:"campos,omitempty"`
 	// Motivo de uma indisponibilidade temporária (ex.: BANCO_INDISPONIVEL).
 	Motivo string `json:"motivo,omitempty"`
+	// Dados do erro de negócio que o front usa para seguir (Erro.Dados).
+	Dados map[string]string `json:"dados,omitempty"`
 }
 
 // DoErro monta o Problema de um erro de negócio.
@@ -91,6 +95,7 @@ func DoErro(e *Erro, caminho string) Problema {
 		Detail:   e.Mensagem,
 		Instance: caminho,
 		Codigo:   e.Codigo,
+		Dados:    e.Dados,
 	}
 }
 

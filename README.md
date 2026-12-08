@@ -44,6 +44,12 @@ O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a g
 | `deploy/backup/` | `backup.sh` (SQLite consistente + JSON das tabelas + arquivos do Garage, age e rclone como o Java), `testar-restore.sh`, `restaurar.sh` e `instalar-cron.sh` |
 | `deploy/ferramentas/` | imagem auxiliar (sqlite3, rclone, curl, jq) construída na VPS |
 
+**MFA do operador.** O login do operador (senha ou Google) pede um código do aplicativo autenticador (TOTP): o
+primeiro login cadastra o autenticador e mostra 10 códigos de recuperação (ver `internal/plataforma/mfa.go`). O
+segredo é cifrado com uma chave derivada de `JWT_SECRET`: trocar esse segredo invalida os autenticadores
+cadastrados. Operador que perdeu o celular e os códigos: `docker exec modul-api /api resetar-mfa <e-mail>`, e no
+próximo login ele cadastra um autenticador novo.
+
 Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida
 ./export` com `DYNAMODB_ENDPOINT` apontando para o banco; na VPS o backup usa o `/exportar` da imagem.
 

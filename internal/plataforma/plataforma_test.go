@@ -32,6 +32,8 @@ type ambiente struct {
 	relogio *relogio.Fixo
 	fila    *fila.Fila
 	caixa   *caixaDeEmails
+	// segredos do MFA dos operadores (por e-mail minúsculo), cadastrados pelo entrar
+	segredos map[string]string
 }
 
 func montar(t *testing.T) *ambiente {
@@ -47,7 +49,7 @@ func montar(t *testing.T) *ambiente {
 		Config{TokenDeSetup: tokenDeSetup, CookieSeguro: true, URLDoApp: urlDoApp})
 	m.senhas.custo = 4 // BCrypt rápido nos testes
 	h := app.Handler(d, app.Opcoes{Conferencia: m, RotaComSenhaProvisoria: m.RotaComSenhaProvisoria}, m)
-	a := &ambiente{t: t, h: h, m: m, relogio: r, fila: d.Fila}
+	a := &ambiente{t: t, h: h, m: m, relogio: r, fila: d.Fila, segredos: map[string]string{}}
 	a.prepararEmails()
 	return a
 }
@@ -120,6 +122,9 @@ func (a *ambiente) entrar(email, senha string) (tokenResposta, *http.Cookie) {
 	a.t.Helper()
 	rec := a.chamar(pedido{metodo: "POST", caminho: "/auth/login",
 		corpo: `{"email":"` + email + `","senha":"` + senha + `"}`})
+	if rec.Code == http.StatusUnauthorized && codigo(a.t, rec) == "IDENTIDADE_ACESSO.MFA_NECESSARIO" {
+		rec = a.passarMFA(email, rec)
+	}
 	if rec.Code != http.StatusOK {
 		a.t.Fatalf("login: %d %s", rec.Code, rec.Body.String())
 	}

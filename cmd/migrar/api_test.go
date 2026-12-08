@@ -2,7 +2,12 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha1"
+	"encoding/base32"
+	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +39,8 @@ const tokenDeSetup = "token-de-setup-do-teste"
 type apiDoGo struct {
 	t *testing.T
 	h http.Handler
+	// códigos de recuperação do MFA de cada operador (o primeiro login cadastra; os seguintes gastam um código)
+	recuperacao map[string][]string
 }
 
 func novaAPI(t *testing.T, c *dynamo.Cliente, arqs arquivos.Arquivos) *apiDoGo {
@@ -66,7 +73,7 @@ func novaAPI(t *testing.T, c *dynamo.Cliente, arqs arquivos.Arquivos) *apiDoGo {
 		Conferencia: modPlataforma, RotaComSenhaProvisoria: modPlataforma.RotaComSenhaProvisoria,
 		TempoDaRequisicao: 20 * time.Second,
 	}, modPlataforma, modLicencas, modFinanceiro, modContratos, modLeads)
-	return &apiDoGo{t: t, h: h}
+	return &apiDoGo{t: t, h: h, recuperacao: map[string][]string{}}
 }
 
 type empresasAtivas struct{ p *plataforma.Modulo }
@@ -129,6 +136,9 @@ func (a *apiDoGo) chamar(metodo, caminho, token string, corpo any, cabecalhos ..
 func (a *apiDoGo) entrar(email, senha string) string {
 	a.t.Helper()
 	r := a.chamar(http.MethodPost, "/auth/login", "", map[string]string{"email": email, "senha": senha})
+	if r.status == http.StatusUnauthorized && r.json(a.t)["codigo"] == "IDENTIDADE_ACESSO.MFA_NECESSARIO" {
+		r = a.passarMFA(email, r)
+	}
 	if r.status != http.StatusOK {
 		a.t.Fatalf("login de %s: %d %s", email, r.status, r.corpo)
 	}
@@ -137,6 +147,51 @@ func (a *apiDoGo) entrar(email, senha string) string {
 		a.t.Fatalf("login de %s sem token: %s", email, r.corpo)
 	}
 	return token
+}
+
+// passarMFA: no primeiro login do operador, cadastra o autenticador (código do relógio de agora) e guarda os códigos
+// de recuperação; nos seguintes, gasta um código de recuperação (com o relógio do sistema, o código de 6 dígitos do
+// mesmo passo não vale duas vezes).
+func (a *apiDoGo) passarMFA(email string, r resposta) resposta {
+	a.t.Helper()
+	dados, _ := r.json(a.t)["dados"].(map[string]any)
+	desafio, _ := dados["desafio"].(string)
+	if dados["etapa"] != "CADASTRO" {
+		lista := a.recuperacao[email]
+		if len(lista) == 0 {
+			a.t.Fatalf("sem código de recuperação para %s", email)
+		}
+		a.recuperacao[email] = lista[1:]
+		return a.chamar(http.MethodPost, "/auth/mfa", "", map[string]string{"desafio": desafio, "codigo": lista[0]})
+	}
+	cad := a.chamar(http.MethodPost, "/auth/mfa/cadastro", "", map[string]string{"desafio": desafio})
+	a.esperar(cad, http.StatusOK, "cadastro do MFA")
+	segredo, _ := cad.json(a.t)["segredo"].(string)
+	ok := a.chamar(http.MethodPost, "/auth/mfa", "", map[string]string{"desafio": desafio, "codigo": codigoTOTP(a.t, segredo)})
+	if ok.status == http.StatusOK {
+		var corpo struct {
+			Codigos []string `json:"codigosDeRecuperacao"`
+		}
+		_ = json.Unmarshal(ok.corpo, &corpo)
+		a.recuperacao[email] = corpo.Codigos
+	}
+	return ok
+}
+
+// codigoTOTP do instante atual (RFC 6238: HMAC-SHA1, 30 s, 6 dígitos).
+func codigoTOTP(t *testing.T, segredo string) string {
+	t.Helper()
+	chave, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(segredo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var contador [8]byte
+	binary.BigEndian.PutUint64(contador[:], uint64(time.Now().Unix()/30))
+	mac := hmac.New(sha1.New, chave)
+	mac.Write(contador[:])
+	soma := mac.Sum(nil)
+	d := soma[len(soma)-1] & 0x0f
+	return fmt.Sprintf("%06d", (binary.BigEndian.Uint32(soma[d:d+4])&0x7fffffff)%1_000_000)
 }
 
 func (a *apiDoGo) esperar(r resposta, status int, contexto string) {
