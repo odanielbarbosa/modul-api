@@ -35,12 +35,13 @@ CRIOU=0
 
 resumo() {
 	local status="$1" json
-	json=$(printf '{"tipo":"restore-go","status":"%s","inicio":"%s","fim":"%s","tamanho_bytes":%s,"arquivo":"%s","host":"%s"}' \
+	json=$(printf '{"tipo":"restore","status":"%s","inicio":"%s","fim":"%s","tamanho_bytes":%s,"arquivo":"%s","host":"%s"}' \
 		"$status" "$INICIO" "$(date -Is)" "$TAMANHO" "$(basename "${ARQ:-nenhum}")" "$(hostname)")
 	if ! { mkdir -p "$ESTADO" && printf '%s\n' "$json" > "$ESTADO/ultimo-restore-api.json" \
 		&& printf '%s\n' "$json" >> "$ESTADO/historico-restore-api.jsonl"; }; then
 		log "aviso: não consegui gravar o resumo em $ESTADO"
 	fi
+	notificar_console "$json"
 }
 
 # Só apaga o que ESTE teste criou (tudo com o prefixo $P).

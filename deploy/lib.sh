@@ -139,3 +139,16 @@ exigir_caddy_do_java() {
 	fi
 	erro "o container modul-caddy está '$dono' (esperava o do compose do Java): nada foi feito"
 }
+
+# notificar_console JSON: manda o resumo do backup ou do teste de restauração ao Console de Operação
+# (POST /operacao/backups), como o backup do Java. Sem BACKUP_NOTIFICAR_URL (no .env), não faz nada. O token vai pela
+# entrada padrão (-H @-), fora da linha de comando (que aparece no ps). Falha só avisa: o backup não para por isso.
+notificar_console() {
+	local url token
+	url="$(config BACKUP_NOTIFICAR_URL)"
+	token="$(config BACKUP_NOTIFICAR_TOKEN)"
+	[ -n "$url" ] || return 0
+	printf '%s\n' "${token:+Authorization: Bearer $token}" \
+		| curl -fsS -m 15 -H 'Content-Type: application/json' -H @- --data "$1" "$url" > /dev/null \
+		|| log "aviso: falha ao notificar o Console em $url"
+}

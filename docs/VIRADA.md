@@ -274,8 +274,9 @@ planos, plano da empresa, módulos da plataforma, catálogo de acessos, a Lia da
 | `POST /operacao/csp` | relatórios de CSP (o `report-uri` do nginx do front) |
 | `GET /readyz` (e `/livez`) | sonda do "sem conexão" do front: no Go a saúde fica na porta de gestão (`/saude`, `/saude/pronto`), fora do Caddy. O 404 conta como "a API respondeu", então o aviso some do mesmo jeito. |
 
-**Backup → Console (`BACKUP_NOTIFICAR_TOKEN`).** O `POST /operacao/backups` não existe no Go. O backup da pilha Go não
-notifica: grava o resumo em `/var/lib/modul-backup/ultimo-api.json` (e `historico-api.jsonl`; restauração em
+**Backup → Console (`BACKUP_NOTIFICAR_TOKEN`).** O backup e o teste de restauração da pilha Go mandam o resumo ao
+`POST /operacao/backups` (`BACKUP_NOTIFICAR_URL` e `BACKUP_NOTIFICAR_TOKEN`, copiados do `.env` do Java pelo
+`01-criar-env.sh`; rodar de novo é seguro) e também gravam o resumo em `/var/lib/modul-backup/ultimo-api.json` (e `historico-api.jsonl`; restauração em
 `ultimo-restore-api.json`). Conferir: [VPS] `cat /var/lib/modul-backup/ultimo-api.json`. O `BACKUP_NOTIFICAR_*` do `.env`
 do Java pode ficar como está (o cron do Java sai no passo 5).
 

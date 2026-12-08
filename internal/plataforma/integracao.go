@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
@@ -51,4 +52,12 @@ func (m *Modulo) UsuariosDaEmpresa(ctx context.Context, e tenant.EmpresaID) ([]U
 func (m *Modulo) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	e, ok, err := m.empresas.buscar(ctx, empresa.String())
 	return e.RazaoSocial, ok, err
+}
+
+// Empresas lista todas as empresas, em qualquer situação (para o Console de Operação).
+func (m *Modulo) Empresas(ctx context.Context) ([]Empresa, error) { return m.empresas.todas(ctx) }
+
+// Operadores lista os operadores da plataforma (destinatários dos alertas do Console de Operação).
+func (m *Modulo) Operadores(ctx context.Context) ([]Usuario, error) {
+	return m.usuarios.consultarIndice(ctx, dynamo.Global("OPERADORES"))
 }

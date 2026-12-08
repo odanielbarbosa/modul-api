@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Passo 1 da virada (docs/VIRADA.md): cria o /opt/modul-api/.env da pilha Go, com modo 600, a partir do
-# deploy/.env.exemplo. Copia do .env do Java (/opt/modul/.env) o que é igual nos dois (domínios, JWT_SECRET, e-mail,
+# deploy/.env.exemplo. Copia do .env do Java (/opt/modul/.env) o que é igual nos dois (domínios, JWT_SECRET, e-mail, token do backup,
 # Google, chaves da Lia) e gera os segredos do Garage. Nunca imprime valor, só nomes.
 #
 #   bash /opt/modul-api/deploy/virada/01-criar-env.sh
@@ -45,7 +45,8 @@ for par in DOMAIN:DOMAIN OPERACAO_DOMAIN:OPERACAO_DOMAIN CONSOLE_DOMAIN:CONSOLE_
 	CADDY_SITES_DIR:CADDY_SITES_DIR JWT_SECRET:JWT_SECRET \
 	MAIL_HOST:SPRING_MAIL_HOST MAIL_PORT:SPRING_MAIL_PORT MAIL_USERNAME:SPRING_MAIL_USERNAME \
 	MAIL_PASSWORD:SPRING_MAIL_PASSWORD MODUL_GOOGLE_CLIENT_ID:MODUL_GOOGLE_CLIENT_ID \
-	MODUL_COGNITIVO_PROVEDOR:MODUL_COGNITIVO_PROVEDOR GEMINI_API_KEY:GEMINI_API_KEY DEEPSEEK_API_KEY:DEEPSEEK_API_KEY; do
+	MODUL_COGNITIVO_PROVEDOR:MODUL_COGNITIVO_PROVEDOR GEMINI_API_KEY:GEMINI_API_KEY DEEPSEEK_API_KEY:DEEPSEEK_API_KEY \
+	BACKUP_NOTIFICAR_TOKEN:BACKUP_NOTIFICAR_TOKEN BACKUP_NOTIFICAR_URL:BACKUP_NOTIFICAR_URL; do
 	java="${par%%:*}"
 	go="${par##*:}"
 	v=$(env_get "$MODUL_ENV_FILE" "$java")

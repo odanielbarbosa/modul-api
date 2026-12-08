@@ -50,6 +50,8 @@ type Opcoes struct {
 	RotaComSenhaProvisoria auth.RotaComSenhaProvisoria
 	OrigensDoCORS          []string
 	TempoDaRequisicao      time.Duration
+	// AoMedir recebe a medida de cada requisição, depois das métricas (o Console de Operação).
+	AoMedir func(web.Medida)
 }
 
 // NovasDeps cria as dependências comuns.
@@ -94,9 +96,16 @@ func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 	if tempo == 0 {
 		tempo = 20 * time.Second
 	}
+	medir := d.Metricas.Medir
+	if o.AoMedir != nil {
+		medir = func(m web.Medida) {
+			d.Metricas.Medir(m)
+			o.AoMedir(m)
+		}
+	}
 	return web.Encadear(rt,
 		web.RequestID,
-		web.LogDeAcesso(d.Metricas.Medir),
+		web.LogDeAcesso(medir),
 		web.Recuperar,
 		web.TempoLimite(tempo),
 		web.CORS(o.OrigensDoCORS),

@@ -108,6 +108,13 @@ type pedidoDeLogin struct {
 	Senha string `json:"senha" validate:"naovazio" msg:"naovazio:senha é obrigatória"`
 }
 
+// Anotações do login falho para o Console de Operação (web.Anotar): o e-mail digitado e a empresa da conta, quando
+// a senha não confere num e-mail de membro.
+const (
+	AnotacaoLoginFalho     = "loginFalho"
+	AnotacaoEmpresaDoLogin = "loginEmpresa"
+)
+
 // login: e-mail e senha → token de acesso no corpo e a sessão no cookie. Além do limite por IP, limita as senhas
 // ERRADAS por e-mail (ver reservarLogin).
 func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
@@ -131,6 +138,11 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		if e, ok := erros.Como(err); ok {
 			slog.InfoContext(ctx, "login falho", "codigo", e.Codigo)
+			// para o Console de Operação: evento LOGIN_FALHO com o e-mail (mascarado lá) e a empresa da conta
+			web.Anotar(ctx, AnotacaoLoginFalho, pedido.Email)
+			if errors.Is(err, errCredenciaisInvalidas) && u.EmpresaID != "" {
+				web.Anotar(ctx, AnotacaoEmpresaDoLogin, u.EmpresaID)
+			}
 		}
 		return err
 	}
@@ -158,7 +170,8 @@ func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario,
 		hash = u.SenhaHash
 	}
 	if !m.senhas.confere(pedido.Senha, hash) {
-		return Usuario{}, errCredenciaisInvalidas
+		// o usuário (se existe) volta só para o login saber a empresa da conta atingida
+		return Usuario{ID: u.ID, EmpresaID: u.EmpresaID}, errCredenciaisInvalidas
 	}
 	if !u.Operador() {
 		ativa, err := m.empresas.ativa(ctx, u.Empresa())

@@ -79,6 +79,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `leads` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
 | `cognitivo` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
+| `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação

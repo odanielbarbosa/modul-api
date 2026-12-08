@@ -21,7 +21,8 @@
 #   BACKUP_RETENCAO_DIAS  dias de cópia local (padrão 14)
 #   BACKUP_ESTADO_DIR     resumo de cada execução (padrão /var/lib/modul-backup: ultimo-api.json, historico-api.jsonl)
 #
-# Não notifica o Console de Operação: o POST /operacao/backups ainda não existe no Go (docs/VIRADA.md).
+#   BACKUP_NOTIFICAR_URL   se definida, recebe o resumo por POST (o Console de Operação: https://<domínio>/api/operacao/backups)
+#   BACKUP_NOTIFICAR_TOKEN o token do Console (o mesmo BACKUP_NOTIFICAR_TOKEN da API)
 # Falha: código de saída diferente de 0 e a linha "BACKUP GO FALHOU" no log.
 set -Eeuo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
@@ -43,12 +44,13 @@ TAMANHO=0
 
 resumo() {
 	local status="$1" json
-	json=$(printf '{"tipo":"backup-go","status":"%s","inicio":"%s","fim":"%s","tamanho_bytes":%s,"arquivo":"%s","destino":"%s","host":"%s"}' \
+	json=$(printf '{"tipo":"backup","status":"%s","inicio":"%s","fim":"%s","tamanho_bytes":%s,"arquivo":"%s","destino":"%s","host":"%s"}' \
 		"$status" "$INICIO" "$(date -Is)" "$TAMANHO" "$ARQ.age" "$DESTINO" "$(hostname)")
 	if ! { mkdir -p "$ESTADO" && printf '%s\n' "$json" > "$ESTADO/ultimo-api.json" \
 		&& printf '%s\n' "$json" >> "$ESTADO/historico-api.jsonl"; }; then
 		log "aviso: não consegui gravar o resumo em $ESTADO"
 	fi
+	notificar_console "$json"
 }
 
 falhou() {

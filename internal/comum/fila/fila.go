@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -30,6 +31,8 @@ const (
 	Pendente    = "FILA#PENDENTE"
 	Processando = "FILA#PROCESSANDO"
 	Falhou      = "FILA#FALHOU"
+	// Concluida: tratada com sucesso; fica no índice até o TTL, para o Console de Operação listar.
+	Concluida = "FILA#CONCLUIDA"
 )
 
 const (
@@ -76,6 +79,9 @@ type item struct {
 	// GSI1SK = momento (ms, com zeros à esquerda) # id: a ordem de processamento.
 	GSI1SK   string `dynamodbav:"GSI1SK"`
 	ExpiraEm int64  `dynamodbav:"expiraEm,omitempty"`
+	// CriadoEm e FinalizadoEm (ms): para o Console de Operação.
+	CriadoEm     int64 `dynamodbav:"criadoEm,omitempty"`
+	FinalizadoEm int64 `dynamodbav:"finalizadoEm,omitempty"`
 	Mensagem
 }
 
@@ -98,7 +104,7 @@ func (f *Fila) ItemDaTransacao(tipo string, dados any) (types.TransactWriteItem,
 	id := uuid.NewString()
 	av, err := attributevalue.MarshalMap(item{
 		PK: dynamo.Global("FILA", id), SK: "FILA", GSI1PK: Pendente, GSI1SK: momento(f.relogio.Agora(), id),
-		Mensagem: Mensagem{ID: id, Tipo: tipo, Dados: bruto},
+		CriadoEm: f.relogio.Agora().UnixMilli(), Mensagem: Mensagem{ID: id, Tipo: tipo, Dados: bruto},
 	})
 	if err != nil {
 		return types.TransactWriteItem{}, err
@@ -231,20 +237,22 @@ func proteger(ctx context.Context, t Tratador, m Mensagem) (err error) {
 	return t(ctx, m)
 }
 
-// marcar conclui (estado vazio: some do índice e expira) ou marca como falha.
+// marcar conclui (estado vazio: vai para CONCLUIDA e expira) ou marca como falha.
 func (f *Fila) marcar(ctx context.Context, m Mensagem, estado string, guardar time.Duration, ultimoErro string) {
 	agora := f.relogio.Agora()
 	var expressao string
 	valores := map[string]types.AttributeValue{
 		":tentativas": &types.AttributeValueMemberN{Value: strconv.Itoa(m.Tentativas)},
+		":momento":    &types.AttributeValueMemberS{Value: momento(agora, m.ID)},
+		":fim":        &types.AttributeValueMemberN{Value: strconv.FormatInt(agora.UnixMilli(), 10)},
 	}
 	if estado == "" {
-		expressao = "REMOVE GSI1PK, GSI1SK SET tentativas = :tentativas, expiraEm = :expira"
+		expressao = "SET GSI1PK = :estado, GSI1SK = :momento, tentativas = :tentativas, finalizadoEm = :fim, expiraEm = :expira"
+		valores[":estado"] = &types.AttributeValueMemberS{Value: Concluida}
 		valores[":expira"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(agora.Add(guardarConcluida).Unix(), 10)}
 	} else {
-		expressao = "SET GSI1PK = :estado, GSI1SK = :momento, tentativas = :tentativas, ultimoErro = :erro, expiraEm = :expira"
+		expressao = "SET GSI1PK = :estado, GSI1SK = :momento, tentativas = :tentativas, ultimoErro = :erro, finalizadoEm = :fim, expiraEm = :expira"
 		valores[":estado"] = &types.AttributeValueMemberS{Value: estado}
-		valores[":momento"] = &types.AttributeValueMemberS{Value: momento(agora, m.ID)}
 		valores[":erro"] = &types.AttributeValueMemberS{Value: ultimoErro}
 		valores[":expira"] = &types.AttributeValueMemberN{Value: strconv.FormatInt(agora.Add(guardar).Unix(), 10)}
 	}
@@ -300,4 +308,97 @@ func (f *Fila) recuperarLargadas(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Console de Operação
+
+// Registro é uma mensagem como o Console de Operação a vê.
+type Registro struct {
+	Mensagem
+	// Estado: Pendente, Processando, Concluida ou Falhou.
+	Estado       string
+	CriadoEm     time.Time // zero nas mensagens gravadas antes de o campo existir
+	ProximaEm    time.Time // só Pendente/Processando: quando sai (ou o prazo do processamento)
+	FinalizadoEm time.Time // só Concluida/Falhou
+}
+
+// Listar devolve as mensagens num estado (o índice inteiro: a fila é pequena e guarda por dias), sem as vencidas.
+func (f *Fila) Listar(ctx context.Context, estado string) ([]Registro, error) {
+	indice, pk, _ := dynamo.Indice(1)
+	agora := f.relogio.Agora().Unix()
+	var lista []Registro
+	var inicio map[string]types.AttributeValue
+	for {
+		out, err := f.cliente.API.Query(ctx, &dynamodb.QueryInput{
+			TableName:                 aws.String(f.tabela),
+			IndexName:                 aws.String(indice),
+			KeyConditionExpression:    aws.String(pk + " = :estado"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{":estado": &types.AttributeValueMemberS{Value: estado}},
+			ExclusiveStartKey:         inicio,
+		})
+		if err != nil {
+			return nil, err
+		}
+		var itens []item
+		if err := attributevalue.UnmarshalListOfMaps(out.Items, &itens); err != nil {
+			return nil, err
+		}
+		for _, it := range itens {
+			if it.ExpiraEm > 0 && it.ExpiraEm < agora {
+				continue
+			}
+			r := Registro{Mensagem: it.Mensagem, Estado: it.GSI1PK}
+			if it.CriadoEm > 0 {
+				r.CriadoEm = time.UnixMilli(it.CriadoEm).UTC()
+			}
+			quando := momentoDe(it.GSI1SK)
+			switch it.GSI1PK {
+			case Pendente, Processando:
+				r.ProximaEm = quando
+			default:
+				r.FinalizadoEm = quando
+				if it.FinalizadoEm > 0 {
+					r.FinalizadoEm = time.UnixMilli(it.FinalizadoEm).UTC()
+				}
+			}
+			lista = append(lista, r)
+		}
+		if out.LastEvaluatedKey == nil {
+			return lista, nil
+		}
+		inicio = out.LastEvaluatedKey
+	}
+}
+
+// momentoDe lê o instante do GSI1SK (ms#id).
+func momentoDe(sk string) time.Time {
+	ms, _, _ := strings.Cut(sk, "#")
+	n, err := strconv.ParseInt(ms, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(n).UTC()
+}
+
+// Reenviar põe de volta na fila uma mensagem que desistiu (FALHOU), com as tentativas zeradas: sai na próxima rodada.
+// Falso se ela não existe ou não está em FALHOU.
+func (f *Fila) Reenviar(ctx context.Context, id string) (bool, error) {
+	agora := f.relogio.Agora()
+	_, err := f.cliente.Atualizar(ctx, &dynamodb.UpdateItemInput{
+		TableName:           aws.String(f.tabela),
+		Key:                 chave(id),
+		UpdateExpression:    aws.String("SET GSI1PK = :pendente, GSI1SK = :momento, tentativas = :zero REMOVE expiraEm, finalizadoEm"),
+		ConditionExpression: aws.String("GSI1PK = :falhou"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{
+			":pendente": &types.AttributeValueMemberS{Value: Pendente},
+			":momento":  &types.AttributeValueMemberS{Value: momento(agora, id)},
+			":zero":     &types.AttributeValueMemberN{Value: "0"},
+			":falhou":   &types.AttributeValueMemberS{Value: Falhou},
+		},
+	})
+	if dynamo.CondicaoFalhou(err) {
+		return false, nil
+	}
+	return err == nil, err
 }

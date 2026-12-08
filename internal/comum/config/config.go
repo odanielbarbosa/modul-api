@@ -92,6 +92,13 @@ type Config struct {
 	ChamadasPorMinutoDosLeads int
 	CotaDiariaDosLeads        int
 
+	// Console de Operação (modul.operacao do Java): BACKUP_NOTIFICAR_TOKEN autentica o POST /operacao/backups do
+	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta (vazio =
+	// MODUL_APP_URL + /operacao); MODUL_LOGS_NO_CONSOLE (padrão true) manda as linhas de log para a aba Logs.
+	TokenDeBackup string
+	URLDoConsole  string
+	LogsNoConsole bool
+
 	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
 	Cognitivo Cognitivo
 }
@@ -189,6 +196,14 @@ func Carregar() (Config, error) {
 	if c.Ambiente == "prod" && c.URLDoApp == "" {
 		erros = append(erros, errors.New("MODUL_APP_URL é obrigatória em prod (links dos e-mails)"))
 	}
+
+	c.TokenDeBackup = os.Getenv("BACKUP_NOTIFICAR_TOKEN")
+	c.URLDoConsole = strings.TrimRight(texto("MODUL_CONSOLE_URL", ""), "/")
+	if c.URLDoConsole == "" {
+		c.URLDoConsole = c.URLDoApp + "/operacao"
+	}
+	c.LogsNoConsole, err = booleano("MODUL_LOGS_NO_CONSOLE", true)
+	erros = append(erros, err)
 
 	c.Cognitivo, err = carregarCognitivo()
 	erros = append(erros, err)
