@@ -330,8 +330,8 @@ Notas da 5:
 - O prazo da requisição é 20 s e o Gemini pode levar 12 + 1 + 12 s (principal e reserva): da reserva da cota em
   diante o `interpretar` segue sem o cancelamento do prazo (`context.WithoutCancel`), para responder e devolver a
   cota e o saldo se o provedor falhar. O `WriteTimeout` do servidor (60 s) continua valendo.
-- Diferenças do Java: os tópicos e as ações do Estoque (`ESTOQUE.*`) não aparecem enquanto o catálogo do Go não tiver
-  o módulo ESTOQUE (o Java também esconde módulo que não existe); as rotas da gestão da Lia exigem, além do acesso,
+- Diferenças do Java: ~~os tópicos e as ações do Estoque (`ESTOQUE.*`) não aparecem enquanto o catálogo do Go não tiver
+  o módulo ESTOQUE~~ (o catálogo já tem, ver "Gestão de Estoque"); as rotas da gestão da Lia exigem, além do acesso,
   ser o operador da plataforma (como as de licenças); o 400 de `valor` negativo do pacote sai junto com os outros
   campos inválidos; os números que o modelo manda em `valores` saem como o Jackson escreve (decimal como double:
   `130.50` → `130.5`).
@@ -383,4 +383,32 @@ Um por vez, em Go:
 3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
 4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
 5. **Caddy neste repositório**: serviço `caddy` (perfil `caddy`) do `deploy/docker-compose.prod.yml`, mesmos volumes de certificado, troca pelo `deploy/virada/06-caddy-para-o-modul-api.sh` e volta pelo `VOLTAR-CADDY-DO-JAVA.sh --confirmar` (`docs/VIRADA.md`, passo 6; falta rodar na VPS).
-6. Estoque.
+6. ~~**Estoque** (`/gestao-estoque/*`)~~ (feito: `internal/estoque`, notas abaixo).
+
+### Gestão de Estoque ✅
+
+Módulo `internal/estoque` (no Java, `estoque`, código `ESTOQUE`), tabela `estoque`. Decisão do dono (07/12/2026): v1 só
+estoque, vários locais, sem ligação com a Gestão Financeira; os dados do Postgres não são copiados (começa do zero).
+
+- [x] `GET/POST /gestao-estoque/materiais`, `GET/PUT/DELETE /gestao-estoque/materiais/{id}`
+- [x] `GET/POST /gestao-estoque/locais`, `GET/PUT/DELETE /gestao-estoque/locais/{id}`
+- [x] `GET /gestao-estoque/movimentos`, `POST .../entrada`, `saida`, `transferencia`, `ajuste`, `POST .../{id}/cancelar`
+- [x] `GET /gestao-estoque/saldos`
+- [x] ESTOQUE no catálogo (licenciável, fora do contrato padrão); limpeza da empresa excluída (`RegistrarLimpeza`)
+
+Notas:
+- O saldo de cada material em cada local é um item (`SALDO#<material>#<local>`) mudado na mesma transação do
+  movimento. A retirada leva a condição `quantidade >= pedido` (o `UPDATE ... WHERE` do Java): duas saídas ao mesmo
+  tempo nunca deixam o saldo negativo. O ajuste grava com a condição "o saldo ainda é o lido" e, se outro movimento
+  mudou o saldo no meio, lê e calcula de novo (no lugar do `FOR UPDATE`).
+- A transação do movimento confere que o material e os locais existem e estão ativos e grava a marca de uso
+  (`USO#MATERIAL#`/`USO#LOCAL#`); a exclusão confere que a marca não existe. Assim um movimento e uma exclusão ao
+  mesmo tempo não deixam movimento órfão.
+- As listas leem a partição (materiais, locais, saldos, movimentos) e filtram, ordenam e paginam em memória, como a
+  de leads. Os nomes de material e local nas listas de saldos e movimentos vêm do cadastro na leitura (renomear vale
+  na hora, como a junção do Java), sem cópia no movimento. Se a lista de movimentos de uma empresa ficar grande,
+  pôr a data na SK e ler só o período.
+- Nome único de material e de local por empresa, sem diferenciar maiúsculas: marca `NOME_MATERIAL#`/`NOME_LOCAL#`.
+- Toda edição sobe a `versao` (no Java só quando algo muda de fato).
+- O Java não tem rotina no estoque: o "abaixo do mínimo" é calculado na leitura (filtro `abaixoDoMinimo` e o selo).
+- Com o ESTOQUE no catálogo, os tópicos e as ações do Estoque da Lia (`ESTOQUE.*`) voltam a aparecer, como no Java.

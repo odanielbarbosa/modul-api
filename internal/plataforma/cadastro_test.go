@@ -36,7 +36,7 @@ func TestCadastroComSenhaEConfirmacaoDeEmail(t *testing.T) {
 	a := montar(t)
 	r, cookie := a.cadastrar(corpoDoCadastro)
 	if r.Tipo != "Bearer" || r.SenhaProvisoria || r.Email != "ana@gmail.com" || cookie == nil ||
-		strings.Join(r.Modulos, ",") != "COGNITIVO,CONTRATOS,GESTAO_FINANCEIRA,LEADS" || r.TrialAte != "2027-01-06" {
+		strings.Join(r.Modulos, ",") != "COGNITIVO,CONTRATOS,ESTOQUE,GESTAO_FINANCEIRA,LEADS" || r.TrialAte != "2027-01-06" {
 		t.Fatalf("resposta: %+v %v", r, cookie)
 	}
 	emails := a.emails()

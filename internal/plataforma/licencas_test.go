@@ -3,6 +3,7 @@ package plataforma
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -180,8 +181,8 @@ func TestCatalogoDeAcessosSemModulosDesligados(t *testing.T) {
 	todos := recursos()
 	a.m.licencas = licencasFalsas{desligados: map[string]bool{"LEADS": true, "OPERACAO": true}}
 	sem := strings.Join(recursos(), ",")
-	if len(todos) != 11 || strings.Contains(sem, "LEADS") || strings.Contains(sem, "OPERACAO") ||
-		strings.Contains(sem, "GESTAO_DO_NEGOCIO") || len(strings.Split(sem, ",")) != 8 {
+	if !slices.Contains(todos, "LEADS") || !slices.Contains(todos, "OPERACAO") || strings.Contains(sem, "LEADS") || strings.Contains(sem, "OPERACAO") ||
+		strings.Contains(sem, "GESTAO_DO_NEGOCIO") || len(strings.Split(sem, ",")) != len(todos)-3 {
 		t.Fatalf("catálogo com desligados: %s (todos: %v)", sem, todos)
 	}
 }
