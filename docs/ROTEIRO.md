@@ -44,7 +44,7 @@ O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. 
 - [x] `GET /auth/me`, `GET /auth/opcoes`, `GET /acessos/catalogo`
 - [x] `POST /auth/trocar-senha` (inclui a senha provisória)
 - [x] Front local apontando para o Go: entrar, recarregar (refresh pelo cookie) e sair com o operador
-- [ ] Entrar com um membro de empresa pela tela (depende de criar usuários, 1c)
+- [x] Entrar com um membro de empresa pela tela (em uso na produção desde a virada)
 
 Notas da 1a:
 - A conferência do token lê o usuário e a empresa a cada requisição (o Java guarda 60 s em memória). Se o custo de
@@ -72,7 +72,8 @@ Notas da 1b:
   com o corpo. Rever junto com o console de operação (fila de e-mails e reenvio pelo operador ficam para depois da
   virada).
 - **Licenças (fase 2):** o cadastro não grava o contrato de trial (30 dias, todos os licenciáveis) nem o plano padrão;
-  a resposta já diz os módulos e o `trialAte` como o Java. O limite de usuários do plano também não é conferido.
+  a resposta já diz os módulos e o `trialAte` como o Java. (Feito na integração da fase 2; o limite de usuários do
+  plano, na 1c.)
 - Links de uso único (redefinição e confirmação): item `REDEFINICAO#<hash>` / `CONFIRMACAO#<hash>` com TTL e o hash
   vigente guardado no usuário (link novo invalida o anterior).
 - Trocar o domínio (primeiro acesso) grava a empresa e depois cada usuário migrado na sua transação; os e-mails novos
@@ -95,22 +96,26 @@ Notas da 1c:
 - UUID inválido no caminho ou na query: 400 `COMUM.REQUISICAO_INVALIDA` com mensagem nossa (no Java é o texto do
   Spring).
 - Toda edição sobe a `versao` do usuário (no Java só quando algo muda de fato) e derruba o token atual dele.
-- **Licenças (fase 2):** o limite de usuários do plano (criar, ativar, aprovar → 422 `LIMITE_DE_USUARIOS`) não é
-  conferido. Os acessos padrão do pedido aprovado sem `acessos` são VISUALIZAR de todos os módulos licenciáveis que o
-  gestor tem (no Java, só os licenciados para a empresa hoje). Módulo desligado pelo operador também não existe ainda
-  (o Java preserva os acessos dele na edição).
+- ✅ **Limite de usuários do plano** (`limite.go`): criar, ativar (membro inativo), aprovar pedido e o administrador
+  pelo operador conferem `LimiteDeUsuarios` → 422 `IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS`, mesma mensagem do Java.
+  No lugar da trava por empresa do Java, o item `EMPRESA#<e> / VAGAS` guarda uma marca que a gravação troca na mesma
+  transação, condicionada à marca lida antes de contar os ativos (GSI1): duas ao mesmo tempo não passam as duas; a
+  que perdeu conta de novo (até 5 vezes, depois 409 `COMUM.CONFLITO_DE_VERSAO`). Os acessos padrão do pedido aprovado
+  sem `acessos` são VISUALIZAR dos licenciáveis ligados e liberados para a empresa hoje (plano ou licença), como o
+  Java. (O Java preserva na edição os acessos de módulo desligado pelo operador.)
 - Convite: `EMPRESA#<id> / CONVITE` (um ativo por empresa) + `CONVITE#<hash>` apontando para a empresa; desativado,
   some na hora (o Java guarda o inativo por 90 dias). Pedido: `EMPRESA#<id> / PEDIDO#<id>`, decidido com TTL de 90
   dias, e o marcador `PEDIDO_EMAIL#<email> / <empresa>` enquanto pendente (usado também pelo `/auth/google`).
 - Limite `convite` (30 em 10 min por IP e rota) em `GET /convites/{token}` e `POST /convites/{token}/pedidos`, como
   o Java.
 
-### 1d. Empresas ✅ (menos `POST /contratos`)
+### 1d. Empresas ✅
 - [x] `GET/POST /empresas`, `GET/PUT/DELETE /empresas/{id}` (exclusão em etapas)
 - [x] `ativar`, `inativar`, `PUT /empresas/{id}/dominio`, `POST /empresas/{id}/administrador`
-- [ ] `POST /contratos`: **não é aceite dos termos** — no Java é o `ContratoController` do `contratolicenca` (cria o
-  contrato de licença: `empresaId`, `inicioVigencia`, `modulos`; `LICENCAS_EDITAR`). Fica com licenças (fase 2). O
-  aceite dos termos já é gravado no `POST /cadastro` (`versaoDosTermos`, 1b).
+- [x] `POST /contratos`: **não é aceite dos termos** — no Java é o `ContratoController` do `contratolicenca` (cria o
+  contrato de licença: `empresaId`, `inicioVigencia`, `modulos`; `LICENCAS_EDITAR`). Feito no módulo licenças
+  (`internal/licencas/contratos_http.go`, ver a fase 2). O aceite dos termos já é gravado no `POST /cadastro`
+  (`versaoDosTermos`, 1b).
 
 Notas da 1d:
 - Isolamento das rotas por id: o membro que pede outra empresa recebe 403 `EMPRESA.ACESSO_NEGADO` (é o que o Java
@@ -122,8 +127,8 @@ Notas da 1d:
 - Inativar não revoga as sessões numa escrita à parte (o Java revoga): a conferência do token e a renovação da sessão
   já recusam empresa inativa a cada requisição.
 - Exclusão: o `DELETE` marca EXCLUINDO (`exclusaoPedidaEm` na empresa); `RodarExclusoes` (no main, a cada 30 s, com
-  trava) apaga primeiro o que os outros módulos registrarem com `RegistrarLimpeza` (hoje nenhum: cada módulo novo
-  registra a sua no main) e depois usuários, e-mails únicos, convite, pedidos e, por fim, CNPJ, domínio e o cadastro.
+  trava) apaga primeiro o que os outros módulos registrarem com `RegistrarLimpeza` (cada módulo registra a
+  sua no main: contratos, financeiro com os comprovantes, licenças, leads, cognitivo) e depois usuários, e-mails únicos, convite, pedidos e, por fim, CNPJ, domínio e o cadastro.
   O progresso por etapa (que o Java guarda para o console) não é gravado; sessões e links de usuários apagados vencem
   pelo TTL.
 - Trocar o domínio: mesma ressalva da 1b (a empresa e cada usuário migrado em transações separadas).
@@ -140,6 +145,7 @@ Módulo `internal/licencas` (no Java, `contratolicenca`), com a tabela `licencas
 - [x] `GET/PUT/DELETE /empresas/{empresaId}/plano`
 - [x] `GET/POST /planos`, `GET/PUT/DELETE /planos/{id}`
 - [x] `PUT /plataforma/modulos/{codigo}`
+- [x] `POST /contratos` (o `ContratoController` do Java)
 - [x] Bloqueio por módulo nas rotas (sem licença ativa → mesmo erro do Java): `api.ExigirModulo` e
   `api.ExigirModuloLigado` (a parte gratuita, o `rotasSemLicenca` do Java)
 
@@ -168,12 +174,12 @@ Integração (07/12/2026), feita na junção das branches:
 - [x] **Cadastro (1b)**: `ItensDoCadastro` grava o trial (todos os licenciáveis até `trialAte`, 30 dias) e o plano
   padrão, se houver, na transação do cadastro, como o `CadastroUseCase` do Java.
 
-Ainda falta:
-1. **Módulo desligado no `/acessos/catalogo`**: no Java o desligado some da matriz de acessos. O catálogo da
-   plataforma ainda lista todos; ela pode filtrar com `api.Licencas.ModuloLigado`.
-2. **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário ainda não conferem `LimiteDeUsuarios`.
-3. **Exclusão da empresa (1d)**: registrar com `RegistrarLimpeza` a partição da empresa nas tabelas `licencas` e
-   `financeiro` (e os arquivos dela no S3).
+Pendências da integração:
+1. ✅ **Módulo desligado no `/acessos/catalogo`**: a plataforma tira da matriz os recursos dos módulos desligados
+   (`api.Licencas.ModuloLigado`), como o `CatalogoDeModulos.recursos()` do Java.
+2. ✅ **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário conferem `LimiteDeUsuarios` (ver a 1c).
+3. ✅ **Exclusão da empresa (1d)**: `licencas` e `financeiro` registram a limpeza da partição da empresa no main
+   (`LimparEmpresa`); a do financeiro apaga também os comprovantes dela no S3 local.
 4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar`, `docs/VIRADA-DADOS.md`): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
    `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
    Licenças repetidas do mesmo módulo viram uma (`licencas.EscolherLicenca`: a vigente de validade mais longa).
@@ -191,8 +197,10 @@ Notas da fase 2 (diferenças em relação ao Java):
 - **Módulos desligados pelo operador** ficam em cache de 60 s (o Java só relê quando a própria instância muda). Com
   uma instância, o efeito é o mesmo: a mudança limpa o cache na hora.
 - `POST /planos` responde 201 com `Location` (o código do Java; o snapshot diz 200) e `DELETE` responde 204.
-- `POST /contratos` (criar contrato pela tela, `LICENCAS_EDITAR`) não foi portado aqui (nenhuma tela do front o
-  chama; está listado na 1d). É a mesma montagem do `ItensDaEmpresaNova`, com a vigência informada.
+- `POST /contratos` (`LICENCAS_EDITAR`, só o operador, como as outras rotas de gestão): 201 com `Location` e o
+  `ContratoResponse` do Java; mesmos erros (400 dos campos, 422 `EMPRESA_INATIVA`, `MODULO_INVALIDO` e
+  `DADOS_INVALIDOS` com o fim antes do início). Grava o contrato e as licenças (ATIVA, validade = fim da vigência)
+  numa transação; pela regra de uma licença por módulo, a do contrato novo toma o lugar da anterior.
 - O "hoje" da validade das licenças é o de São Paulo (UTC−3 fixo, sem horário de verão), como o relógio do Java.
 - `MODUL_MODULOS_DESLIGADOS` (config) desliga módulos pelo ambiente, como no Java; código desconhecido ou módulo sem
   rota própria impede a subida.

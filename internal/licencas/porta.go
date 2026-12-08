@@ -182,3 +182,14 @@ func (m *Modulo) planoDa(ctx context.Context, c contratacao) (Plano, bool, error
 	}
 	return m.s.buscarPlano(ctx, c.PlanoID)
 }
+
+// LimparEmpresa apaga um lote dos itens da empresa no módulo (a exclusão definitiva de empresa da plataforma): a
+// contratação (licenças e plano) e os contratos. Devolve quantos apagou; 0 = acabou. Pode rodar de novo depois de uma
+// falha.
+func (m *Modulo) LimparEmpresa(ctx context.Context, e tenant.EmpresaID, lote int) (int, error) {
+	n, err := m.s.limparEmpresa(ctx, e, lote)
+	if n > 0 {
+		m.acesso.limpar()
+	}
+	return n, err
+}

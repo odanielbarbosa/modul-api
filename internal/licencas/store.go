@@ -412,3 +412,33 @@ func (s store) ligar(ctx context.Context, codigo string) error {
 	_, err := s.c.Excluir(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.tabela), Key: chave(pkDosDesligados, codigo)})
 	return err
 }
+
+// ---- exclusão da empresa ----
+
+// itensPorLimpeza é o teto de itens apagados por transação na limpeza.
+const itensPorLimpeza = 25
+
+// limparEmpresa apaga um lote da partição da empresa (a contratação e os contratos) e diz quantos itens apagou.
+func (s store) limparEmpresa(ctx context.Context, e tenant.EmpresaID, lote int) (int, error) {
+	out, err := s.c.API.Query(ctx, &dynamodb.QueryInput{
+		TableName:                 aws.String(s.tabela),
+		KeyConditionExpression:    aws.String("PK = :pk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": texto(dynamo.DaEmpresa(e))},
+		ProjectionExpression:      aws.String("PK, SK"),
+		ConsistentRead:            aws.Bool(true),
+		Limit:                     aws.Int32(int32(min(max(lote, 1), itensPorLimpeza))),
+	})
+	if err != nil || len(out.Items) == 0 {
+		return 0, err
+	}
+	itens := make([]types.TransactWriteItem, 0, len(out.Items))
+	for _, item := range out.Items {
+		itens = append(itens, types.TransactWriteItem{Delete: &types.Delete{
+			TableName: aws.String(s.tabela), Key: map[string]types.AttributeValue{dynamo.PK: item[dynamo.PK], dynamo.SK: item[dynamo.SK]},
+		}})
+	}
+	if _, err := s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens}); err != nil {
+		return 0, err
+	}
+	return len(itens), nil
+}
