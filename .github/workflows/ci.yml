@@ -52,6 +52,12 @@ jobs:
           printf '%s\n' DOMAIN=exemplo.com.br JWT_SECRET=x SPRING_MAIL_USERNAME=x SPRING_MAIL_PASSWORD=x \
             GARAGE_RPC_SECRET=x MODUL_S3_CHAVE=x MODUL_S3_SEGREDO=x > /tmp/ci.env
           docker compose -f deploy/docker-compose.prod.yml --env-file /tmp/ci.env config -q
+      - name: Caddyfile de produção válido
+        run: |
+          docker compose -f deploy/docker-compose.prod.yml --env-file /tmp/ci.env --profile caddy config --format json \
+            | jq -r .configs.caddyfile.content > /tmp/Caddyfile
+          imagem=$(docker compose -f deploy/docker-compose.prod.yml --env-file /tmp/ci.env --profile caddy config --format json | jq -r .services.caddy.image)
+          docker run --rm -v /tmp/Caddyfile:/etc/caddy/Caddyfile:ro "$imagem" caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
       - name: docker build
         env:
           SHA: ${{ github.sha }}

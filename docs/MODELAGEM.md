@@ -75,7 +75,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 |---|---|---|---|
 | `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | lançamentos, contrapartes, obras, comprovantes (metadados) | por mês, por obra, por categoria |
-| `estoque` | locais da empresa | produtos, movimentações | saldo por produto e local |
+| `estoque` | — | materiais, locais (com a marca do nome), movimentos, marcas de uso | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `leads` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
 | `cognitivo` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |

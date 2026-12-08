@@ -8,7 +8,9 @@
 #   VOLTAR ATRÁS: bash /opt/modul-api/deploy/virada/VOLTAR-PARA-O-JAVA.sh  (sobe o Java e recria o caddy sem isto)
 #
 # Atenção: qualquer "docker compose -f docker-compose.prod.yml up -d caddy" em /opt/modul SEM este arquivo volta a
-# /api para o Java. Depois da virada, o caddy só se recria pelo 04-caddy-para-o-go.sh.
+# /api para o Java. Depois da virada, o caddy só se recria pelo 04-caddy-para-o-go.sh, até o passo 6
+# (06-caddy-para-o-modul-api.sh) passar o Caddy para o compose do modul-api. Este arquivo continua servindo ao
+# VOLTAR-CADDY-DO-JAVA.sh.
 configs:
   caddyfile:
     content: |

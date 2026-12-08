@@ -14,7 +14,7 @@ destino=$(destino_do_caddy)
 [ "$destino" = java ] || erro "o Caddy manda a /api para '$destino', não para o Java: recusado (seriam os dados de produção)"
 
 log "parando a pilha Go e apagando os volumes $VOLUME_DYNAMODB e $VOLUME_S3"
-compose_go down
+compose_go rm -sf dynamodb s3 api # só estes: o Caddy (se for deste compose) fica
 docker volume rm "$VOLUME_DYNAMODB" "$VOLUME_S3" > /dev/null
 compose_go up -d --wait --wait-timeout 180 dynamodb s3 api
 log "ok: pilha Go no ar, vazia (as tabelas foram criadas na subida da API)"

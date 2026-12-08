@@ -173,7 +173,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 		codigos = append(codigos, m.Codigo)
 	}
 	ordem := "AUDITORIA CONTRATO_LICENCA EMPRESA IDENTIDADE_ACESSO OPERACAO PLATAFORMA " +
-		"ATIVIDADE COGNITIVO CONTRATOS GESTAO_FINANCEIRA LEADS"
+		"ATIVIDADE COGNITIVO CONTRATOS ESTOQUE GESTAO_FINANCEIRA LEADS"
 	if strings.Join(codigos, " ") != ordem {
 		t.Fatalf("ordem do catálogo: %v", codigos)
 	}
@@ -196,7 +196,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 	a.erro(a.chamar("GET", "/rastreador-clientes/leads", a.membroA, ""), 404, "COMUM.NAO_ENCONTRADO")
 	invalido := a.erro(a.chamar("POST", a.licencas(a.empresaA), a.operador, `{"modulo":"LEADS"}`), 422,
 		"CONTRATO_LICENCA.MODULO_INVALIDO")
-	if invalido.Detail != "Módulo inválido: LEADS. Valores aceitos: ATIVIDADE, COGNITIVO, CONTRATOS, GESTAO_FINANCEIRA." {
+	if invalido.Detail != "Módulo inválido: LEADS. Valores aceitos: ATIVIDADE, COGNITIVO, CONTRATOS, ESTOQUE, GESTAO_FINANCEIRA." {
 		t.Fatalf("mensagem: %s", invalido.Detail)
 	}
 
@@ -252,6 +252,8 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"CONTRATOS","nome":"Gestão de Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
+		{"codigo":"ESTOQUE","nome":"Gestão de Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
+		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
 		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
@@ -274,6 +276,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.","licenciavel":false},
 		{"codigo":"COGNITIVO","nome":"ModulAI Cognitivo","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
 		{"codigo":"CONTRATOS","nome":"Gestão de Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
+		{"codigo":"ESTOQUE","nome":"Gestão de Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
 		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
 		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")

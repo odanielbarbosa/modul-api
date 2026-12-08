@@ -52,9 +52,12 @@ func (m *Modulo) salvarUsuario(ctx context.Context, antes, depois Usuario, extra
 	if err != nil {
 		return Usuario{}, err
 	}
-	// A trilha vai no fim: as posições acima (usuário 0, e-mail novo no fim dos itens do usuário) não mudam.
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(itens, extras...), trilha...)})
+	// A trilha vai no fim: as posições acima (usuário 0, e-mail novo no fim dos itens do usuário, vaga) não mudam.
+	itens = append(append(itens, extras...), trilha...)
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	switch i := indiceRecusado(err); {
+	case vagaDisputada(err, itens):
+		return Usuario{}, errVagaDisputada
 	case i == 0:
 		return Usuario{}, erros.VersaoDesatualizada
 	case i == emailNovo:
