@@ -141,7 +141,7 @@ func TestPedidoDeAcessoAprovadoERecusado(t *testing.T) {
 	}
 	tok, _ := a.entrar("dani@mail.com", "senha-da-dani")
 	me := a.chamar(pedido{metodo: "GET", caminho: "/auth/me", token: tok.Token})
-	if !strings.Contains(me.Body.String(), `"acessos":["COGNITIVO_VISUALIZAR","CONTRATOS_VISUALIZAR","GESTAO_FINANCEIRA_VISUALIZAR","LEADS_VISUALIZAR"]`) ||
+	if !strings.Contains(me.Body.String(), `"acessos":["COGNITIVO_VISUALIZAR","CONTRATOS_VISUALIZAR","ESTOQUE_VISUALIZAR","GESTAO_FINANCEIRA_VISUALIZAR","LEADS_VISUALIZAR"]`) ||
 		!strings.Contains(me.Body.String(), `"emailConfirmado":true`) {
 		t.Fatalf("usuário aprovado: %s", me.Body.String())
 	}

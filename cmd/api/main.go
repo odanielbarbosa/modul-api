@@ -25,6 +25,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
+	"github.com/odanielbarbosa/modul-api/internal/estoque"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
 	"github.com/odanielbarbosa/modul-api/internal/leads"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
@@ -110,6 +111,9 @@ func rodar() error {
 	})
 	modulos = append(modulos, modLeads)
 	modPlataforma.RegistrarLimpeza(leads.Tabela.Nome, modLeads.LimparEmpresa)
+	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
+	modulos = append(modulos, modEstoque)
+	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
 	cc := cfg.Cognitivo
 	interpretador, err := cognitivo.NovoInterpretador(cognitivo.ConfigDoProvedor{
 		Provedor: cc.Provedor,
