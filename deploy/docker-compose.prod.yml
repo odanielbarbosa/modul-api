@@ -285,6 +285,16 @@ configs:
       	redir https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console{uri} 308
       }
 
+      # www.<dominio> → <dominio> (308, com o caminho e a query). Precisa do registro DNS "www" (A para a VPS): sem ele o
+      # certificado do www não sai (o Caddy tenta de novo sozinho, sem afetar os outros sites).
+      www.${DOMAIN} {
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	redir https://${DOMAIN}{uri} 308
+      }
+
       # Sites dos outros projetos da VPS (pasta /opt/caddy-sites, ver o volume do serviço caddy). Pasta vazia: nada muda
       # (glob sem arquivo só gera aviso). Mudou um .caddy? Valide e recarregue sem derrubar os outros sites:
       #   docker exec modul-caddy caddy validate --config /etc/caddy/Caddyfile && docker exec modul-caddy caddy reload --config /etc/caddy/Caddyfile
