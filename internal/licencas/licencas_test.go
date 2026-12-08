@@ -176,8 +176,8 @@ func TestModulosDaPlataforma(t *testing.T) {
 	}
 
 	desligar := a.chamar("PUT", "/plataforma/modulos/leads", a.operador, `{"ligado":false}`)
-	a.exigir(desligar, 200, `{"codigo":"LEADS","nome":"Rastreador de Clientes",
-		"descricao":"Encontre empresas por ramo e cidade na base pública do CNPJ e acompanhe cada contato num funil até virar cliente.",
+	a.exigir(desligar, 200, `{"codigo":"LEADS","nome":"Gestão de Clientes",
+		"descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
 		"tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":false,"podeDesligar":true,
 		"desligadoEm":"2026-12-07T12:00:00Z"}`)
 	// Idempotente: desligar de novo não muda quando.
@@ -251,7 +251,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
-		{"codigo":"LEADS","nome":"Rastreador de Clientes","descricao":"Encontre empresas por ramo e cidade na base pública do CNPJ e acompanhe cada contato num funil até virar cliente.",
+		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false}]`)
 
 	// Passou da validade (no fuso de São Paulo): a licença continua ATIVA, mas não está mais disponível.
@@ -272,7 +272,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		{"codigo":"COGNITIVO","nome":"ModulAI Cognitivo","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
 		{"codigo":"CONTRATOS","nome":"Gestão de Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
 		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
-		{"codigo":"LEADS","nome":"Rastreador de Clientes","descricao":"Encontre empresas por ramo e cidade na base pública do CNPJ e acompanhe cada contato num funil até virar cliente.","licenciavel":true}]`)
+		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")
 }
 

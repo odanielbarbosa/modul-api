@@ -20,6 +20,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
+	"github.com/odanielbarbosa/modul-api/internal/leads"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
@@ -60,10 +61,11 @@ func novaAPI(t *testing.T, c *dynamo.Cliente, arqs arquivos.Arquivos) *apiDoGo {
 		Dynamo: c, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs, Licencas: licenca,
 		Usuarios: contratos.SemUsuarios{}, Financeiro: modFinanceiro,
 	}, contratos.Config{URLDoApp: "http://localhost", FonteDosIndices: "exemplo"})
+	modLeads := leads.Novo(leads.Deps{Dynamo: c, Relogio: r, Licencas: licenca}, leads.Config{Fonte: "exemplo"})
 	h := app.Handler(deps, app.Opcoes{
 		Conferencia: modPlataforma, RotaComSenhaProvisoria: modPlataforma.RotaComSenhaProvisoria,
 		TempoDaRequisicao: 20 * time.Second,
-	}, modPlataforma, modLicencas, modFinanceiro, modContratos)
+	}, modPlataforma, modLicencas, modFinanceiro, modContratos, modLeads)
 	return &apiDoGo{t: t, h: h}
 }
 

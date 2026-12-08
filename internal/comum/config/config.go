@@ -85,6 +85,12 @@ type Config struct {
 	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
 	FonteDosIndices string
 	URLDosIndices   string
+	// Gestão de Clientes (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
+	// MODUL_LEADS_CHAMADAS_POR_MINUTO (teto nosso na fonte) e MODUL_LEADS_COTA_DIARIA (buscas por empresa e dia).
+	FonteDosLeads             string
+	URLDaFonteDosLeads        string
+	ChamadasPorMinutoDosLeads int
+	CotaDiariaDosLeads        int
 
 	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
 	Cognitivo Cognitivo
@@ -123,28 +129,35 @@ func (c Config) Dev() bool { return c.Ambiente == "dev" }
 // Carregar lê e confere a configuração.
 func Carregar() (Config, error) {
 	c := Config{
-		Porta:             texto("MODUL_PORTA", "8081"),
-		PortaDeGestao:     texto("MANAGEMENT_PORT", "8082"),
-		Ambiente:          texto("MODUL_AMBIENTE", "prod"),
-		Versao:            texto("MODUL_VERSAO", "dev"),
-		SegredoDoJWT:      os.Getenv("JWT_SECRET"),
-		EnderecoDoDynamo:  os.Getenv("DYNAMODB_ENDPOINT"),
-		Regiao:            texto("AWS_REGION", "sa-east-1"),
-		PrefixoDasTabelas: texto("MODUL_TABELA_PREFIXO", "modul-"),
-		OrigensDoCORS:     lista("MODUL_CORS_ALLOWED_ORIGINS"),
-		CaminhoDoCookie:   texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
-		TokenDeSetup:      os.Getenv("MODUL_SETUP_TOKEN"),
-		GoogleClientID:    texto("MODUL_GOOGLE_CLIENT_ID", ""),
-		ModulosDesligados: lista("MODUL_MODULOS_DESLIGADOS"),
-		EnderecoDoS3:      os.Getenv("MODUL_S3_ENDPOINT"),
-		BucketDoS3:        texto("MODUL_S3_BUCKET", "modul"),
-		ChaveDoS3:         os.Getenv("MODUL_S3_CHAVE"),
-		SegredoDoS3:       os.Getenv("MODUL_S3_SEGREDO"),
-		FonteDosIndices:   texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
-		URLDosIndices:     texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
+		Porta:              texto("MODUL_PORTA", "8081"),
+		PortaDeGestao:      texto("MANAGEMENT_PORT", "8082"),
+		Ambiente:           texto("MODUL_AMBIENTE", "prod"),
+		Versao:             texto("MODUL_VERSAO", "dev"),
+		SegredoDoJWT:       os.Getenv("JWT_SECRET"),
+		EnderecoDoDynamo:   os.Getenv("DYNAMODB_ENDPOINT"),
+		Regiao:             texto("AWS_REGION", "sa-east-1"),
+		PrefixoDasTabelas:  texto("MODUL_TABELA_PREFIXO", "modul-"),
+		OrigensDoCORS:      lista("MODUL_CORS_ALLOWED_ORIGINS"),
+		CaminhoDoCookie:    texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
+		TokenDeSetup:       os.Getenv("MODUL_SETUP_TOKEN"),
+		GoogleClientID:     texto("MODUL_GOOGLE_CLIENT_ID", ""),
+		ModulosDesligados:  lista("MODUL_MODULOS_DESLIGADOS"),
+		EnderecoDoS3:       os.Getenv("MODUL_S3_ENDPOINT"),
+		BucketDoS3:         texto("MODUL_S3_BUCKET", "modul"),
+		ChaveDoS3:          os.Getenv("MODUL_S3_CHAVE"),
+		SegredoDoS3:        os.Getenv("MODUL_S3_SEGREDO"),
+		FonteDosIndices:    texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
+		URLDosIndices:      texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
+		FonteDosLeads:      texto("MODUL_LEADS_FONTE", "minha-receita"),
+		URLDaFonteDosLeads: texto("MODUL_LEADS_FONTE_URL", "https://minhareceita.org"),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
+	var err error
+	c.ChamadasPorMinutoDosLeads, err = inteiro("MODUL_LEADS_CHAMADAS_POR_MINUTO", 30)
+	erros = append(erros, err)
+	c.CotaDiariaDosLeads, err = inteiro("MODUL_LEADS_COTA_DIARIA", 300)
+	erros = append(erros, err)
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
 	erros = append(erros, err)
 	c.ExpiracaoDoJWT = time.Duration(minutos) * time.Minute

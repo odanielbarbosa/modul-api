@@ -24,6 +24,8 @@ const (
 	RequisicaoInvalida
 	// MuitasTentativas: limite de tentativas estourado (429, com Retry-After).
 	MuitasTentativas
+	// Indisponivel: falha temporária de um terceiro (503, com Retry-After), nunca 500.
+	Indisponivel
 )
 
 // Erro é um erro de negócio com código estável. Código publicado não muda de significado.
@@ -33,6 +35,8 @@ type Erro struct {
 	Mensagem string
 	// TentarDeNovoEm vai no Retry-After (segundos), quando maior que zero.
 	TentarDeNovoEm int
+	// Titulo troca o título padrão do tipo, quando não vazio.
+	Titulo string
 }
 
 func (e *Erro) Error() string { return e.Codigo + ": " + e.Mensagem }
@@ -82,7 +86,7 @@ type Problema struct {
 func DoErro(e *Erro, caminho string) Problema {
 	return Problema{
 		Type:     "about:blank",
-		Title:    titulo(e.Tipo),
+		Title:    tituloDo(e),
 		Status:   status(e.Tipo),
 		Detail:   e.Mensagem,
 		Instance: caminho,
@@ -138,9 +142,18 @@ func status(t Tipo) int {
 		return http.StatusUnprocessableEntity
 	case MuitasTentativas:
 		return http.StatusTooManyRequests
+	case Indisponivel:
+		return http.StatusServiceUnavailable
 	default:
 		return http.StatusBadRequest
 	}
+}
+
+func tituloDo(e *Erro) string {
+	if e.Titulo != "" {
+		return e.Titulo
+	}
+	return titulo(e.Tipo)
 }
 
 func titulo(t Tipo) string {
@@ -157,6 +170,8 @@ func titulo(t Tipo) string {
 		return "Violação de regra de negócio"
 	case MuitasTentativas:
 		return "Muitas tentativas"
+	case Indisponivel:
+		return "Serviço indisponível"
 	default:
 		return "Requisição inválida"
 	}
