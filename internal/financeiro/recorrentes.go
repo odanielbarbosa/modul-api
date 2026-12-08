@@ -74,8 +74,9 @@ func (m *Modulo) recorrentes(ctx context.Context, e tenant.EmpresaID) ([]Recorre
 	return lista, attributevalue.UnmarshalListOfMaps(itens, &lista)
 }
 
-// gravarRecorrente grava a regra nos índices de obra, contraparte e categoria (é "uso" deles, como no Java).
-func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, r Recorrente, condicao string, versaoLida int64) error {
+// gravarRecorrente grava a regra nos índices de obra, contraparte e categoria (é "uso" deles, como no Java), com a
+// trilha de auditoria. antes nil = regra nova; senão, a gravação exige que a regra ainda esteja na versão de antes.
+func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, antes *Recorrente, r Recorrente) error {
 	sk := skRecorrente(r.ID)
 	extras := map[string]string{}
 	por := func(i int, pk string) {
@@ -94,11 +95,16 @@ func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, r Rec
 		return err
 	}
 	t := m.novaTransacao()
-	if condicao == naoExiste {
+	var camposAntes campos
+	if antes == nil {
 		t.gravar(item, naoExiste, nil)
 	} else {
-		cond, valores := versaoIgual(versaoLida)
+		cond, valores := versaoIgual(antes.Versao)
 		t.gravar(item, cond, valores)
+		camposAntes = camposDaRecorrente(*antes)
+	}
+	if err := m.auditar(ctx, t, e, entRecorrente, r.ID, camposAntes, camposDaRecorrente(r)); err != nil {
+		return err
 	}
 	err = m.executar(ctx, t)
 	if dynamo.CondicaoFalhou(err) {
@@ -203,7 +209,7 @@ func (m *Modulo) registrarRecorrente(w http.ResponseWriter, r *http.Request) err
 		ObraID: vinculos.ObraID, ObraNome: vinculos.ObraNome, ContraparteID: vinculos.ContraparteID,
 		ContraparteNome: vinculos.ContraparteNome, CriadoEm: m.agora().UnixMilli(),
 	}
-	if err := m.gravarRecorrente(ctx, e, regra, naoExiste, 0); err != nil {
+	if err := m.gravarRecorrente(ctx, e, nil, regra); err != nil {
 		return err
 	}
 	w.Header().Set("Location", raiz+"/lancamentos-recorrentes/"+regra.ID)
@@ -226,10 +232,10 @@ func (m *Modulo) cancelarRecorrente(w http.ResponseWriter, r *http.Request) erro
 		return erroRecorrenteNaoEncontrado(id)
 	}
 	if regra.Ativo {
-		lida := regra.Versao
+		antes := regra
 		regra.Ativo = false
 		regra.Versao++
-		if err := m.gravarRecorrente(ctx, e, regra, "", lida); err != nil {
+		if err := m.gravarRecorrente(ctx, e, &antes, regra); err != nil {
 			return err
 		}
 	}

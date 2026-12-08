@@ -85,6 +85,9 @@ type desligado struct {
 type store struct {
 	c      *dynamo.Cliente
 	tabela string
+	// auditar devolve os itens da trilha de auditoria para a mudança na contratação (ver auditoria.go); nil = não
+	// audita.
+	auditar func(ctx context.Context, e tenant.EmpresaID, antes, depois contratacao) ([]types.TransactWriteItem, error)
 }
 
 func texto(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
@@ -172,7 +175,8 @@ func (s store) putDaContratacao(e tenant.EmpresaID, c contratacao, existia bool)
 }
 
 // alterarContratacao lê, aplica a mudança e grava com a condição da versão; tenta de novo se outra gravação
-// passou na frente. extras entram na mesma transação (ex.: o contrato, a conferência do plano).
+// passou na frente. extras entram na mesma transação (ex.: o contrato, a conferência do plano), e depois deles os
+// itens da trilha de auditoria (no fim, para errExtraRecusado continuar apontando o extra).
 func (s store) alterarContratacao(ctx context.Context, e tenant.EmpresaID,
 	mudar func(c *contratacao) ([]types.TransactWriteItem, error)) (contratacao, error) {
 	for tentativa := 0; ; tentativa++ {
@@ -180,23 +184,31 @@ func (s store) alterarContratacao(ctx context.Context, e tenant.EmpresaID,
 		if err != nil {
 			return contratacao{}, err
 		}
+		antes := c.copiar()
 		extras, err := mudar(&c)
 		if err != nil {
 			return contratacao{}, err
+		}
+		var auditoria []types.TransactWriteItem
+		if s.auditar != nil {
+			if auditoria, err = s.auditar(ctx, e, antes, c); err != nil {
+				return contratacao{}, err
+			}
 		}
 		put, err := s.putDaContratacao(e, c, existia)
 		if err != nil {
 			return contratacao{}, err
 		}
-		if len(extras) == 0 {
+		if len(extras) == 0 && len(auditoria) == 0 {
 			_, err = s.c.Gravar(ctx, &dynamodb.PutItemInput{
 				TableName: put.TableName, Item: put.Item, ConditionExpression: put.ConditionExpression,
 				ExpressionAttributeValues: put.ExpressionAttributeValues,
 			})
 		} else {
 			itens := append([]types.TransactWriteItem{{Put: put}}, extras...)
+			itens = append(itens, auditoria...)
 			_, err = s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-			if i := indiceRecusado(err); i > 0 {
+			if i := indiceRecusado(err); i > 0 && i <= len(extras) {
 				return contratacao{}, errExtraRecusado{indice: i - 1}
 			}
 		}
@@ -411,4 +423,34 @@ func (s store) desligar(ctx context.Context, d desligado) error {
 func (s store) ligar(ctx context.Context, codigo string) error {
 	_, err := s.c.Excluir(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.tabela), Key: chave(pkDosDesligados, codigo)})
 	return err
+}
+
+// ---- exclusão da empresa ----
+
+// itensPorLimpeza é o teto de itens apagados por transação na limpeza.
+const itensPorLimpeza = 25
+
+// limparEmpresa apaga um lote da partição da empresa (a contratação e os contratos) e diz quantos itens apagou.
+func (s store) limparEmpresa(ctx context.Context, e tenant.EmpresaID, lote int) (int, error) {
+	out, err := s.c.API.Query(ctx, &dynamodb.QueryInput{
+		TableName:                 aws.String(s.tabela),
+		KeyConditionExpression:    aws.String("PK = :pk"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":pk": texto(dynamo.DaEmpresa(e))},
+		ProjectionExpression:      aws.String("PK, SK"),
+		ConsistentRead:            aws.Bool(true),
+		Limit:                     aws.Int32(int32(min(max(lote, 1), itensPorLimpeza))),
+	})
+	if err != nil || len(out.Items) == 0 {
+		return 0, err
+	}
+	itens := make([]types.TransactWriteItem, 0, len(out.Items))
+	for _, item := range out.Items {
+		itens = append(itens, types.TransactWriteItem{Delete: &types.Delete{
+			TableName: aws.String(s.tabela), Key: map[string]types.AttributeValue{dynamo.PK: item[dynamo.PK], dynamo.SK: item[dynamo.SK]},
+		}})
+	}
+	if _, err := s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens}); err != nil {
+		return 0, err
+	}
+	return len(itens), nil
 }

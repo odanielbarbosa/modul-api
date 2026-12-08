@@ -5,9 +5,12 @@
 #   docker compose -f /opt/modul-api/deploy/docker-compose.prod.yml --env-file /opt/modul-api/.env up -d --wait
 #   (os scripts deploy/virada/*.sh fazem isso; não precisa digitar)
 #
-# Segredos só no /opt/modul-api/.env (modo 600; modelo em deploy/.env.exemplo). Nenhuma porta é publicada no host: a
-# API só é alcançada pelo Caddy do Java, na rede docker dele (modul_modul-net), pelo nome modul-api:8081. A porta de
-# gestão (8082: saúde e métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna.
+# Segredos só no /opt/modul-api/.env (modo 600; modelo em deploy/.env.exemplo). Só o Caddy publica portas (80/443):
+# a API é alcançada por ele na rede modul_modul-net, pelo nome modul-api:8081. A porta de gestão (8082: saúde e
+# métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna.
+#
+# O Caddy (perfil "caddy") só sobe quando chamado pelo nome: quem o troca é o deploy/virada/06-caddy-para-o-modul-api.sh
+# (e a volta, o VOLTAR-CADDY-DO-JAVA.sh). Um "up -d" sem nome de serviço não mexe nele.
 #
 # Imagem da API: GHCR, publicada pelo CI na main (.github/workflows/ci.yml), tag = SHA do commit (API_TAG no .env).
 # Nome do projeto diferente do "modul-api" do compose de desenvolvimento (pasta modul-api), para não se misturarem.
@@ -138,8 +141,35 @@ services:
     networks:
       interna:
       caddy:
-        # O Caddy do Java chama modul-api:8081 (o nome do container já resolve; o alias deixa explícito).
+        # O Caddy chama modul-api:8081 (o nome do container já resolve; o alias deixa explícito).
         aliases: [modul-api]
+
+  # Proxy/HTTPS do ModulAI: o ÚNICO nas portas 80/443 da VPS (veio do compose do Java; docs/VIRADA.md, "Caddy no
+  # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN}, ${CONSOLE_DOMAIN} e
+  # ${RECURSOS_DOMAIN}; /api/* vai para a API sem o prefixo, o resto para o front de cada domínio. Os certificados e o
+  # estado ficam nos MESMOS volumes do Caddy do Java (modul_caddy-data e modul_caddy-config): nada é reemitido.
+  # Mesmo nome de container (modul-caddy): os scripts e o "docker logs modul-caddy" continuam valendo, e um "up caddy"
+  # esquecido no compose do Java falha (nome em uso) em vez de roubar as portas.
+  caddy:
+    image: caddy:2.11-alpine
+    container_name: modul-caddy
+    profiles: [caddy]
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+      # Sites de OUTROS projetos da VPS (ex.: loja Casa do Encanador): cada um põe o seu <projeto>.caddy em
+      # /opt/caddy-sites e conecta o container dele na rede modul_modul-net. Nenhum deploy do ModulAI toca nessa pasta.
+      - ${CADDY_SITES_DIR:-/opt/caddy-sites}:/etc/caddy/sites:ro
+    networks: [caddy]
 
   # Só para construir a imagem das ferramentas do backup (sqlite3, rclone, curl); nunca fica rodando.
   #   docker compose -f docker-compose.prod.yml --env-file ../.env --profile ferramentas build ferramentas
@@ -154,7 +184,10 @@ networks:
   interna:
     name: modul-api-interna
     internal: true
-  # A rede do Caddy (criada pelo compose do Java, projeto "modul"). Precisa existir antes: docs/VIRADA.md.
+  # A rede do Caddy, onde estão a API, os fronts (modul-frontend, modul-operacao, modul-console, ainda no compose do
+  # Java), o Beszel (/opt/modul-recursos) e os sites de /opt/caddy-sites: todos a acham pelo nome modul_modul-net.
+  # Externa: este compose nunca a cria nem a apaga, e um "down" do projeto do Java não a remove enquanto o Caddy e a
+  # API estiverem nela. Nasceu do compose do Java; se um dia faltar: docker network create modul_modul-net.
   caddy:
     name: ${CADDY_REDE:-modul_modul-net}
     external: true
@@ -165,6 +198,14 @@ volumes:
     name: modul-api-dynamodb
   s3:
     name: modul-api-s3
+  # Certificados (Let's Encrypt) e estado do Caddy: os volumes que o compose do Java criou (projeto "modul").
+  # Externos: nem este compose nem o "down -v" daqui os apagam.
+  caddy-data:
+    name: modul_caddy-data
+    external: true
+  caddy-config:
+    name: modul_caddy-config
+    external: true
 
 # A configuração do Garage vai dentro deste arquivo (a mesma do deploy/garage.toml do dev): nada depende de pasta do
 # host. O segredo do RPC e a chave vêm do ambiente (GARAGE_RPC_SECRET, GARAGE_DEFAULT_*).
@@ -180,3 +221,93 @@ configs:
       [s3_api]
       s3_region = "sa-east-1"
       api_bind_addr = "[::]:3900"
+
+  # O Caddyfile do Caddy acima: o mesmo do compose do Java depois da virada (/api dos três domínios para
+  # modul-api:8081), conferido pelo 06-caddy-para-o-modul-api.sh, que compara o "caddy adapt" deste com o do Caddy no
+  # ar antes de trocar. O compose troca ${DOMAIN} (e OPERACAO_DOMAIN, CONSOLE_DOMAIN, RECURSOS_DOMAIN, com os padrões
+  # operacao./console./recursos.modulai.com.br) pelo valor do /opt/modul-api/.env.
+  # Corpo da /api limitado a 12 MB (acima disso, 413 já no Caddy): cabe o PDF de 10 MiB da Gestão de Contratos e corta
+  # corpo JSON gigante antes de ocupar a memória da API.
+  # Os cabeçalhos de segurança das páginas (CSP, X-Frame-Options, nosniff, Referrer-Policy) são do nginx de cada front;
+  # aqui só o HSTS, o -Server e, no Beszel (que não tem nginx nosso), o X-Frame-Options.
+  # Mudou o Caddyfile? Só vale com o container recriado: bash /opt/modul-api/deploy/virada/06-caddy-para-o-modul-api.sh
+  caddyfile:
+    content: |
+      ${DOMAIN} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		# 12MB (SI, 12 000 000 bytes) > 11 MiB do multipart (o PDF de 10 MiB passa).
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-frontend:80
+      	}
+      }
+
+      # Gestão do ModulAI (modul-operacao): a mesma /api, no próprio domínio. O cookie da sessão é só deste
+      # subdomínio (host-only): entrar aqui não abre sessão no app, e vice-versa.
+      ${OPERACAO_DOMAIN:-operacao.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-operacao:80
+      	}
+      }
+
+      # Console técnico (modul-console): a mesma /api, no próprio domínio, com a sessão própria (como a gestão).
+      ${CONSOLE_DOMAIN:-console.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-console:80
+      	}
+      }
+
+      # Recursos da VPS (Beszel, pasta recursos/ do modul-console, compose próprio em /opt/modul-recursos na rede
+      # modul_modul-net): CPU, memória, disco, rede e cada container. Login do próprio Beszel. Sem ele no ar, 502.
+      ${RECURSOS_DOMAIN:-recursos.modulai.com.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		X-Frame-Options "DENY"
+      		-Server
+      	}
+      	request_body {
+      		max_size 10MB
+      	}
+      	reverse_proxy modul-beszel:8090 {
+      		transport http {
+      			read_timeout 360s
+      		}
+      	}
+      }
+
+      # Sites dos outros projetos da VPS (pasta /opt/caddy-sites, ver o volume do serviço caddy). Pasta vazia: nada muda
+      # (glob sem arquivo só gera aviso). Mudou um .caddy? Valide e recarregue sem derrubar os outros sites:
+      #   docker exec modul-caddy caddy validate --config /etc/caddy/Caddyfile && docker exec modul-caddy caddy reload --config /etc/caddy/Caddyfile
+      import /etc/caddy/sites/*.caddy

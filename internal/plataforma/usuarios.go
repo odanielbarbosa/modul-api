@@ -204,31 +204,6 @@ func (s usuarios) buscarPorEmail(ctx context.Context, email string) (Usuario, bo
 	return s.buscar(ctx, ref.UsuarioID)
 }
 
-// trocarSenha grava a senha nova, tira a senha provisória, sobe a versão (o token atual deixa de valer) e encerra
-// todas as sessões. Condição na versão lida: duas trocas ao mesmo tempo não se sobrepõem.
-func (s usuarios) trocarSenha(ctx context.Context, u Usuario, hash string) (Usuario, error) {
-	out, err := s.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
-		TableName:           aws.String(s.tabela),
-		Key:                 chaveDoUsuario(u.ID),
-		UpdateExpression:    aws.String("SET senhaHash = :hash, senhaProvisoria = :falso ADD versao :um, geracaoDeSessoes :um"),
-		ConditionExpression: aws.String("versao = :versao"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{
-			":hash": texto(hash), ":falso": &types.AttributeValueMemberBOOL{Value: false},
-			":um": numero(1), ":versao": numero(u.Versao),
-		},
-		ReturnValues: types.ReturnValueAllNew,
-	})
-	if dynamo.CondicaoFalhou(err) {
-		return Usuario{}, erros.VersaoDesatualizada
-	}
-	if err != nil {
-		return Usuario{}, err
-	}
-	var novo Usuario
-	err = attributevalue.UnmarshalMap(out.Attributes, &novo)
-	return novo, err
-}
-
 // encerrarSessoes faz todas as sessões do usuário deixarem de renovar (sobe a geração delas).
 func (s usuarios) encerrarSessoes(ctx context.Context, id string) error {
 	_, err := s.c.Atualizar(ctx, &dynamodb.UpdateItemInput{

@@ -253,7 +253,7 @@ func (m *Modulo) contarAnexo(ctx context.Context, e tenant.EmpresaID, l Lancamen
 			return err
 		}
 		t.gravar(item, naoExiste, nil)
-		return nil
+		return m.auditar(ctx, t, e, entAnexo, a.ID, nil, camposDoAnexo(*a))
 	}, 1)
 }
 
@@ -364,7 +364,7 @@ func (m *Modulo) excluirComprovante(w http.ResponseWriter, r *http.Request) erro
 	ctx := r.Context()
 	err = m.ajustarAnexos(ctx, e, l, func(t *transacao) error {
 		t.excluir(m.chave(e, skAnexo(l.ID, a.ID)), "attribute_exists(PK)")
-		return nil
+		return m.auditar(ctx, t, e, entAnexo, a.ID, camposDoAnexo(a), nil)
 	}, -1)
 	if dynamo.CondicaoFalhou(err) {
 		return erroAnexoNaoEncontrado(a.ID)

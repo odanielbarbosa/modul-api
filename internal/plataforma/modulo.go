@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
@@ -50,6 +51,8 @@ type Deps struct {
 	Fila *fila.Fila
 	// Licencas grava o contrato e as licenças da empresa nova (setup, provisionamento). Nil nos testes da plataforma.
 	Licencas licencasapi.Licencas
+	// Auditoria grava a trilha das mudanças em empresa e usuário, na mesma transação. Nil = desligada (não grava).
+	Auditoria auditoriaapi.Trilha
 }
 
 // Modulo plataforma.
@@ -68,6 +71,7 @@ type Modulo struct {
 	google   *verificadorGoogle
 	limpezas []limpezaRegistrada
 	licencas licencasapi.Licencas
+	trilha   auditoriaapi.Trilha
 }
 
 // Novo cria o módulo.
@@ -89,6 +93,10 @@ func Novo(d Deps, cfg Config) *Modulo {
 	}
 	m.fila = d.Fila
 	m.licencas = d.Licencas
+	m.trilha = d.Auditoria
+	if m.trilha == nil {
+		m.trilha = auditoriaapi.Desligada{}
+	}
 	m.google = novoVerificadorGoogle(cfg.GoogleClientID, cfg.URLDasChavesDoGoogle, d.Relogio)
 	return m
 }

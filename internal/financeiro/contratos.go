@@ -145,6 +145,9 @@ func (m *Modulo) contraparteDaParte(ctx context.Context, e tenant.EmpresaID, p a
 		t := m.novaTransacao()
 		t.gravar(item, naoExiste, nil)
 		t.gravar(unico, naoExiste, nil)
+		if err := m.auditar(ctx, t, e, entContraparte, c.ID, nil, camposDaContraparte(c)); err != nil {
+			return "", "", err
+		}
 		err = m.executar(ctx, t)
 		if dynamo.CondicaoFalhou(err) {
 			continue // outro cadastrou o nome agora: acha na volta

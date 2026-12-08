@@ -80,6 +80,7 @@ func (m *Modulo) definirMeuAviso(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	lida := a.Versao
+	antes := a
 	a.ReceberPorEmail = *p.ReceberPorEmail
 	if p.DiasDeAntecedencia != nil {
 		if *p.DiasDeAntecedencia < 0 || *p.DiasDeAntecedencia > maximoDeDiasDoAviso {
@@ -103,6 +104,14 @@ func (m *Modulo) definirMeuAviso(w http.ResponseWriter, r *http.Request) error {
 	} else {
 		cond, valores := versaoIgual(lida)
 		t.gravar(item, cond, valores)
+	}
+	var camposAntes campos
+	if lida >= 0 {
+		camposAntes = camposDoAviso(antes)
+	}
+	// no Go o aviso não tem id próprio: a chave é o usuário (um aviso por pessoa na empresa)
+	if err := m.auditar(ctx, t, e, entAviso, usuario, camposAntes, camposDoAviso(a)); err != nil {
+		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
@@ -173,12 +182,16 @@ func (m *Modulo) enviarAviso(ctx context.Context, e tenant.EmpresaID, usuario st
 		}
 		enviou = true
 	}
-	_, err = m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
-		TableName: aws.String(m.tabela), Key: m.chave(e, skAviso(usuario)),
-		UpdateExpression:          aws.String("SET ultimoEnvio = :hoje"),
-		ConditionExpression:       aws.String("attribute_exists(PK)"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":hoje": s(hoje.String())},
-	})
+	// marca o envio com a trilha (sem usuário: é a rotina, como no Java), na mesma transação
+	t := m.novaTransacao()
+	t.atualizar(m.chave(e, skAviso(usuario)), "SET ultimoEnvio = :hoje", "attribute_exists(PK)", nil,
+		map[string]types.AttributeValue{":hoje": s(hoje.String())})
+	depois := a
+	depois.UltimoEnvio = hoje.String()
+	if err := m.auditar(ctx, t, e, entAviso, usuario, camposDoAviso(a), camposDoAviso(depois)); err != nil {
+		return enviou, err
+	}
+	err = m.executar(ctx, t)
 	if dynamo.CondicaoFalhou(err) {
 		err = nil
 	}

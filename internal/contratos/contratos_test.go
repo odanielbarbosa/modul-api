@@ -185,6 +185,7 @@ type ambiente struct {
 	a, b, leitor       string
 	empresaA, empresaB uuid.UUID
 	usuarioA           uuid.UUID
+	trilha             *trilhaFalsa
 }
 
 func montar(t *testing.T, arqs arquivos.Arquivos) *ambiente {
@@ -199,12 +200,14 @@ func montar(t *testing.T, arqs arquivos.Arquivos) *ambiente {
 	a := &ambiente{t: t, fila: d.Fila, relogio: r, emissor: emissor, empresaA: uuid.New(), empresaB: uuid.New(),
 		usuarioA: uuid.New(), financeiro: novoFinanceiro(), carteiro: &carteiro{},
 		licencas: &licencas{desligados: map[string]bool{}, semContrato: map[string]bool{}}}
+	a.trilha = &trilhaFalsa{c: c}
 	a.usuarios = usuariosFalsos{nomes: map[string]string{a.usuarioA.String(): "Ana Souza"},
 		emails: map[string][]string{}}
 	email.Registrar(d.Fila, a.carteiro)
 	a.m = Novo(Deps{Dynamo: c, Relogio: r, Fila: d.Fila, Travas: d.Travas, Arquivos: arqs, Licencas: a.licencas,
-		Usuarios: a.usuarios, Financeiro: a.financeiro, Indices: SerieDeExemplo{Relogio: r}},
+		Usuarios: a.usuarios, Financeiro: a.financeiro, Indices: SerieDeExemplo{Relogio: r}, Auditoria: a.trilha},
 		Config{URLDoApp: "https://app.modul.com.br/"})
+	a.trilha.tabela = a.m.tabela
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, a.m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
 	a.a = a.token(a.usuarioA, a.empresaA, todos)

@@ -288,6 +288,9 @@ func (m *Modulo) criarContraparte(w http.ResponseWriter, r *http.Request) error 
 	t := m.novaTransacao()
 	t.gravar(item, naoExiste, nil)
 	t.gravar(nome, naoExiste, nil)
+	if err := m.auditar(ctx, t, e, entContraparte, c.ID, nil, camposDaContraparte(c)); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			return erroContraparteJaExiste(c.Nome)
@@ -349,6 +352,9 @@ func (m *Modulo) editarContraparte(w http.ResponseWriter, r *http.Request) error
 		}
 		t.gravar(nome, naoExiste, nil)
 	}
+	if err := m.auditar(ctx, t, e, entContraparte, id, camposDaContraparte(atual), camposDaContraparte(nova)); err != nil {
+		return err
+	}
 	if nova.Nome != atual.Nome {
 		if err := t.mensagem(m.fila, msgContraparteRenomeada, renomeado{EmpresaID: e.String(), ID: id, Nome: nova.Nome}); err != nil {
 			return err
@@ -390,6 +396,9 @@ func (m *Modulo) excluirContraparte(w http.ResponseWriter, r *http.Request) erro
 	t.excluir(m.chave(e, skContraparte(id)), "")
 	t.excluir(m.chave(e, skNomeDaContraparte(c.Nome)), "")
 	t.excluir(m.chave(e, skResumoDaContraparte(id)), "")
+	if err := m.auditar(ctx, t, e, entContraparte, id, camposDaContraparte(c), nil); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		return err
 	}

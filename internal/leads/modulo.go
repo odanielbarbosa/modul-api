@@ -26,6 +26,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
@@ -80,6 +81,8 @@ type Deps struct {
 	Usuarios Usuarios
 	// Base é a base pública de empresas; nil = a da Config (Minha Receita ou a de exemplo).
 	Base BaseDeEmpresas
+	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
+	Auditoria auditoriaapi.Trilha
 }
 
 // Config do módulo (modul.leads do Java).
@@ -104,6 +107,7 @@ type Modulo struct {
 	licencas Licencas
 	usuarios Usuarios
 	base     BaseDeEmpresas
+	trilha   auditoriaapi.Trilha
 	cfg      Config
 }
 
@@ -121,6 +125,9 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Usuarios == nil {
 		d.Usuarios = SemUsuarios{}
 	}
+	if d.Auditoria == nil {
+		d.Auditoria = auditoriaapi.Desligada{}
+	}
 	if d.Base == nil {
 		if cfg.Fonte == "exemplo" {
 			d.Base = BaseDeExemplo{}
@@ -128,7 +135,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 			d.Base = NovaMinhaReceita(cfg.URLDaFonte, cfg.ChamadasPorMinuto, d.Relogio)
 		}
 	}
-	m := &Modulo{licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
+	m := &Modulo{licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, trilha: d.Auditoria, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
 	if d.Dynamo != nil {
 		m.tabela = d.Dynamo.Tabela(Tabela.Nome)
 	}
@@ -285,10 +292,12 @@ func (m *Modulo) doTipo(ctx context.Context, e tenant.EmpresaID, prefixo string)
 	}
 }
 
-// transacao junta as gravações de uma operação (tudo ou nada).
+// transacao junta as gravações de uma operação (tudo ou nada). Os registros da trilha de auditoria vão separados e
+// entram no fim, depois das gravações do módulo.
 type transacao struct {
-	tabela string
-	itens  []types.TransactWriteItem
+	tabela    string
+	itens     []types.TransactWriteItem
+	auditoria []types.TransactWriteItem
 }
 
 func (m *Modulo) novaTransacao() *transacao { return &transacao{tabela: m.tabela} }
@@ -328,7 +337,8 @@ func (m *Modulo) executar(ctx context.Context, t *transacao) error {
 	if len(t.itens) == 0 {
 		return nil
 	}
-	_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: t.itens})
+	itens := append(append(make([]types.TransactWriteItem, 0, len(t.itens)+len(t.auditoria)), t.itens...), t.auditoria...)
+	_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	return err
 }
 

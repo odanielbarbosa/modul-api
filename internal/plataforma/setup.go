@@ -137,7 +137,12 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	if err != nil {
 		return err
 	}
-	itens = append(append(append(itens, daEmpresa...), doUsuario...), licencas...)
+	// O operador não tem empresa: só a empresa entra na trilha (a trilha pula o registro sem empresa).
+	trilha, err := m.itensDaTrilha(m.registroDaEmpresa(r.Context(), nil, &empresa), m.registroDoUsuario(r.Context(), nil, &operador))
+	if err != nil {
+		return err
+	}
+	itens = append(append(append(append(itens, daEmpresa...), doUsuario...), licencas...), trilha...)
 	_, err = m.c.Transacao(r.Context(), &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	// Qual condição falhou, pela posição: 0 marca, 1 CNPJ, 2 domínio, 4 e-mail.
 	switch indiceRecusado(err) {

@@ -177,11 +177,11 @@ func (m *Modulo) gravarDaRotina(ctx context.Context, e tenant.EmpresaID, antes, 
 		if renovou {
 			a := m.novaAlteracao(antes, depois, Renovacao, hoje, "Renovação automática por "+
 				strconv.Itoa(depois.MesesDeRenovacao)+" meses, até "+depois.fim().br(), nil, autor{})
-			if err := m.gravarAlteracao(e, a)(t); err != nil {
+			if err := m.gravarAlteracao(ctx, e, a)(t); err != nil {
 				return err
 			}
 		}
-		cabem := min(len(mensagens), itensPorTransacao-len(t.itens))
+		cabem := min(len(mensagens), itensPorTransacao-t.tamanho())
 		for _, msg := range mensagens[:cabem] {
 			if err := m.porEmail(t, msg); err != nil {
 				return err

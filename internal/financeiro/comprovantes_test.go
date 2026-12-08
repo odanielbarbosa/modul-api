@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivostest"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
@@ -101,6 +102,14 @@ func TestComprovantes(t *testing.T) {
 		t.Fatalf("limite: %d %s", rec.Code, rec.Body.String())
 	}
 	a.ok(204, a.a, "DELETE", caminho+"/"+id, "", nil)
+	// trilha: 10 anexos criados (o 11º, recusado pelo limite, não grava) e o excluído
+	if n := len(a.trilha.de(entAnexo, "")); n != 11 {
+		t.Fatalf("registros dos anexos: %d", n)
+	}
+	criou := a.trilha.uma(entAnexo, id, auditoriaapi.Criou)
+	exigirAlteracao(t, criou, "nomeArquivo", "<nil>", "nota fiscal.PNG")
+	exigirAlteracao(t, criou, "lancamentoId", "<nil>", l.ID)
+	exigirAlteracao(t, a.trilha.uma(entAnexo, id, auditoriaapi.Excluiu), "tamanho", "23", "<nil>")
 	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, "")
 	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "DELETE", caminho+"/"+uuid.NewString(), "")
 	if rec := a.enviar(a.a, caminho, "x.png", png); rec.Code != 201 {

@@ -401,7 +401,12 @@ func (m *Modulo) trocarSenha(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	u, err = m.usuarios.trocarSenha(ctx, u, hash)
+	// Senha nova, sem a provisória, versão + 1 (o token atual deixa de valer) e todas as sessões encerradas, com a
+	// trilha na mesma transação. Condição na versão lida: duas trocas ao mesmo tempo não se sobrepõem.
+	depois := u
+	depois.SenhaHash, depois.SenhaProvisoria = hash, false
+	depois.GeracaoDeSessoes++
+	u, err = m.salvarUsuario(ctx, u, depois)
 	if err != nil {
 		return err
 	}
@@ -438,10 +443,18 @@ type recursoDoCatalogo struct {
 	ConcedidoAoAdminDaEmpresa bool                 `json:"concedidoAoAdminDaEmpresa"`
 }
 
-// catalogoDeAcessos: a matriz de acessos (recurso × VISUALIZAR/EDITAR) para a tela de usuários.
-func (m *Modulo) catalogoDeAcessos(w http.ResponseWriter, _ *http.Request) error {
+// catalogoDeAcessos: a matriz de acessos (recurso × VISUALIZAR/EDITAR) para a tela de usuários, sem os recursos dos
+// módulos desligados (pelo ambiente ou pelo operador), como o CatalogoDeModulos.recursos() do Java.
+func (m *Modulo) catalogoDeAcessos(w http.ResponseWriter, r *http.Request) error {
+	desligados, err := m.recursosDesligados(r.Context())
+	if err != nil {
+		return err
+	}
 	lista := []recursoDoCatalogo{}
 	for _, rec := range catalogo.Recursos() {
+		if desligados[rec.Codigo] {
+			continue
+		}
 		lista = append(lista, recursoDoCatalogo{
 			Recurso: rec.Codigo, Rotulo: rec.Rotulo, ConcedidoAoAdminDaEmpresa: rec.ConcedidoAoAdminDaEmpresa,
 			Operacoes: []operacaoDoCatalogo{
@@ -450,6 +463,30 @@ func (m *Modulo) catalogoDeAcessos(w http.ResponseWriter, _ *http.Request) error
 		})
 	}
 	return web.JSON(w, http.StatusOK, lista)
+}
+
+// recursosDesligados são os recursos dos módulos desligados agora. Sem o módulo de licenças (testes da plataforma),
+// nenhum.
+func (m *Modulo) recursosDesligados(ctx context.Context) (map[string]bool, error) {
+	desligados := map[string]bool{}
+	if m.licencas == nil {
+		return desligados, nil
+	}
+	for _, mod := range catalogo.Modulos() {
+		if len(mod.Recursos) == 0 {
+			continue
+		}
+		ligado, err := m.licencas.ModuloLigado(ctx, mod.Codigo)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range mod.Recursos {
+			if !ligado {
+				desligados[rec.Codigo] = true
+			}
+		}
+	}
+	return desligados, nil
 }
 
 func (m *Modulo) exigirAntiCSRF(r *http.Request) error {
