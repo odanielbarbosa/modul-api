@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 )
 
 // Roteador é o http.ServeMux com duas diferenças: guarda o padrão da rota atendida (para o log e as métricas) e
@@ -29,7 +31,12 @@ func (rt *Roteador) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if i := info(r.Context()); i != nil {
+		i.mu.Lock()
 		i.padrao = padrao
+		i.mu.Unlock()
+	}
+	if modulo := catalogo.ModuloDoCaminho(r.URL.Path); modulo != "" {
+		logs.Adicionar(r.Context(), logs.Modulo, modulo)
 	}
 	rt.mux.ServeHTTP(w, r)
 }

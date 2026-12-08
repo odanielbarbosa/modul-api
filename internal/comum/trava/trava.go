@@ -16,6 +16,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tarefas"
 )
 
 // Travas pega e solta travas na tabela comum.
@@ -75,7 +76,13 @@ func (t *Travas) Executar(ctx context.Context, nome string, prazo time.Duration,
 	}
 	ctxRotina, cancelar := context.WithTimeout(ctx, prazo)
 	defer cancelar()
+	inicio := t.relogio.Agora()
 	errRotina := rotina(ctxRotina)
+	execucao := tarefas.Execucao{Nome: nome, Inicio: inicio, Duracao: t.relogio.Agora().Sub(inicio), Sucesso: errRotina == nil}
+	if errRotina != nil {
+		execucao.Falhas, execucao.Detalhe = 1, errRotina.Error()
+	}
+	tarefas.Registrar(execucao)
 	ctxSoltar, cancelarSoltar := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelarSoltar()
 	if err := t.Soltar(ctxSoltar, nome); err != nil && errRotina == nil {

@@ -5,9 +5,11 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strconv"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
@@ -96,6 +98,7 @@ func Responder(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	slog.ErrorContext(r.Context(), "erro inesperado", "erro", err.Error())
+	anotarErro(r.Context(), ErroInterno{Tipo: fmt.Sprintf("%T", err), Mensagem: err.Error(), Pilha: string(debug.Stack())})
 	Problema(w, erros.PorStatus(http.StatusInternalServerError, "Erro interno",
 		"Erro inesperado. Se persistir, informe ao suporte o código da requisição (X-Request-Id).", caminho))
 }

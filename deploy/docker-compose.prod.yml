@@ -123,6 +123,11 @@ services:
       MODUL_COGNITIVO_FRANQUIA_PADRAO: ${MODUL_COGNITIVO_FRANQUIA_PADRAO:-150}
       MODUL_COGNITIVO_PRECO_ENTRADA_USD: ${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}
       MODUL_COGNITIVO_PRECO_SAIDA_USD: ${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}
+      # Console de Operação: o token do POST /operacao/backups (vazio = endpoint desligado, 404), o link dos e-mails
+      # de alerta (vazio = MODUL_APP_URL + /operacao) e as linhas de log na aba Logs (padrão ligado).
+      BACKUP_NOTIFICAR_TOKEN: ${BACKUP_NOTIFICAR_TOKEN:-}
+      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${CONSOLE_DOMAIN:-console.modulai.com.br}}
+      MODUL_LOGS_NO_CONSOLE: ${MODUL_LOGS_NO_CONSOLE:-true}
     healthcheck:
       # /saude/pronto (confere o DynamoDB) pela porta de gestão, de dentro do container (imagem sem shell).
       test: ["CMD", "/api", "saude"]

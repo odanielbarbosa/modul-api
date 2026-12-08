@@ -2,13 +2,17 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -34,9 +38,46 @@ func Encadear(h http.Handler, ms ...Middleware) http.Handler {
 	return h
 }
 
-// infoDaRequisicao guarda o que o log de acesso precisa saber no fim: o padrão da rota (preenchido pelo roteador).
+// infoDaRequisicao guarda o que o log de acesso precisa saber no fim: o padrão da rota (preenchido pelo roteador), o
+// erro inesperado (500) e as anotações dos handlers (ex.: o e-mail de um login falho, para o Console de Operação).
 type infoDaRequisicao struct {
-	padrao string
+	mu        sync.Mutex
+	padrao    string
+	erro      *ErroInterno
+	anotacoes map[string]string
+}
+
+// ErroInterno é o erro inesperado que virou 500: tipo, mensagem e a pilha onde foi tratado.
+type ErroInterno struct {
+	Tipo     string
+	Mensagem string
+	Pilha    string
+}
+
+// Anotar guarda um valor da requisição para quem observa o fim dela (Medida.Anotacoes). Sem efeito fora de uma
+// requisição.
+func Anotar(ctx context.Context, chave, valor string) {
+	i := info(ctx)
+	if i == nil {
+		return
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.anotacoes == nil {
+		i.anotacoes = map[string]string{}
+	}
+	i.anotacoes[chave] = valor
+}
+
+// anotarErro guarda o erro inesperado da requisição (o primeiro).
+func anotarErro(ctx context.Context, e ErroInterno) {
+	if i := info(ctx); i != nil {
+		i.mu.Lock()
+		defer i.mu.Unlock()
+		if i.erro == nil {
+			i.erro = &e
+		}
+	}
 }
 
 type chaveDaInfo struct{}
@@ -49,6 +90,8 @@ func info(ctx context.Context) *infoDaRequisicao {
 // Padrao devolve o padrão da rota atendida (ex.: "GET /usuarios/{id}"), sem valores.
 func Padrao(ctx context.Context) string {
 	if i := info(ctx); i != nil {
+		i.mu.Lock()
+		defer i.mu.Unlock()
 		return i.padrao
 	}
 	return ""
@@ -71,12 +114,24 @@ func RequestID(next http.Handler) http.Handler {
 	})
 }
 
-// Medida é uma requisição concluída, para métricas.
+// Medida é uma requisição concluída, para métricas e para o Console de Operação.
 type Medida struct {
 	Metodo  string
 	Rota    string
 	Status  int
 	Duracao time.Duration
+	// Caminho sem a query string, como veio.
+	Caminho   string
+	IP        string
+	RequestID string
+	EmpresaID string
+	UsuarioID string
+	// Codigo do ProblemDetail da resposta de erro (vazio sem erro ou sem código).
+	Codigo string
+	// Erro inesperado (500), nil no resto.
+	Erro *ErroInterno
+	// Anotacoes dos handlers (Anotar).
+	Anotacoes map[string]string
 }
 
 // LogDeAcesso escreve uma linha por requisição (método, padrão da rota, status, duração) e repassa a medida.
@@ -84,9 +139,21 @@ func LogDeAcesso(medir func(Medida)) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			inicio := time.Now()
-			gravador := &Gravador{ResponseWriter: w}
+			gravador := &Gravador{ResponseWriter: w, capturar: true}
 			next.ServeHTTP(gravador, r)
-			m := Medida{Metodo: r.Method, Rota: Padrao(r.Context()), Status: gravador.StatusFinal(), Duracao: time.Since(inicio)}
+			ctx := r.Context()
+			m := Medida{Metodo: r.Method, Rota: Padrao(ctx), Status: gravador.StatusFinal(), Duracao: time.Since(inicio),
+				Caminho: r.URL.Path, IP: IPDoCliente(r), RequestID: logs.Campo(ctx, logs.RequestID),
+				EmpresaID: logs.Campo(ctx, logs.EmpresaID), UsuarioID: logs.Campo(ctx, logs.UsuarioID),
+				Codigo: gravador.codigoDoProblema()}
+			if i := info(ctx); i != nil {
+				i.mu.Lock()
+				m.Erro = i.erro
+				if len(i.anotacoes) > 0 {
+					m.Anotacoes = maps.Clone(i.anotacoes)
+				}
+				i.mu.Unlock()
+			}
 			if m.Rota == "" {
 				m.Rota = "(sem rota)"
 			}
@@ -107,7 +174,9 @@ func Recuperar(next http.Handler) http.Handler {
 				if err, ok := v.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 					panic(v)
 				}
-				slog.ErrorContext(r.Context(), "pânico na requisição", "valor", v, "pilha", string(debug.Stack()))
+				pilha := string(debug.Stack())
+				slog.ErrorContext(r.Context(), "pânico na requisição", "valor", v, "pilha", pilha)
+				anotarErro(r.Context(), ErroInterno{Tipo: "panic", Mensagem: fmt.Sprint(v), Pilha: pilha})
 				Problema(w, erros.PorStatus(http.StatusInternalServerError, "Erro interno",
 					"Erro inesperado. Se persistir, informe ao suporte o código da requisição (X-Request-Id).", r.URL.Path))
 			}
@@ -155,10 +224,28 @@ func CORS(origens []string) Middleware {
 	}
 }
 
-// Gravador guarda o status escrito, para o log e para a idempotência.
+// Gravador guarda o status escrito, para o log e para a idempotência. No log de acesso, guarda também o começo do
+// corpo de uma resposta de erro (ProblemDetail), para saber o código.
 type Gravador struct {
 	http.ResponseWriter
-	status int
+	status   int
+	capturar bool
+	problema []byte
+}
+
+// maximoDoProblema é quanto do corpo de erro o log de acesso guarda para achar o código.
+const maximoDoProblema = 4096
+
+// codigoDoProblema lê o "codigo" do ProblemDetail escrito (vazio se não houve).
+func (g *Gravador) codigoDoProblema() string {
+	if len(g.problema) == 0 {
+		return ""
+	}
+	var p struct {
+		Codigo string `json:"codigo"`
+	}
+	_ = json.Unmarshal(g.problema, &p)
+	return p.Codigo
 }
 
 // WriteHeader guarda o status.
@@ -172,6 +259,10 @@ func (g *Gravador) WriteHeader(status int) {
 func (g *Gravador) Write(b []byte) (int, error) {
 	if g.status == 0 {
 		g.status = http.StatusOK
+	}
+	if g.capturar && g.status >= 400 && len(g.problema) < maximoDoProblema &&
+		strings.Contains(g.Header().Get("Content-Type"), "problem+json") {
+		g.problema = append(g.problema, b[:min(len(b), maximoDoProblema-len(g.problema))]...)
 	}
 	return g.ResponseWriter.Write(b)
 }

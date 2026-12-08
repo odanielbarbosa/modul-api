@@ -29,6 +29,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/leads"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
+	"github.com/odanielbarbosa/modul-api/internal/operacao"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -132,6 +133,16 @@ func rodar() error {
 	})
 	modPlataforma.RegistrarLimpeza(cognitivo.Tabela.Nome, modCognitivo.LimparEmpresa)
 	modulos = append(modulos, modCognitivo)
+	modOperacao := operacao.Novo(operacao.Deps{
+		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Limites: deps.Limites,
+		Plataforma: plataformaDoConsole{modPlataforma}, Licencas: licencasDaLia{modLicencas},
+		Assistente: assistenteDoConsole{modCognitivo},
+	}, operacao.Config{
+		Versao: cfg.Versao, TokenDeBackup: cfg.TokenDeBackup, URLDoConsole: cfg.URLDoConsole,
+		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole,
+	})
+	modPlataforma.RegistrarLimpeza(operacao.Tabela.Nome, modOperacao.LimparEmpresa)
+	modulos = append(modulos, modOperacao)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -144,6 +155,7 @@ func rodar() error {
 		Handler: app.Handler(deps, app.Opcoes{
 			Conferencia: modPlataforma, RotaComSenhaProvisoria: modPlataforma.RotaComSenhaProvisoria,
 			OrigensDoCORS: cfg.OrigensDoCORS, TempoDaRequisicao: cfg.TempoDaRequisicao,
+			AoMedir: modOperacao.Medir,
 		}, modulos...),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -164,6 +176,13 @@ func rodar() error {
 	go modPlataforma.RodarExclusoes(ctx, deps.Travas, 30*time.Second)
 	modFinanceiro.Rodar(ctx)
 	modContratos.Rodar(ctx)
+	if cfg.LogsNoConsole {
+		logs.Copiar(modOperacao.RegistrarLog)
+	}
+	// o Console grava até depois do fim das requisições em andamento (a última gravação leva as medidas delas)
+	ctxDoConsole, pararOConsole := context.WithCancel(context.WithoutCancel(ctx))
+	defer pararOConsole()
+	operacaoParou := modOperacao.Rodar(ctxDoConsole)
 
 	falhas := make(chan error, 2)
 	for _, s := range []*http.Server{publica, gestao} {
@@ -183,7 +202,14 @@ func rodar() error {
 	slog.Info("parando: terminando as requisições em andamento")
 	ctxFim, cancelar := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancelar()
-	return errors.Join(publica.Shutdown(ctxFim), gestao.Shutdown(ctxFim))
+	err = errors.Join(publica.Shutdown(ctxFim), gestao.Shutdown(ctxFim))
+	pararOConsole()
+	select {
+	case <-operacaoParou:
+	case <-ctxFim.Done():
+	}
+	logs.Copiar(nil)
+	return err
 }
 
 // garantirTabelas cria as tabelas que faltam. Na subida junto com o DynamoDB (compose, reinício da VPS) o banco pode
@@ -286,4 +312,63 @@ type empresasDaLia struct{ p *plataforma.Modulo }
 
 func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	return a.p.RazaoSocial(ctx, empresa)
+}
+
+// plataformaDoConsole dá ao Console de Operação as empresas, os usuários de cada uma e os operadores.
+type plataformaDoConsole struct{ p *plataforma.Modulo }
+
+func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, error) {
+	lista, err := a.p.Empresas(ctx)
+	if err != nil {
+		return nil, err
+	}
+	empresas := make([]operacao.Empresa, 0, len(lista))
+	for _, e := range lista {
+		empresas = append(empresas, operacao.Empresa{ID: e.ID, RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia,
+			Cnpj: e.Cnpj, Situacao: e.Situacao, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm)})
+	}
+	return empresas, nil
+}
+
+func (a plataformaDoConsole) Usuarios(ctx context.Context, empresa tenant.EmpresaID) ([]operacao.Usuario, error) {
+	lista, err := a.p.UsuariosDaEmpresa(ctx, empresa)
+	return usuariosDoConsole(lista), err
+}
+
+func (a plataformaDoConsole) Operadores(ctx context.Context) ([]operacao.Usuario, error) {
+	lista, err := a.p.Operadores(ctx)
+	return usuariosDoConsole(lista), err
+}
+
+func usuariosDoConsole(lista []plataforma.Usuario) []operacao.Usuario {
+	usuarios := make([]operacao.Usuario, 0, len(lista))
+	for _, u := range lista {
+		usuarios = append(usuarios, operacao.Usuario{Email: u.Email, Ativo: u.Ativo(), Acessos: u.Acessos,
+			UltimoAcessoEm: deMs(u.UltimoAcessoEm)})
+	}
+	return usuarios
+}
+
+// deMs converte milissegundos (0 = nunca) em hora.
+func deMs(v int64) time.Time {
+	if v == 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(v).UTC()
+}
+
+// assistenteDoConsole dá ao Console o uso e os preços da Lia.
+type assistenteDoConsole struct{ c *cognitivo.Modulo }
+
+func (a assistenteDoConsole) UsoEntre(ctx context.Context, de, ate string) ([]operacao.UsoDoAssistente, error) {
+	lista, err := a.c.UsoEntre(ctx, de, ate)
+	uso := make([]operacao.UsoDoAssistente, 0, len(lista))
+	for _, u := range lista {
+		uso = append(uso, operacao.UsoDoAssistente(u))
+	}
+	return uso, err
+}
+
+func (a assistenteDoConsole) Precos() operacao.PrecosDoAssistente {
+	return operacao.PrecosDoAssistente(a.c.Precos())
 }

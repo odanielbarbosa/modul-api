@@ -232,3 +232,16 @@ func DoContratoPadrao() []string {
 	sort.Strings(codigos)
 	return codigos
 }
+
+// ModuloDoCaminho é o código do módulo dono do caminho pelo prefixo das rotas (o mais longo; vazio = nenhum), como
+// o "modulo" do MDC do Java: vai nos logs da requisição e nas métricas do Console de Operação.
+func ModuloDoCaminho(caminho string) string {
+	melhor, tamanho := "", 0
+	for _, m := range modulos {
+		p := m.PrefixoAPI
+		if p != "" && len(p) > tamanho && (caminho == p || strings.HasPrefix(caminho, p+"/")) {
+			melhor, tamanho = m.Codigo, len(p)
+		}
+	}
+	return melhor
+}

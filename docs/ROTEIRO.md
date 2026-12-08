@@ -371,8 +371,48 @@ Notas da 6 (produção, `docs/VIRADA.md`):
 Um por vez, em Go:
 
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
-2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
+2. ~~**Console de operação** (`/operacao/*`, 27 rotas)~~ (feito: `internal/operacao`, ver "Console de Operação" abaixo) e **atividade** (`/atividade/*`).
 3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
-4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
+4. ~~`POST /erros-front`, `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente`; `POST /operacao/backups`~~ (feito junto com o Console). Falta o `deploy/backup/backup.sh` do Go chamar o `POST /operacao/backups`: hoje ele só grava o resumo local, com `tipo` `backup-go`, que a rota recusa (mandar `backup`).
 5. **Caddy neste repositório** (hoje é uma sobreposição do compose do Java; ver `docs/VIRADA.md`, "Cuidado com o Caddy").
 6. Estoque.
+
+## Console de Operação ✅ (depois da virada)
+
+- [x] As 27 rotas de `/operacao/*` do console técnico (`modul-console`), `GET /operacao/empresas` e
+  `GET /operacao/assistente` da gestão (`modul-operacao`), `POST /erros-front`, `POST /operacao/web-vitals`,
+  `POST /operacao/csp` e `POST /operacao/backups` (token `BACKUP_NOTIFICAR_TOKEN`). As rotas da Lia por empresa
+  continuam no `cognitivo`.
+- [x] Interface para a Atividade em `internal/operacao/api` (logins falhos e erros por dia da empresa), como a
+  `OperacaoApi` do Java.
+
+Notas do Console:
+- **Nada é copiado do Postgres**: métricas, erros e logs nascem no Go. Os ganchos ficam no `internal/comum`:
+  `app.Opcoes.AoMedir` recebe a `web.Medida` de cada requisição (rota, status, duração, código do erro, o erro
+  inesperado com a pilha, as anotações do login); `logs.Copiar` manda as linhas INFO ou acima
+  (`MODUL_LOGS_NO_CONSOLE`); `tarefas` guarda em memória a última execução das rotinas com trava; a `fila` ganhou
+  `Listar`, `Reenviar` e o estado concluído (as telas de e-mails e de eventos).
+- **Como no Java, nada é gravado por requisição**: tudo é capturado em memória e gravado em lote pela rotina (15 s;
+  logs a cada 3 s), com tetos por hora (grupos de erro do navegador, chaves de segurança e de Web Vitals) e uma última
+  gravação no desligamento, depois das requisições em andamento. Batimento e alertas a cada minuto e retenção às 3 h,
+  com trava.
+- **Retenção**: o DynamoDB Local não aplica TTL, então a rotina diária varre a tabela `operacao` (`Scan` com
+  `expiraEm < agora`, manutenção) e apaga em lotes; as leituras já ignoram o que venceu. Prazos do Java: logs 7 dias,
+  requisições por minuto 14, o resto 90 (backups 365). O grupo de erro vence 90 dias depois da última ocorrência e
+  leva o fingerprint e as empresas afetadas junto.
+- **Exclusão de empresa**: a limpeza apaga a partição dela (erros por dia, logins falhos, espelho dos grupos) e a
+  ligação com os grupos (o contador de empresas afetadas desce); por 2 dias a captura em memória não grava mais nada
+  dela.
+- Diferenças do Java:
+  - `consultas-lentas` responde `disponivel: false` sempre (não há `pg_stat_statements`); `stackOriginal` é sempre
+    nulo (sem source maps no servidor), e `thread` dos logs também (Go não tem nome de thread).
+  - Versão e SHA no ar são os dois o `MODUL_VERSAO` (a imagem só recebe o SHA); `construidoEm` é nulo.
+  - Saúde: app, banco (`DescribeTable` da tabela `operacao`) e disco (`statfs` de `/`, DOWN abaixo de 10 MB livres,
+    como o actuator; fora de unix fica `UNKNOWN`). O uptime sai do resumo do dia (minutos UP e primeiro batimento) e
+    dos minutos das pontas do período.
+  - O erro do backend é agrupado por `tipo@rota` (erro devolvido) ou pela primeira função nossa da pilha (pânico).
+  - Endpoints de 7 e 30 dias saem do agregado por dia (o primeiro dia entra inteiro).
+  - Exclusões em andamento: a exclusão do Go não guarda etapa nem linhas apagadas (`etapa` nula, `linhasApagadas` 0).
+  - As filas de e-mails e de eventos são a mesma fila do Go (o e-mail é o tipo `EMAIL`); `eventoId` e `ouvinte` de
+    uma entrega são o id e o tipo da mensagem.
+  - Além do acesso, as rotas pedem o operador da plataforma (membro de empresa com o acesso recebe 403).
