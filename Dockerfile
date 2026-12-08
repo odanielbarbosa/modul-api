@@ -1,6 +1,6 @@
 # Backend do ModulAI em Go. Imagem final sem shell nem pacotes (distroless), usuário sem privilégio, ~25 MB.
-# Três binários: /api (o servidor; "/api saude" é o healthcheck), /migrar (a cópia do Postgres do Java na virada:
-# deploy/virada/migrar.sh) e /exportar (exportação das tabelas em JSON, usada
+# Três binários: /api (o servidor; "/api saude" é o healthcheck), /migrar (a cópia do Postgres do Java, usada uma vez
+# na virada) e /exportar (exportação das tabelas em JSON, usada
 # pelo backup da VPS: deploy/backup/backup.sh).
 FROM golang:1.27-alpine AS build
 WORKDIR /src

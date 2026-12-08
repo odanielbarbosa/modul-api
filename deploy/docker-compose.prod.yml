@@ -9,8 +9,8 @@
 # a API é alcançada por ele na rede modul_modul-net, pelo nome modul-api:8081. A porta de gestão (8082: saúde e
 # métricas), o DynamoDB (8000) e o Garage (3900) ficam só na rede interna.
 #
-# O Caddy (perfil "caddy") só sobe quando chamado pelo nome: quem o troca é o deploy/virada/06-caddy-para-o-modul-api.sh
-# (e a volta, o VOLTAR-CADDY-DO-JAVA.sh). Um "up -d" sem nome de serviço não mexe nele.
+# O Caddy (perfil "caddy") só sobe quando chamado pelo nome: quem o (re)cria é o deploy/virada/06-caddy-para-o-modul-api.sh.
+# Um "up -d" sem nome de serviço não mexe nele.
 #
 # Imagem da API: GHCR, publicada pelo CI na main (.github/workflows/ci.yml), tag = SHA do commit (API_TAG no .env).
 # Nome do projeto diferente do "modul-api" do compose de desenvolvimento (pasta modul-api), para não se misturarem.

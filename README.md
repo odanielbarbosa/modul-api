@@ -35,9 +35,8 @@ um script curto em `deploy/virada/`.
 
 | Pasta | O que tem |
 |---|---|
-| `deploy/virada/` | `01-criar-env`, `02-subir` (também atualiza a versão), `conferir`, `ensaio-copia-do-postgres`, `zerar-dados-go`, `03-congelar-java`, `04-caddy-para-o-go`, `05-desligar-java` e o `VOLTAR-PARA-O-JAVA` |
+| `deploy/virada/` | `01-criar-env`, `02-subir` (também atualiza a versão), `conferir` e `06-caddy-para-o-modul-api` (recria o Caddy com o Caddyfile do compose). Os scripts da virada que dependiam do Java (cópia, congelar, desligar, voltar) saíram depois que ele foi apagado da VPS (08/12/2026); estão no histórico do git |
 | `deploy/backup/` | `backup.sh` (SQLite consistente + JSON das tabelas + arquivos do Garage, age e rclone como o Java), `testar-restore.sh`, `restaurar.sh` e `instalar-cron.sh` |
-| `deploy/caddy/caddy-go.yml` | sobreposição do compose do Java que manda a `/api` para o Go |
 | `deploy/ferramentas/` | imagem auxiliar (sqlite3, rclone, curl, jq) construída na VPS |
 
 Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida

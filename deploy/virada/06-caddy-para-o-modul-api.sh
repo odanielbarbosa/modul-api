@@ -14,14 +14,11 @@
 # Na troca, o Caddy do Java é parado e guardado como modul-caddy-java e o novo sobe no lugar: poucos segundos fora do ar.
 # Depois, cada site (app, /api, operacao., console., recursos. e o http→https) tem de responder igual ao que respondia
 # antes, com o mesmo resultado de certificado; se não, o script devolve SOZINHO o Caddy do Java (o mesmo container que
-# estava no ar) e para. Deu certo: o container guardado é apagado (só o container; volumes e certificados ficam, e o
-# VOLTAR-CADDY-DO-JAVA.sh o recria a partir do compose do Java).
+# estava no ar) e para. Deu certo: o container guardado é apagado (só o container; volumes e certificados ficam).
 #
 # Já trocado? Rodar de novo recria o Caddy deste repositório com o Caddyfile atual (é assim que se aplica uma mudança
 # no Caddyfile daqui), com a mesma conferência dos sites antes e depois.
 #
-# VOLTAR ATRÁS (só se algo der errado DEPOIS da troca; nunca "por garantia", ver docs/VIRADA.md):
-#   bash /opt/modul-api/deploy/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar
 set -euo pipefail
 # shellcheck source=SCRIPTDIR/../lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -187,11 +184,8 @@ if [ "$(dono_do_caddy)" != modul-api ] || [ "$(destino_do_caddy)" != go ]; then
 	erro "o $CADDY_CONTAINER no ar não é o deste repositório mandando a /api para o Go"
 fi
 EM_TROCA=0
-# O container antigo sai: um "up caddy" esquecido no compose do Java o renomearia e o recriaria por cima. A volta, se
-# precisar, recria o Caddy do Java a partir do compose dele (VOLTAR-CADDY-DO-JAVA.sh); volumes e certificados ficam.
+# O container antigo sai (só ele; volumes e certificados ficam).
 docker rm "$CADDY_DO_JAVA_GUARDADO" > /dev/null
 
 log "ok: o Caddy agora é o do modul-api (docker compose do /opt/modul-api). Sites respondendo como antes:"
 sondar | sed 's/^/    /'
-log "Só se algo der errado a partir de agora (não rode por garantia):"
-log "    VOLTAR ATRÁS: bash $DIR_DEPLOY/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar"
