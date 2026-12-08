@@ -107,3 +107,35 @@ destino_do_caddy() {
 		echo '?'
 	fi
 }
+
+# Caddy (deploy/virada/06-caddy-para-o-modul-api.sh e VOLTAR-CADDY-DO-JAVA.sh). O do ar se chama sempre modul-caddy;
+# o do Java, depois da troca, fica parado e intacto com outro nome, para a volta.
+# shellcheck disable=SC2034
+CADDY_CONTAINER=modul-caddy
+# shellcheck disable=SC2034
+CADDY_DO_JAVA_GUARDADO=modul-caddy-java
+
+# De quem é o container ($1, padrão modul-caddy): "modul-api" (este compose), "java" (o compose do Java, projeto
+# "modul"), "ausente" ou "?" (outro projeto).
+dono_do_caddy() {
+	local projeto
+	projeto=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "${1:-$CADDY_CONTAINER}" 2> /dev/null) \
+		|| { echo ausente; return 0; }
+	case "$projeto" in
+		modul-api-prod) echo modul-api ;;
+		modul) echo java ;;
+		*) echo '?' ;;
+	esac
+}
+
+# Recusa os scripts que recriam o Caddy pelo compose do Java (04, VOLTAR-PARA-O-JAVA) depois que o Caddy passou para
+# este repositório: o compose do Java recriaria um Caddy velho por cima (ou falharia no meio).
+exigir_caddy_do_java() {
+	local dono
+	dono=$(dono_do_caddy)
+	[ "$dono" = java ] && return 0
+	if [ "$dono" = modul-api ]; then
+		erro "o Caddy já é o do modul-api (passo 06): este script é de antes disso. Para voltar o Caddy ao compose do Java: bash $DIR_DEPLOY/virada/VOLTAR-CADDY-DO-JAVA.sh --confirmar (docs/VIRADA.md)"
+	fi
+	erro "o container modul-caddy está '$dono' (esperava o do compose do Java): nada foi feito"
+}
