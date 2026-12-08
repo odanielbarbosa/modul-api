@@ -85,6 +85,9 @@ type desligado struct {
 type store struct {
 	c      *dynamo.Cliente
 	tabela string
+	// auditar devolve os itens da trilha de auditoria para a mudança na contratação (ver auditoria.go); nil = não
+	// audita.
+	auditar func(ctx context.Context, e tenant.EmpresaID, antes, depois contratacao) ([]types.TransactWriteItem, error)
 }
 
 func texto(s string) types.AttributeValue { return &types.AttributeValueMemberS{Value: s} }
@@ -172,7 +175,8 @@ func (s store) putDaContratacao(e tenant.EmpresaID, c contratacao, existia bool)
 }
 
 // alterarContratacao lê, aplica a mudança e grava com a condição da versão; tenta de novo se outra gravação
-// passou na frente. extras entram na mesma transação (ex.: o contrato, a conferência do plano).
+// passou na frente. extras entram na mesma transação (ex.: o contrato, a conferência do plano), e depois deles os
+// itens da trilha de auditoria (no fim, para errExtraRecusado continuar apontando o extra).
 func (s store) alterarContratacao(ctx context.Context, e tenant.EmpresaID,
 	mudar func(c *contratacao) ([]types.TransactWriteItem, error)) (contratacao, error) {
 	for tentativa := 0; ; tentativa++ {
@@ -180,23 +184,31 @@ func (s store) alterarContratacao(ctx context.Context, e tenant.EmpresaID,
 		if err != nil {
 			return contratacao{}, err
 		}
+		antes := c.copiar()
 		extras, err := mudar(&c)
 		if err != nil {
 			return contratacao{}, err
+		}
+		var auditoria []types.TransactWriteItem
+		if s.auditar != nil {
+			if auditoria, err = s.auditar(ctx, e, antes, c); err != nil {
+				return contratacao{}, err
+			}
 		}
 		put, err := s.putDaContratacao(e, c, existia)
 		if err != nil {
 			return contratacao{}, err
 		}
-		if len(extras) == 0 {
+		if len(extras) == 0 && len(auditoria) == 0 {
 			_, err = s.c.Gravar(ctx, &dynamodb.PutItemInput{
 				TableName: put.TableName, Item: put.Item, ConditionExpression: put.ConditionExpression,
 				ExpressionAttributeValues: put.ExpressionAttributeValues,
 			})
 		} else {
 			itens := append([]types.TransactWriteItem{{Put: put}}, extras...)
+			itens = append(itens, auditoria...)
 			_, err = s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-			if i := indiceRecusado(err); i > 0 {
+			if i := indiceRecusado(err); i > 0 && i <= len(extras) {
 				return contratacao{}, errExtraRecusado{indice: i - 1}
 			}
 		}

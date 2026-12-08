@@ -26,6 +26,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
@@ -101,6 +102,8 @@ type Deps struct {
 	Financeiro financeiroapi.Financeiro
 	// Indices é a série dos índices de reajuste; nil = a do Banco Central da Config.
 	Indices SerieDeIndices
+	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
+	Auditoria auditoriaapi.Trilha
 }
 
 // Config do módulo.
@@ -126,6 +129,7 @@ type Modulo struct {
 	usuarios   Usuarios
 	financeiro financeiroapi.Financeiro
 	indices    SerieDeIndices
+	trilha     auditoriaapi.Trilha
 	cfg        Config
 	// locais serializa os lançamentos dentro desta cópia da API: a trava do Dynamo é por cópia (o dono é a cópia),
 	// então duas requisições na mesma cópia passariam juntas por ela.
@@ -143,10 +147,13 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Indices == nil {
 		d.Indices = NovaSerie(cfg, d.Relogio)
 	}
+	if d.Auditoria == nil {
+		d.Auditoria = auditoriaapi.Desligada{}
+	}
 	return &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
 		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, financeiro: d.Financeiro,
-		indices: d.Indices, cfg: cfg,
+		indices: d.Indices, trilha: d.Auditoria, cfg: cfg,
 	}
 }
 
@@ -328,11 +335,16 @@ func (m *Modulo) doTipo(ctx context.Context, e tenant.EmpresaID, prefixo string,
 	})
 }
 
-// transacao junta as gravações de uma operação (tudo ou nada).
+// transacao junta as gravações de uma operação (tudo ou nada). Os registros da trilha de auditoria vão separados e
+// entram no fim, depois das gravações do módulo.
 type transacao struct {
-	tabela string
-	itens  []types.TransactWriteItem
+	tabela    string
+	itens     []types.TransactWriteItem
+	auditoria []types.TransactWriteItem
 }
+
+// tamanho é quantos itens a transação já tem (o limite do DynamoDB é itensPorTransacao).
+func (t *transacao) tamanho() int { return len(t.itens) + len(t.auditoria) }
 
 func (m *Modulo) novaTransacao() *transacao { return &transacao{tabela: m.tabela} }
 
@@ -380,7 +392,8 @@ func (m *Modulo) executar(ctx context.Context, t *transacao) error {
 	if len(t.itens) == 0 {
 		return nil
 	}
-	_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: t.itens})
+	itens := append(append(make([]types.TransactWriteItem, 0, t.tamanho()), t.itens...), t.auditoria...)
+	_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	return err
 }
 

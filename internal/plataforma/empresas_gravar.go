@@ -100,7 +100,12 @@ func (m *Modulo) salvarEmpresa(ctx context.Context, antes, depois Empresa, extra
 				ConditionExpression: aws.String("attribute_not_exists(PK)")}})
 		dominioNovo = 2
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, extras...)})
+	trilha, err := m.itensDaTrilha(m.registroDaEmpresa(ctx, &antes, &depois))
+	if err != nil {
+		return Empresa{}, err
+	}
+	// A trilha vai no fim: as posições acima (empresa 0, domínio novo 2) não mudam.
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(itens, extras...), trilha...)})
 	switch i := indiceRecusado(err); {
 	case i == 0:
 		return Empresa{}, erros.VersaoDesatualizada

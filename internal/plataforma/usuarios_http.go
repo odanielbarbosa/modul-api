@@ -242,9 +242,14 @@ func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...typ
 	if err != nil {
 		return err
 	}
+	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, nil, &u))
+	if err != nil {
+		return err
+	}
 	itens = append(itens, extras...)
 	return m.comVaga(ctx, u.EmpresaID, func(vaga []types.TransactWriteItem) error {
-		todos := append(slices.Clip(itens), vaga...)
+		// A trilha vai no fim: as posições do usuário (0 e 1) e da vaga não mudam.
+		todos := append(append(slices.Clip(itens), vaga...), trilha...)
 		_, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: todos})
 		if vagaDisputada(err, todos) {
 			return errVagaDisputada

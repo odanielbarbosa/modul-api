@@ -279,7 +279,11 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	if err != nil {
 		return Usuario{}, err
 	}
-	itens := append(append(daEmpresa, doUsuario...), extras...)
+	trilha, err := m.itensDaTrilha(m.registroDaEmpresa(ctx, nil, &empresa), m.registroDoUsuario(ctx, nil, &u))
+	if err != nil {
+		return Usuario{}, err
+	}
+	itens := append(append(append(daEmpresa, doUsuario...), extras...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do usuário.
 	switch indiceRecusado(err) {

@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -229,6 +230,10 @@ func (m *Modulo) gravarAnexo(ctx context.Context, e tenant.EmpresaID, a Anexo) e
 		"attribute_not_exists(quantidade) OR quantidade < :maximo",
 		map[string]types.AttributeValue{":um": n(1), ":maximo": n(maximoDeAnexosNoContrato)})
 	t.conferir(m.chave(e, skContrato(a.ContratoID)), existe, nil)
+	if err := m.auditar(ctx, t, e, entidadeAnexo, a.ID, auditoriaapi.Criou,
+		auditoriaapi.Criacao(a.naTrilha())); err != nil {
+		return err
+	}
 	err = m.executar(ctx, t)
 	if !dynamo.CondicaoFalhou(err) {
 		return err
@@ -305,6 +310,10 @@ func (m *Modulo) excluirAnexo(w http.ResponseWriter, r *http.Request) error {
 	t.excluir(m.chave(e, skAnexo(a.ContratoID, a.ID)), existe)
 	t.atualizar(m.chave(e, skQuantidadeDeAnexos(a.ContratoID)), "ADD quantidade :menos", "quantidade > :zero",
 		map[string]types.AttributeValue{":menos": n(-1), ":zero": n(0)})
+	if err := m.auditar(ctx, t, e, entidadeAnexo, a.ID, auditoriaapi.Excluiu,
+		auditoriaapi.Exclusao(a.naTrilha())); err != nil {
+		return err
+	}
 	err = m.executar(ctx, t)
 	if dynamo.CondicaoFalhou(err) {
 		return erroAnexoNaoEncontrado(a.ID)

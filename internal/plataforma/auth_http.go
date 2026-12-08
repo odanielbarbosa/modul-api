@@ -388,7 +388,12 @@ func (m *Modulo) trocarSenha(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	u, err = m.usuarios.trocarSenha(ctx, u, hash)
+	// Senha nova, sem a provisória, versão + 1 (o token atual deixa de valer) e todas as sessões encerradas, com a
+	// trilha na mesma transação. Condição na versão lida: duas trocas ao mesmo tempo não se sobrepõem.
+	depois := u
+	depois.SenhaHash, depois.SenhaProvisoria = hash, false
+	depois.GeracaoDeSessoes++
+	u, err = m.salvarUsuario(ctx, u, depois)
 	if err != nil {
 		return err
 	}

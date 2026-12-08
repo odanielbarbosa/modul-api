@@ -13,7 +13,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/odanielbarbosa/modul-api/internal/app"
+	"github.com/odanielbarbosa/modul-api/internal/atividade"
+	"github.com/odanielbarbosa/modul-api/internal/auditoria"
 	"github.com/odanielbarbosa/modul-api/internal/cognitivo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
@@ -66,17 +70,19 @@ func rodar() error {
 		return err
 	}
 	deps := app.NovasDeps(cliente, r, emissor)
+	// A trilha de auditoria: cada módulo grava nela na transação da mudança; a Atividade da empresa lê.
+	modAuditoria := auditoria.Novo(cliente, r)
 	// Licenças e plataforma dependem uma da outra (setup e empresa nova gravam licenças; licença confere empresa
 	// ativa): a plataforma entra no adaptador depois de criada.
 	empresasAtivas := &empresasDaPlataforma{}
-	modLicencas, err := licencas.Novo(licencas.Deps{Dynamo: cliente, Relogio: r, Empresas: empresasAtivas},
+	modLicencas, err := licencas.Novo(licencas.Deps{Dynamo: cliente, Relogio: r, Empresas: empresasAtivas, Auditoria: modAuditoria},
 		licencas.Config{DesligadosPorAmbiente: cfg.ModulosDesligados})
 	if err != nil {
 		return err
 	}
 	modPlataforma := plataforma.Novo(plataforma.Deps{
 		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila, Licencas: modLicencas,
+		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria,
 	}, plataforma.Config{
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
@@ -94,11 +100,12 @@ func rodar() error {
 	modFinanceiro := financeiro.Novo(financeiro.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
-		Correio: correioPelaFila{deps.Fila},
+		Correio: correioPelaFila{deps.Fila}, Auditoria: modAuditoria,
 	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
 	modContratos := contratos.Novo(contratos.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma}, Financeiro: modFinanceiro,
+		Auditoria: modAuditoria,
 	}, contratos.Config{URLDoApp: cfg.URLDoApp, FonteDosIndices: cfg.FonteDosIndices, URLDosIndices: cfg.URLDosIndices})
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
@@ -107,6 +114,7 @@ func rodar() error {
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modLeads := leads.Novo(leads.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma},
+		Auditoria: modAuditoria,
 	}, leads.Config{
 		Fonte: cfg.FonteDosLeads, URLDaFonte: cfg.URLDaFonteDosLeads, ChamadasPorMinuto: cfg.ChamadasPorMinutoDosLeads,
 		BuscasPorDia: cfg.CotaDiariaDosLeads,
@@ -138,6 +146,13 @@ func rodar() error {
 	})
 	modPlataforma.RegistrarLimpeza(cognitivo.Tabela.Nome, modCognitivo.LimparEmpresa)
 	modulos = append(modulos, modCognitivo)
+	// Atividade da empresa: acessos e erros ficam vazios até o Console de operação ligar a porta atividade.Operacao.
+	modAtividade := atividade.Novo(atividade.Deps{
+		Relogio: r, Licencas: modLicencas, Contratado: modLicencas, Auditoria: modAuditoria,
+		Usuarios: usuariosDaAtividade{modPlataforma},
+	})
+	modulos = append(modulos, modAuditoria, modAtividade)
+	modPlataforma.RegistrarLimpeza(auditoria.Tabela.Nome, modAuditoria.LimparEmpresa)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -292,4 +307,28 @@ type empresasDaLia struct{ p *plataforma.Modulo }
 
 func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	return a.p.RazaoSocial(ctx, empresa)
+}
+
+// usuariosDaAtividade dá à Atividade da empresa os usuários com o último acesso.
+type usuariosDaAtividade struct{ p *plataforma.Modulo }
+
+func (a usuariosDaAtividade) UsuariosComUltimoAcesso(ctx context.Context, empresa tenant.EmpresaID) ([]atividade.Usuario, error) {
+	usuarios, err := a.p.UsuariosDaEmpresa(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
+	lista := make([]atividade.Usuario, 0, len(usuarios))
+	for _, u := range usuarios {
+		id, err := uuid.Parse(u.ID)
+		if err != nil {
+			continue
+		}
+		item := atividade.Usuario{ID: id, Nome: u.Nome, Email: u.Email, Ativo: u.Situacao == plataforma.UsuarioAtivo}
+		if u.UltimoAcessoEm > 0 {
+			t := time.UnixMilli(u.UltimoAcessoEm).UTC()
+			item.UltimoAcessoEm = &t
+		}
+		lista = append(lista, item)
+	}
+	return lista, nil
 }

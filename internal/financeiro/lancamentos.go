@@ -138,9 +138,9 @@ func indicesDoLancamento(e tenant.EmpresaID, sk string, l Lancamento) map[string
 	return x
 }
 
-// trocarLancamento põe na transação a gravação do lançamento (novo, ou o atual virando o novo), o ponteiro e os
-// totais dos resumos. A condição sobre o atual inclui a quantidade de anexos, que muda sem subir a versão.
-func (m *Modulo) trocarLancamento(t *transacao, e tenant.EmpresaID, atual *Lancamento, novo Lancamento) error {
+// trocarLancamento põe na transação a gravação do lançamento (novo, ou o atual virando o novo), o ponteiro, os
+// totais dos resumos e o registro da trilha de auditoria (CRIOU ou ALTEROU). A condição sobre o atual inclui a quantidade de anexos, que muda sem subir a versão.
+func (m *Modulo) trocarLancamento(ctx context.Context, t *transacao, e tenant.EmpresaID, atual *Lancamento, novo Lancamento) error {
 	sk := skLancamento(novo.DataVencimento, novo.ID)
 	item, err := m.item(e, sk, novo, indicesDoLancamento(e, sk, novo))
 	if err != nil {
@@ -173,7 +173,11 @@ func (m *Modulo) trocarLancamento(t *transacao, e tenant.EmpresaID, atual *Lanca
 	}
 	d.somar(novo, 1)
 	t.somarResumos(e, d)
-	return nil
+	var antes campos
+	if atual != nil {
+		antes = camposDoLancamento(*atual)
+	}
+	return m.auditar(ctx, t, e, entLancamento, novo.ID, antes, camposDoLancamento(novo))
 }
 
 type sequencia struct {
@@ -210,7 +214,7 @@ func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []La
 		}
 		for i := range novos {
 			novos[i].Numero = primeiro + int64(i)
-			if err := m.trocarLancamento(t, e, nil, novos[i]); err != nil {
+			if err := m.trocarLancamento(ctx, t, e, nil, novos[i]); err != nil {
 				return err
 			}
 		}
@@ -245,7 +249,7 @@ func (m *Modulo) alterarLancamento(ctx context.Context, e tenant.EmpresaID, id s
 		}
 		novo.Versao = atual.Versao + 1
 		t := m.novaTransacao()
-		if err := m.trocarLancamento(t, e, &atual, novo); err != nil {
+		if err := m.trocarLancamento(ctx, t, e, &atual, novo); err != nil {
 			return Lancamento{}, err
 		}
 		err = m.executar(ctx, t)
@@ -581,8 +585,11 @@ func (p *pedidoDeParcelamento) camposManuais() []erros.CampoInvalido {
 	return campos
 }
 
-// parcelasPorTransacao cabe no limite de 100 itens da transação (2 por parcela + contador, parcelamento e resumos).
-const parcelasPorTransacao = 40
+// parcelasPorTransacao cabe no limite de 100 itens da transação: 3 por parcela (o lançamento, o ponteiro e o
+// registro da trilha de auditoria, que tem de ir na mesma transação da parcela) = 90, mais o contador, o
+// parcelamento, a lista do contrato (contratos.go) e até 3 resumos (obra, obra × categoria e contraparte: as
+// parcelas de um bloco têm os mesmos vínculos) = 96. Era 40 antes da trilha (2 por parcela).
+const parcelasPorTransacao = 30
 
 // ratear divide sem perder centavo: a sobra vai para as primeiras parcelas.
 func ratear(total Dinheiro, partes int) []Dinheiro {
@@ -598,7 +605,8 @@ func ratear(total Dinheiro, partes int) []Dinheiro {
 }
 
 // registrarParcelamento cria as N parcelas: "descrição (k/N)", vencendo no mesmo dia dos meses seguintes (no mês
-// sem o dia, o último). Até 40 parcelas vão numa transação só; acima disso, em blocos de 40.
+// sem o dia, o último). Até 30 parcelas vão numa transação só; acima disso, em blocos de 30
+// (parcelasPorTransacao), cada bloco com a trilha das parcelas dele.
 func (m *Modulo) registrarParcelamento(w http.ResponseWriter, r *http.Request) error {
 	var p pedidoDeParcelamento
 	if err := lerCorpo(r, &p, false, p.camposManuais); err != nil {

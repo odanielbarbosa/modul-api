@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -589,6 +590,10 @@ func (m *Modulo) salvar(ctx context.Context, e tenant.EmpresaID, antes Contrato,
 			return err
 		}
 		t.gravar(item, cond, valores)
+		if err := m.auditar(ctx, t, e, entidadeContrato, depois.ID, auditoriaapi.Alterou,
+			auditoriaapi.Diferenca(antes.naTrilha(), depois.naTrilha())); err != nil {
+			return err
+		}
 	}
 	if extras != nil {
 		if err := extras(t); err != nil {

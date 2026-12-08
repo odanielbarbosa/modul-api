@@ -100,6 +100,7 @@ type ambiente struct {
 	leitor   string
 	empresaA uuid.UUID
 	usuarioA uuid.UUID
+	trilha   *trilhaFalsa
 }
 
 const (
@@ -119,13 +120,15 @@ func montar(t *testing.T, cfg Config) *ambiente {
 	d := app.NovasDeps(c, r, emissor)
 	a := &ambiente{t: t, relogio: r, emissor: emissor, empresaA: uuid.New(), usuarioA: uuid.New(),
 		base: &baseFalsa{empresas: map[string]Empresa{}}, licencas: &licencas{sem: map[string]bool{}}}
+	a.trilha = &trilhaFalsa{c: c}
 	a.base.com(Empresa{CNPJ: cnpj1, RazaoSocial: "PADARIA BOM PAO LTDA", NomeFantasia: "Bom Pão", CnaeCodigo: "1091102",
 		Municipio: "BLUMENAU", MunicipioIBGE: 4202404, UF: "SC", DataAbertura: "2015-03-10", Ativa: true})
 	a.base.com(Empresa{CNPJ: cnpj2, RazaoSocial: "ACME COMERCIO LTDA", UF: "SC", DataAbertura: "2026-06-01", Ativa: true})
 	a.base.com(Empresa{CNPJ: cnpj3, RazaoSocial: "=BAIXADA SA", UF: "PR", Ativa: false})
 	m := Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Base: a.base,
-		Usuarios: usuariosFalsos{a.usuarioA.String(): "Ana Souza"}}, cfg)
+		Usuarios: usuariosFalsos{a.usuarioA.String(): "Ana Souza"}, Auditoria: a.trilha}, cfg)
 	a.m = m
+	a.trilha.tabela = m.tabela
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
 	a.a = a.token(a.usuarioA, a.empresaA, todos)

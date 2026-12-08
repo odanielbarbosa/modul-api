@@ -48,7 +48,12 @@ func (m *Modulo) salvarUsuario(ctx context.Context, antes, depois Usuario, extra
 	if len(itens) == 1 {
 		emailNovo = -2
 	}
-	itens = append(itens, extras...)
+	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, &antes, &depois))
+	if err != nil {
+		return Usuario{}, err
+	}
+	// A trilha vai no fim: as posições acima (usuário 0, e-mail novo no fim dos itens do usuário, vaga) não mudam.
+	itens = append(append(itens, extras...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	switch i := indiceRecusado(err); {
 	case vagaDisputada(err, itens):

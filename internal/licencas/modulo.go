@@ -20,6 +20,7 @@ import (
 
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
@@ -64,12 +65,15 @@ type Deps struct {
 	Relogio relogio.Relogio
 	// Empresas é opcional até a integração com a plataforma.
 	Empresas Empresas
+	// Auditoria grava a trilha das licenças, contratos e plano da empresa; nil = auditoriaapi.Desligada.
+	Auditoria auditoriaapi.Trilha
 }
 
 // Modulo licencas. Implementa api.Licencas.
 type Modulo struct {
 	relogio   relogio.Relogio
 	empresas  Empresas
+	trilha    auditoriaapi.Trilha
 	s         store
 	ambiente  map[string]bool
 	acesso    *cache[string, bool]
@@ -92,12 +96,18 @@ func Novo(d Deps, cfg Config) (*Modulo, error) {
 		}
 		ambiente[m.Codigo] = true
 	}
-	return &Modulo{
-		relogio: d.Relogio, empresas: d.Empresas, ambiente: ambiente,
+	trilha := d.Auditoria
+	if trilha == nil {
+		trilha = auditoriaapi.Desligada{}
+	}
+	m := &Modulo{
+		relogio: d.Relogio, empresas: d.Empresas, trilha: trilha, ambiente: ambiente,
 		s:         store{c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome)},
 		acesso:    novoCache[string, bool](d.Relogio, tempoDoCache),
 		desligado: novoCache[struct{}, map[string]desligado](d.Relogio, tempoDoCache),
-	}, nil
+	}
+	m.s.auditar = m.auditarContratacao
+	return m, nil
 }
 
 // Tabelas do módulo.

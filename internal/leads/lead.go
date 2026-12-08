@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -304,8 +305,9 @@ func (m *Modulo) itensDoLeadNovo(e tenant.EmpresaID, l Lead) (lead, marca map[st
 	return lead, marca, err
 }
 
-// salvar grava o lead na versão seguinte, se ainda está na lida (senão 409 de versão).
-func (m *Modulo) salvarLead(t *transacao, e tenant.EmpresaID, lida int64, l *Lead) error {
+// salvarLead grava o lead na versão seguinte, se ainda está na lida (senão 409 de versão), com o que mudou na trilha.
+func (m *Modulo) salvarLead(ctx context.Context, t *transacao, e tenant.EmpresaID, antes Lead, l *Lead) error {
+	lida := antes.Versao
 	l.Versao = lida + 1
 	item, err := m.item(e, skLead(l.ID), *l)
 	if err != nil {
@@ -313,7 +315,8 @@ func (m *Modulo) salvarLead(t *transacao, e tenant.EmpresaID, lida int64, l *Lea
 	}
 	cond, valores := versaoIgual(lida)
 	t.gravar(item, cond, valores)
-	return nil
+	return m.auditar(ctx, t, e, entidadeLead, l.ID, auditoriaapi.Alterou,
+		auditoriaapi.Diferenca(antes.naTrilha(), l.naTrilha()))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -359,6 +362,10 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 	t := m.novaTransacao()
 	t.gravar(lead, naoExiste, nil)
 	t.gravar(marcaItem, naoExiste, nil)
+	if err := m.auditar(ctx, t, e, entidadeLead, l.ID, auditoriaapi.Criou,
+		auditoriaapi.Criacao(l.naTrilha())); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			return erroJaELead()
@@ -417,7 +424,7 @@ func (m *Modulo) acompanhar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	lida := l.Versao
+	antes := l
 	if err := l.acompanhar(etapa, corpo.Anotacoes, corpo.ProximoContato); err != nil {
 		return err
 	}
@@ -428,7 +435,7 @@ func (m *Modulo) acompanhar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	t := m.novaTransacao()
-	if err := m.salvarLead(t, e, lida, &l); err != nil {
+	if err := m.salvarLead(ctx, t, e, antes, &l); err != nil {
 		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
@@ -468,6 +475,11 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 	t := m.novaTransacao()
 	t.excluir(m.chave(e, skCnpj(l.CNPJ)), "", nil)
 	t.excluir(m.chave(e, skLead(id)), existe, nil)
+	// Só o lead vai para a trilha: as interações saem em lote (o ON DELETE CASCADE do Java, fora da captura).
+	if err := m.auditar(ctx, t, e, entidadeLead, id, auditoriaapi.Excluiu,
+		auditoriaapi.Exclusao(l.naTrilha())); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
 			return erroLeadNaoEncontrado(id)

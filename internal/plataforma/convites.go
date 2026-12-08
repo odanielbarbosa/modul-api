@@ -549,7 +549,12 @@ func (m *Modulo) gravarDecisao(ctx context.Context, u Usuario, extras []types.Tr
 	if err != nil {
 		return err
 	}
-	itens = append(itens, extras...)
+	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, nil, &u))
+	if err != nil {
+		return err
+	}
+	// A trilha vai no fim: as posições dos itens do usuário e da vaga não mudam.
+	itens = append(append(itens, extras...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	if vagaDisputada(err, itens) {
 		return errVagaDisputada

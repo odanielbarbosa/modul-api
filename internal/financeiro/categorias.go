@@ -118,6 +118,9 @@ func (m *Modulo) gravarNovaCategoria(ctx context.Context, e tenant.EmpresaID, c 
 	t := m.novaTransacao()
 	t.gravar(item, naoExiste, nil)
 	t.gravar(nome, naoExiste, nil)
+	if err := m.auditar(ctx, t, e, entCategoria, c.ID, nil, camposDaCategoria(c)); err != nil {
+		return false, err
+	}
 	err = m.executar(ctx, t)
 	if dynamo.CondicaoFalhou(err) {
 		return false, nil
@@ -297,6 +300,9 @@ func (m *Modulo) editarCategoria(w http.ResponseWriter, r *http.Request) error {
 		}
 		t.gravar(nome, naoExiste, nil)
 	}
+	if err := m.auditar(ctx, t, e, entCategoria, id, camposDaCategoria(atual), camposDaCategoria(nova)); err != nil {
+		return err
+	}
 	if renomeou {
 		if err := t.mensagem(m.fila, msgCategoriaRenomeada, renomeado{EmpresaID: e.String(), ID: id, Nome: nova.Nome}); err != nil {
 			return err
@@ -353,6 +359,9 @@ func (m *Modulo) excluirCategoria(w http.ResponseWriter, r *http.Request) error 
 	t := m.novaTransacao()
 	t.excluir(m.chave(e, skCategoria(id)), "")
 	t.excluir(m.chave(e, skNomeDaCategoria(c.Nome)), "")
+	if err := m.auditar(ctx, t, e, entCategoria, id, camposDaCategoria(c), nil); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		return err
 	}

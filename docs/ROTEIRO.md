@@ -379,7 +379,10 @@ Notas da 6 (produção, `docs/VIRADA.md`):
 Um por vez, em Go:
 
 1. **Novidades que estavam no Java:** ~~o saldo da Lia e pacotes (worktree `wt/lia-saldo-back`)~~ (feito na fase 5), e o que mais tiver ficado parado.
-2. **Console de operação** (`/operacao/*`, 27 rotas) e **atividade** (`/atividade/*`): requisições, erros, logs, alertas, backups, e-mails, eventos.
+2. **Console de operação** (`/operacao/*`, 27 rotas): requisições, erros, logs, alertas, backups, e-mails, eventos.
+   ~~**Atividade da empresa** (`/atividade/*`)~~ (feito: `internal/atividade` e a trilha em `internal/auditoria`, gravada
+   pelos módulos na mesma transação da mudança; acessos e erros mostram vazio até o Console ligar a porta
+   `atividade.Operacao`; a trilha antiga do Postgres não é copiada).
 3. ~~**Gestão de clientes** (`/rastreador-clientes/*`) e **leads**~~ (feito: `internal/leads`; dados antigos com `migrar.sh producao --modulo leads`).
 4. `POST /erros-front` (erros do front para o console), `POST /operacao/csp` e `POST /operacao/web-vitals`; `GET /operacao/empresas` e `GET /operacao/assistente` da gestão do ModulAI; `POST /operacao/backups` (notificação do backup).
 5. **Caddy neste repositório**: serviço `caddy` (perfil `caddy`) do `deploy/docker-compose.prod.yml`, mesmos volumes de certificado, troca pelo `deploy/virada/06-caddy-para-o-modul-api.sh` e volta pelo `VOLTAR-CADDY-DO-JAVA.sh --confirmar` (`docs/VIRADA.md`, passo 6; falta rodar na VPS).

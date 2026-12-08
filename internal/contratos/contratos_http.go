@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -195,6 +196,10 @@ func (m *Modulo) gravarNovo(ctx context.Context, e tenant.EmpresaID, c *Contrato
 			return err
 		}
 		t.gravar(item, naoExiste, nil)
+		if err := m.auditar(ctx, t, e, entidadeContrato, c.ID, auditoriaapi.Criou,
+			auditoriaapi.Criacao(c.naTrilha())); err != nil {
+			return err
+		}
 		err = m.executar(ctx, t)
 		if dynamo.CondicaoFalhou(err) && tentativa < tentativas {
 			continue
@@ -334,7 +339,7 @@ func (m *Modulo) renovar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	a := m.novaAlteracao(antes, depois, Renovacao, m.hoje(), "Renovação até "+depois.fim().br(), nil, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(e, a)); err != nil {
+	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)
@@ -389,7 +394,8 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 // excluirContrato apaga o histórico, os anexos e o contrato. O contrato vai por último, na última transação: até lá,
 // outra tentativa acha o contrato e continua.
 func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id string) error {
-	if _, err := m.contratoExistente(ctx, e, id); err != nil {
+	c, err := m.contratoExistente(ctx, e, id)
+	if err != nil {
 		return err
 	}
 	var sks []string
@@ -416,7 +422,12 @@ func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id str
 	}
 	t := m.novaTransacao()
 	t.excluir(m.chave(e, skContrato(id)), existe)
-	err := m.executar(ctx, t)
+	// Só o contrato vai para a trilha: o histórico e os anexos saem em lote, como o delete em lote do Java.
+	if err := m.auditar(ctx, t, e, entidadeContrato, id, auditoriaapi.Excluiu,
+		auditoriaapi.Exclusao(c.naTrilha())); err != nil {
+		return err
+	}
+	err = m.executar(ctx, t)
 	if dynamo.CondicaoFalhou(err) {
 		return erroContratoNaoEncontrado(id)
 	}
