@@ -101,6 +101,14 @@ type Config struct {
 	URLDoConsole  string
 	LogsNoConsole bool
 
+	// Assinatura pelo Asaas: MODUL_ASAAS_URL (base da API com /v3; padrão o sandbox,
+	// https://api-sandbox.asaas.com/v3; em produção, a de produção), MODUL_ASAAS_API_KEY (vazia = cobrança desligada:
+	// a tela mostra os planos e não deixa assinar) e MODUL_ASAAS_WEBHOOK_TOKEN (o token que o Asaas manda no
+	// cabeçalho asaas-access-token; vazio = o webhook recusa tudo).
+	URLDoAsaas          string
+	ChaveDoAsaas        string
+	TokenDoWebhookAsaas string
+
 	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
 	Cognitivo Cognitivo
 }
@@ -206,6 +214,9 @@ func Carregar() (Config, error) {
 	}
 
 	c.TokenDeBackup = os.Getenv("BACKUP_NOTIFICAR_TOKEN")
+	c.URLDoAsaas = strings.TrimRight(texto("MODUL_ASAAS_URL", "https://api-sandbox.asaas.com/v3"), "/")
+	c.ChaveDoAsaas = os.Getenv("MODUL_ASAAS_API_KEY")
+	c.TokenDoWebhookAsaas = os.Getenv("MODUL_ASAAS_WEBHOOK_TOKEN")
 	c.URLDoConsole = strings.TrimRight(texto("MODUL_CONSOLE_URL", ""), "/")
 	if c.URLDoConsole == "" && c.Ambiente == "dev" {
 		c.URLDoConsole = urlDoConsoleEmDev

@@ -82,13 +82,13 @@ func (m *Modulo) registrosDaContratacao(ctx context.Context, e tenant.EmpresaID,
 		}
 		registros = append(registros, m.registro(ctx, e, "licenca", codigo, a, d))
 	}
-	if antes.PlanoID != depois.PlanoID {
+	if antes.PlanoID != depois.PlanoID || antes.PlanoValidoAte != depois.PlanoValidoAte {
 		var a, d map[string]any
 		if antes.PlanoID != "" {
-			a = map[string]any{"planoId": antes.PlanoID}
+			a = semVazios(map[string]any{"planoId": antes.PlanoID, "validoAte": antes.PlanoValidoAte})
 		}
 		if depois.PlanoID != "" {
-			d = map[string]any{"planoId": depois.PlanoID}
+			d = semVazios(map[string]any{"planoId": depois.PlanoID, "validoAte": depois.PlanoValidoAte})
 		}
 		registros = append(registros, m.registro(ctx, e, "plano_empresa", e.String(), a, d))
 	}

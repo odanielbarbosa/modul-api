@@ -135,6 +135,11 @@ services:
       BACKUP_NOTIFICAR_TOKEN: ${BACKUP_NOTIFICAR_TOKEN:-}
       MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console}
       MODUL_LOGS_NO_CONSOLE: ${MODUL_LOGS_NO_CONSOLE:-true}
+      # Assinatura pelo Asaas: sem a chave, a cobrança fica desligada (a tela mostra os planos e não deixa assinar).
+      # MODUL_ASAAS_URL: o sandbox por padrão; em produção, a URL da API de produção do Asaas (com /v3).
+      MODUL_ASAAS_URL: ${MODUL_ASAAS_URL:-https://api-sandbox.asaas.com/v3}
+      MODUL_ASAAS_API_KEY: ${MODUL_ASAAS_API_KEY:-}
+      MODUL_ASAAS_WEBHOOK_TOKEN: ${MODUL_ASAAS_WEBHOOK_TOKEN:-}
     healthcheck:
       # /saude/pronto (confere o DynamoDB) pela porta de gestão, de dentro do container (imagem sem shell).
       test: ["CMD", "/api", "saude"]

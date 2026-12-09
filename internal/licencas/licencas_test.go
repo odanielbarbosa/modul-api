@@ -374,7 +374,7 @@ func TestPlanos(t *testing.T) {
 	a.exigir(a.chamar("GET", "/planos", a.operador, ""), 200, `[]`)
 	basico := a.criarPlano(corpoDoPlano)
 	esperado := `{"id":"` + basico.ID + `","codigo":"BASICO","nome":"Básico","descricao":"Para começar",
-		"modulos":["COGNITIVO","GESTAO_FINANCEIRA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null}`
+		"modulos":["COGNITIVO","GESTAO_FINANCEIRA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}`
 	a.exigir(a.chamar("GET", "/planos/"+basico.ID, a.operador, ""), 200, esperado)
 
 	a.erro(a.chamar("POST", "/planos", a.operador, corpoDoPlano), 409, "CONTRATO_LICENCA.PLANO_JA_EXISTE")
@@ -401,7 +401,7 @@ func TestPlanos(t *testing.T) {
 
 	editar := `{"nome":"Básico 2","modulos":["CONTRATOS"],"ativo":false,"versao":0}`
 	a.exigir(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 200, `{"id":"`+basico.ID+`","codigo":"BASICO",
-		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null}`)
+		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}`)
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 409, "COMUM.CONFLITO_DE_VERSAO")
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, `{"nome":"B","modulos":[]}`), 400, "COMUM.DADOS_INVALIDOS")
 	a.erro(a.chamar("PUT", "/planos/"+uuid.NewString(), a.operador, editar), 404, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO")
@@ -422,7 +422,7 @@ func TestPlanos(t *testing.T) {
 func TestPlanoDaEmpresa(t *testing.T) {
 	a := montar(t)
 	caminho := "/empresas/" + a.empresaA.String() + "/plano"
-	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null}`)
+	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null,"validoAte":null}`)
 
 	basico := a.criarPlano(corpoDoPlano)
 	inativo := a.criarPlano(`{"codigo":"VELHO","nome":"Velho","modulos":[],"ativo":false}`)
@@ -432,9 +432,9 @@ func TestPlanoDaEmpresa(t *testing.T) {
 	a.erro(a.chamar("PUT", "/empresas/"+a.inativa.String()+"/plano", a.operador, `{"planoId":"`+basico.ID+`"}`), 422,
 		"CONTRATO_LICENCA.EMPRESA_INATIVA")
 
-	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","plano":{"id":"` + basico.ID +
+	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","validoAte":null,"plano":{"id":"` + basico.ID +
 		`","codigo":"BASICO","nome":"Básico","descricao":"Para começar","modulos":["COGNITIVO","GESTAO_FINANCEIRA"],
-		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null}}`
+		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}}`
 	a.exigir(a.chamar("PUT", caminho, a.operador, `{"planoId":"`+basico.ID+`"}`), 200, esperado)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, esperado)
 
@@ -452,7 +452,7 @@ func TestPlanoDaEmpresa(t *testing.T) {
 	a.exigir(a.chamar("DELETE", caminho, a.operador, ""), 204, "")
 	a.exigir(a.chamar("DELETE", caminho, a.operador, ""), 204, "")
 	a.erro(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
-	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null}`)
+	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null,"validoAte":null}`)
 }
 
 // O trial do cadastro: os módulos até a data (inclusive) e, havendo, o plano padrão somado aos módulos.

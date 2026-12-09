@@ -54,6 +54,12 @@ func (m *Modulo) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (str
 	return e.RazaoSocial, ok, err
 }
 
+// Empresa devolve o cadastro da empresa (qualquer situação); falso = não existe (para a cobrança: razão social e CNPJ
+// do pagador).
+func (m *Modulo) Empresa(ctx context.Context, empresa tenant.EmpresaID) (Empresa, bool, error) {
+	return m.empresas.buscar(ctx, empresa.String())
+}
+
 // Empresas lista todas as empresas, em qualquer situação (para o Console de Operação).
 func (m *Modulo) Empresas(ctx context.Context) ([]Empresa, error) { return m.empresas.todas(ctx) }
 
