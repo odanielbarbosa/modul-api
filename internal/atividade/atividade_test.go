@@ -100,9 +100,9 @@ func montar(t *testing.T) *ambiente {
 		Contratado: contratadoFalso{a.a: {
 			Plano: &licencasapi.PlanoResumo{Codigo: "ESSENCIAL", Nome: "Essencial", LimiteDeUsuarios: &limite,
 				Modulos: []string{"GESTAO_FINANCEIRA"}},
-			Modulos: []licencasapi.ModuloLiberado{{Codigo: "GESTAO_FINANCEIRA", Nome: "Gestão Financeira", DoPlano: true,
+			Modulos: []licencasapi.ModuloLiberado{{Codigo: "GESTAO_FINANCEIRA", Nome: "Financeiro", DoPlano: true,
 				LicencaVigente: true, ValidadeDaLicenca: "2027-01-31"}},
-			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "GESTAO_FINANCEIRA", Nome: "Gestão Financeira",
+			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "GESTAO_FINANCEIRA", Nome: "Financeiro",
 				Status: "ATIVA", Validade: "2027-01-31", Vigente: true}},
 		}},
 	})
@@ -386,9 +386,9 @@ func TestUsoEPlano(t *testing.T) {
 		t.Fatalf("%d %s", st, texto)
 	}
 	esperado := `{"plano":{"codigo":"ESSENCIAL","nome":"Essencial","limiteDeUsuarios":5,"modulos":["GESTAO_FINANCEIRA"]},` +
-		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira",` +
+		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"GESTAO_FINANCEIRA","nome":"Financeiro",` +
 		`"doPlano":true,"licencaVigente":true,"validadeDaLicenca":"2027-01-31"}],"licencas":[{"modulo":"GESTAO_FINANCEIRA",` +
-		`"nome":"Gestão Financeira","status":"ATIVA","validade":"2027-01-31","vigente":true,"avulsa":false}]}`
+		`"nome":"Financeiro","status":"ATIVA","validade":"2027-01-31","vigente":true,"avulsa":false}]}`
 	if strings.TrimSpace(texto) != esperado {
 		t.Fatalf("uso e plano:\n%s\nesperava\n%s", texto, esperado)
 	}
@@ -407,8 +407,8 @@ func TestErrosSemNadaTecnico(t *testing.T) {
 		{Dia: "2026-12-07", Modulo: "XYZ", Quantidade: 4},
 	}
 	st, _, texto := a.get(a.tokA, "/atividade/erros?dias=3")
-	esperado := `[{"dia":"2026-12-07","modulo":"GESTAO_FINANCEIRA","nomeDoModulo":"Gestão Financeira","quantidade":1,` +
-		`"mensagem":"Instabilidade em Gestão Financeira"},{"dia":"2026-12-07","modulo":"XYZ","nomeDoModulo":"XYZ",` +
+	esperado := `[{"dia":"2026-12-07","modulo":"GESTAO_FINANCEIRA","nomeDoModulo":"Financeiro","quantidade":1,` +
+		`"mensagem":"Instabilidade em Financeiro"},{"dia":"2026-12-07","modulo":"XYZ","nomeDoModulo":"XYZ",` +
 		`"quantidade":4,"mensagem":"Instabilidade em XYZ"},{"dia":"2026-12-05","modulo":"","nomeDoModulo":null,` +
 		`"quantidade":2,"mensagem":"Instabilidade no sistema"}]`
 	if st != http.StatusOK || strings.TrimSpace(texto) != esperado {

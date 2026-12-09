@@ -44,7 +44,10 @@ type contratacao struct {
 	Licencas         map[string]Licenca `dynamodbav:"licencas"`
 	PlanoID          string             `dynamodbav:"planoId,omitempty"`
 	PlanoAtribuidoEm int64              `dynamodbav:"planoAtribuidoEm,omitempty"`
-	Versao           int64              `dynamodbav:"versao"`
+	// PlanoValidoAte (AAAA-MM-DD, inclusive) é até quando o plano pago vale; vazio = sem prazo (o plano que o operador
+	// atribui e o padrão). A cobrança estende a cada pagamento e encerra no estorno.
+	PlanoValidoAte string `dynamodbav:"planoValidoAte,omitempty"`
+	Versao         int64  `dynamodbav:"versao"`
 }
 
 // contrato é o item EMPRESA#<e> / CONTRATO#<id>.
@@ -71,6 +74,10 @@ type Plano struct {
 	Versao           int64    `dynamodbav:"versao"`
 	// PedidosDaLiaPorMes é o saldo de pedidos da Lia que o plano dá por mês; nil = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `dynamodbav:"pedidosDaLiaPorMes,omitempty"`
+	// PrecoMensal e PrecoAnual em centavos; nil = o plano não é vendido nesse ciclo (a tela Assinatura só mostra plano
+	// ativo com preço).
+	PrecoMensal *int64 `dynamodbav:"precoMensal,omitempty"`
+	PrecoAnual  *int64 `dynamodbav:"precoAnual,omitempty"`
 }
 
 func (p Plano) incluiModulo(codigo string) bool { return slices.Contains(p.Modulos, codigo) }

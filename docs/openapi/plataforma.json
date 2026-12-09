@@ -298,6 +298,153 @@
         "tags" : [ "cadastro-controller" ]
       }
     },
+    "/cobranca/assinatura" : {
+      "delete" : {
+        "operationId" : "cancelarAssinatura",
+        "description" : "Cancela a renovação: a assinatura sai do Asaas e o plano vale até o fim do que foi pago. Idempotente (204).",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      },
+      "get" : {
+        "operationId" : "verAssinatura",
+        "description" : "Situação da assinatura da empresa do token e os planos à venda (MINHA_EMPRESA_VISUALIZAR).",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CobrancaAssinaturaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      },
+      "post" : {
+        "operationId" : "assinar",
+        "description" : "Assina o plano no Asaas (MINHA_EMPRESA_EDITAR). Cartão: checkout recorrente; Pix ou boleto: assinatura com a fatura. O link de pagamento vem em pendente.link. A vigente só é trocada no primeiro pagamento da nova. Erros: 422 COBRANCA.PLANO_INDISPONIVEL, 422 COBRANCA.CADASTRO_INCOMPLETO, 409 COBRANCA.JA_ASSINADO, 422 COBRANCA.ASAAS_RECUSOU, 503 COBRANCA.ASAAS_INDISPONIVEL, 503 COBRANCA.DESLIGADA.",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CobrancaAssinarCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CobrancaAssinaturaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      }
+    },
+    "/cobranca/cobrancas" : {
+      "get" : {
+        "operationId" : "listarCobrancas",
+        "description" : "Cobranças da empresa do token, da de vencimento mais recente para a mais antiga.",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/CobrancaCobrancaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      }
+    },
+    "/cobranca/empresas/{empresaId}" : {
+      "get" : {
+        "operationId" : "verAssinaturaDaEmpresa",
+        "description" : "Assinatura e cobranças de uma empresa, para o operador (LICENCAS_VISUALIZAR).",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CobrancaAssinaturaDaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      }
+    },
+    "/cobranca/webhook/asaas" : {
+      "post" : {
+        "operationId" : "webhookDoAsaas",
+        "description" : "Webhook do Asaas (público; exige o cabeçalho asaas-access-token). Trata cada evento uma vez. 401 COBRANCA.WEBHOOK_NAO_AUTORIZADO.",
+        "security" : [ ],
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "asaas-access-token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cobranca-assinatura-controller" ]
+      }
+    },
     "/contratos" : {
       "post" : {
         "operationId" : "criar_3",
@@ -1929,6 +2076,190 @@
           }
         }
       },
+      "CobrancaAssinadoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ciclo" : {
+            "type" : "string",
+            "enum" : [ "MENSAL", "ANUAL" ]
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "forma" : {
+            "type" : "string",
+            "enum" : [ "CARTAO", "PIX_BOLETO" ]
+          },
+          "link" : {
+            "type" : "string",
+            "description" : "Onde pagar (fatura ou checkout); só na pendente."
+          },
+          "planoId" : {
+            "type" : "string"
+          },
+          "planoNome" : {
+            "type" : "string"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ATIVA", "CANCELADA" ],
+            "description" : "Só na vigente."
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "ciclo", "criadaEm", "forma", "planoId", "planoNome", "valor" ]
+      },
+      "CobrancaAssinarCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ciclo" : {
+            "type" : "string",
+            "enum" : [ "MENSAL", "ANUAL" ]
+          },
+          "forma" : {
+            "type" : "string",
+            "enum" : [ "CARTAO", "PIX_BOLETO" ]
+          },
+          "planoId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "ciclo", "forma", "planoId" ]
+      },
+      "CobrancaAssinaturaDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assinatura" : {
+            "$ref" : "#/components/schemas/CobrancaAssinaturaResponse"
+          },
+          "cobrancas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CobrancaCobrancaResponse"
+            }
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "assinatura", "cobrancas", "empresaId" ]
+      },
+      "CobrancaAssinaturaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cobrancaLigada" : {
+            "type" : "boolean",
+            "description" : "Falso = o ambiente não tem o Asaas configurado (não dá para assinar)."
+          },
+          "emAtraso" : {
+            "type" : "boolean"
+          },
+          "pendente" : {
+            "$ref" : "#/components/schemas/CobrancaAssinadoResponse"
+          },
+          "planoId" : {
+            "type" : "string"
+          },
+          "planoNome" : {
+            "type" : "string"
+          },
+          "planos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CobrancaPlanoAVendaResponse"
+            }
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "EM_TESTE", "ATIVA", "EM_ATRASO", "CANCELADA", "VENCIDA", "CORTESIA", "SEM_ASSINATURA" ]
+          },
+          "testeAte" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Até quando o plano pago vale (inclusive)."
+          },
+          "vigente" : {
+            "$ref" : "#/components/schemas/CobrancaAssinadoResponse"
+          }
+        },
+        "required" : [ "cobrancaLigada", "emAtraso", "planos", "situacao" ]
+      },
+      "CobrancaCobrancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "forma" : {
+            "type" : "string",
+            "description" : "billingType do Asaas (PIX, BOLETO, CREDIT_CARD, UNDEFINED)."
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "link" : {
+            "type" : "string"
+          },
+          "pagaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "planoNome" : {
+            "type" : "string"
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "status do Asaas (PENDING, RECEIVED, CONFIRMED, OVERDUE, REFUNDED, DELETED...)."
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "forma", "id", "situacao", "valor", "vencimento" ]
+      },
+      "CobrancaPlanoAVendaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "precoAnual" : {
+            "type" : "number"
+          },
+          "precoMensal" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "codigo", "id", "modulos", "nome" ]
+      },
       "ContratoLicencaAtribuirPlanoCommand" : {
         "type" : "object",
         "properties" : {
@@ -1993,6 +2324,16 @@
             "type" : "integer",
             "format" : "int32",
             "minimum" : 0
+          },
+          "precoMensal" : {
+            "type" : "number",
+            "description" : "Preço mensal em reais (até 2 casas); nulo = não vendido no ciclo mensal.",
+            "exclusiveMinimum" : 0
+          },
+          "precoAnual" : {
+            "type" : "number",
+            "description" : "Preço anual em reais (até 2 casas); nulo = não vendido no ciclo anual.",
+            "exclusiveMinimum" : 0
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -2036,6 +2377,16 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "precoMensal" : {
+            "type" : "number",
+            "description" : "Preço mensal em reais (até 2 casas); nulo = não vendido no ciclo mensal.",
+            "exclusiveMinimum" : 0
+          },
+          "precoAnual" : {
+            "type" : "number",
+            "description" : "Preço anual em reais (até 2 casas); nulo = não vendido no ciclo anual.",
+            "exclusiveMinimum" : 0
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -2062,6 +2413,11 @@
           },
           "plano" : {
             "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+          },
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Até quando o plano pago vale (inclusive); nulo = sem prazo."
           }
         }
       },
@@ -2104,6 +2460,14 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "precoMensal" : {
+            "type" : "number",
+            "description" : "Preço mensal em reais; nulo = não vendido no ciclo mensal."
+          },
+          "precoAnual" : {
+            "type" : "number",
+            "description" : "Preço anual em reais; nulo = não vendido no ciclo anual."
           }
         }
       },

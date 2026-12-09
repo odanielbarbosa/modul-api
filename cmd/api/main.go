@@ -18,6 +18,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/app"
 	"github.com/odanielbarbosa/modul-api/internal/atividade"
 	"github.com/odanielbarbosa/modul-api/internal/auditoria"
+	"github.com/odanielbarbosa/modul-api/internal/cobranca"
 	"github.com/odanielbarbosa/modul-api/internal/cognitivo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
@@ -166,6 +167,17 @@ func rodar() error {
 	modPlataforma.RegistrarLimpeza(operacao.Tabela.Nome, modOperacao.LimparEmpresa)
 	modulos = append(modulos, modOperacao)
 
+	// Assinatura pelo Asaas: sem a chave, a cobrança fica desligada (a tela mostra os planos e não deixa assinar).
+	var asaas cobranca.Gateway
+	if cfg.ChaveDoAsaas != "" {
+		asaas = cobranca.NovoAsaas(cfg.URLDoAsaas, cfg.ChaveDoAsaas)
+	}
+	modCobranca := cobranca.Novo(cobranca.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: modLicencas, Empresas: pagadorDaPlataforma{modPlataforma}, Asaas: asaas,
+	}, cobranca.Config{URLDoApp: cfg.URLDoApp, TokenDoWebhook: cfg.TokenDoWebhookAsaas})
+	modPlataforma.RegistrarLimpeza(cobranca.Tabela.Nome, modCobranca.LimparEmpresa)
+	modulos = append(modulos, modCobranca)
+
 	// Atividade da empresa: acessos e erros vêm do Console de operação.
 	modAtividade := atividade.Novo(atividade.Deps{
 		Relogio: r, Licencas: modLicencas, Contratado: modLicencas, Auditoria: modAuditoria,
@@ -298,7 +310,7 @@ func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string)
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
 }
 
-// usuariosDosContratos dá à Gestão de Contratos o nome do autor de uma alteração e os destinatários dos avisos.
+// usuariosDosContratos dá aos Contratos o nome do autor de uma alteração e os destinatários dos avisos.
 type usuariosDosContratos struct{ p *plataforma.Modulo }
 
 func (a usuariosDosContratos) Nome(ctx context.Context, id string) (string, bool, error) {
@@ -342,6 +354,23 @@ type empresasDaLia struct{ p *plataforma.Modulo }
 
 func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	return a.p.RazaoSocial(ctx, empresa)
+}
+
+// pagadorDaPlataforma dá à cobrança a razão social e o CNPJ da empresa e o e-mail de quem assina.
+type pagadorDaPlataforma struct{ p *plataforma.Modulo }
+
+func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.EmpresaID, usuario string) (cobranca.Pagador, bool, error) {
+	e, ok, err := a.p.Empresa(ctx, empresa)
+	if err != nil || !ok {
+		return cobranca.Pagador{}, ok, err
+	}
+	pagador := cobranca.Pagador{RazaoSocial: e.RazaoSocial, Cnpj: e.Cnpj}
+	if u, ok, err := a.p.BuscarUsuario(ctx, usuario); err != nil {
+		return cobranca.Pagador{}, false, err
+	} else if ok && u.EmpresaID == empresa.String() {
+		pagador.Email = u.Email
+	}
+	return pagador, true, nil
 }
 
 // plataformaDoConsole dá ao Console de Operação as empresas, os usuários de cada uma e os operadores.

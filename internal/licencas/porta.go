@@ -199,8 +199,9 @@ func (m *Modulo) PedidosDaLiaPorMes(ctx context.Context, e tenant.EmpresaID) (*i
 }
 
 // planoDa é o plano da contratação, se ela tem um.
+// planoDa é o plano da empresa, se houver e estiver no prazo (o pago vence; o sem prazo não).
 func (m *Modulo) planoDa(ctx context.Context, c contratacao) (Plano, bool, error) {
-	if c.PlanoID == "" {
+	if c.PlanoID == "" || !c.planoNoPrazo(m.hoje()) {
 		return Plano{}, false, nil
 	}
 	return m.s.buscarPlano(ctx, c.PlanoID)

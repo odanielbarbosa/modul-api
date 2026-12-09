@@ -51,7 +51,7 @@ func deContas(c financeiroapi.LancamentosDoContrato) respostaDasContas {
 	}
 }
 
-// contas são as contas do contrato na Gestão Financeira (sem a licença dela: nenhuma).
+// contas são as contas do contrato no Financeiro (sem a licença dela: nenhuma).
 func (m *Modulo) contas(w http.ResponseWriter, r *http.Request) error {
 	c, err := m.contratoDoCaminho(r)
 	if err != nil {

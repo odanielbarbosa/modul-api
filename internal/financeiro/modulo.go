@@ -1,4 +1,4 @@
-// Package financeiro é o módulo Gestão Financeira (no Java: gestaofinanceira): lançamentos (avulsos, parcelados e
+// Package financeiro é o módulo Financeiro (no Java: gestaofinanceira): lançamentos (avulsos, parcelados e
 // recorrentes), categorias, fornecedores e clientes (contrapartes), centros de custo (obras) e orçamento,
 // comprovantes, relatórios e o aviso por e-mail das contas a vencer.
 //
@@ -118,7 +118,7 @@ type Config struct {
 	URLDoApp string
 }
 
-// Modulo Gestão Financeira.
+// Modulo Financeiro.
 type Modulo struct {
 	c        *dynamo.Cliente
 	tabela   string

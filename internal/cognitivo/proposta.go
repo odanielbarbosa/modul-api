@@ -164,10 +164,10 @@ func daLicenca(r Repertorio, tela *Tela) Proposta {
 	if tela != nil {
 		onde = "pela tela " + tela.Rotulo + "."
 	}
-	mensagem := "Fazer isso pelo assistente faz parte da licença do ModulAI Cognitivo. Peça ao gestor da empresa " +
+	mensagem := "Fazer isso pelo assistente faz parte da licença da Lia. Peça ao gestor da empresa " +
 		"para contratar; enquanto isso, você pode fazer " + onde
 	if r.Licenciado {
-		mensagem = "Fazer isso pelo assistente exige o acesso ao ModulAI Cognitivo. Peça ao administrador da empresa " +
+		mensagem = "Fazer isso pelo assistente exige o acesso à Lia. Peça ao administrador da empresa " +
 			"para liberar; enquanto isso, você pode fazer " + onde
 	}
 	return Proposta{Tipo: TipoAcaoDaLicenca, Valores: Valores{}, Faltando: []string{}, Mensagem: mensagem, Tela: tela,

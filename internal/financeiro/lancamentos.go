@@ -47,7 +47,7 @@ type Lancamento struct {
 	Parcela            int      `dynamodbav:"parcela,omitempty"`
 	Parcelas           int      `dynamodbav:"parcelas,omitempty"`
 	QuantidadeDeAnexos int64    `dynamodbav:"quantidadeDeAnexos"`
-	// ContratoID é o contrato (Gestão de Contratos) que gerou a conta; vazio = lançada à mão.
+	// ContratoID é o contrato (Contratos) que gerou a conta; vazio = lançada à mão.
 	ContratoID string `dynamodbav:"contratoId,omitempty"`
 	// ContaBancariaID é o caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro, informado ao
 	// pagar; vazio = não informado (não mexe em saldo nenhum).

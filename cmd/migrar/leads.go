@@ -10,7 +10,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/leads"
 )
 
-// Gestão de Clientes (leads): os leads (com a marca do CNPJ, a chave única do Java), as interações da linha do tempo
+// Comercial (leads): os leads (com a marca do CNPJ, a chave única do Java), as interações da linha do tempo
 // e o uso da busca por dia (a cota).
 func (p *plano) lerLeads(ctx context.Context, org *origem) error {
 	const t = moduloLeads

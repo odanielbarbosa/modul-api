@@ -176,7 +176,7 @@ func (c *consulta) existeELigado(codigo string) (catalogo.Modulo, bool, error) {
 	return modulo, ligado, err
 }
 
-// licenciado: a empresa tem a licença do ModulAI Cognitivo (plano ou licença vigente).
+// licenciado: a empresa tem a licença da Lia (plano ou licença vigente).
 func (c *consulta) licenciado() (bool, error) { return c.temLicenca(Codigo) }
 
 // permitidas são as ações que este usuário desta empresa pode usar agora: o acesso da ação e o módulo disponível

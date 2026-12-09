@@ -140,7 +140,7 @@ func indisponivelProblema(caminho string) erros.Problema {
 // devolvidos mesmo se a requisição passar do tempo.
 func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos map[string]bool, texto string) (Proposta, error) {
 	if m.interpretador == nil || !m.interpretador.Ativo() {
-		return Proposta{}, regra("DESLIGADO", "O ModulAI Cognitivo não está ligado neste ambiente.")
+		return Proposta{}, regra("DESLIGADO", "A Lia não está ligada neste ambiente.")
 	}
 	texto = strings.TrimSpace(texto)
 	if texto == "" || tamanhoJava(texto) > m.cfg.TamanhoMaximoDoTexto {
@@ -233,5 +233,5 @@ func (m *Modulo) reservarCota(ctx context.Context, e tenant.EmpresaID, hoje time
 			" pedidos à Lia hoje, o máximo por dia. Amanhã libera de novo.")
 	}
 	return regra("COTA_ESGOTADA", "A empresa já usou os "+strconv.Itoa(limite)+
-		" pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a licença do ModulAI Cognitivo o limite é maior.")
+		" pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a licença da Lia o limite é maior.")
 }

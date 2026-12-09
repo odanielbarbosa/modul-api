@@ -72,7 +72,7 @@ func (u usuariosFalsos) EmailsAtivosComAcesso(_ context.Context, e tenant.Empres
 	return u.emails[e.String()], nil
 }
 
-// financeiroFalso é a porta da Gestão Financeira em memória.
+// financeiroFalso é a porta do Financeiro em memória.
 type financeiroFalso struct {
 	mu       sync.Mutex
 	obras    map[string]string // empresa|obra → nome
@@ -506,7 +506,7 @@ func TestEditarEEncerrar(t *testing.T) {
 	a.erro(409, "COMUM.CONFLITO_DE_VERSAO", a.a, "PUT", "/"+c.ID, editado)
 	a.erro(404, "CONTRATOS.CONTRATO_NAO_ENCONTRADO", a.a, "PUT", "/"+uuid.NewString(), editado)
 
-	// obra: exige a Gestão Financeira e a obra da empresa
+	// obra: exige o Financeiro e a obra da empresa
 	obra := uuid.NewString()
 	a.financeiro.obras[a.empresaA.String()+"|"+obra] = "Residencial Ipê"
 	comObra := func(id string) string { return strings.Replace(editado, `"versao":0`, `"obraId":"`+id+`"`, 1) }
@@ -524,7 +524,7 @@ func TestEditarEEncerrar(t *testing.T) {
 		t.Fatalf("filtro por obra: %d", pagina.TotalItens)
 	}
 	a.licencas.ligar(ModuloFinanceiro, false)
-	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Gestão Financeira.",
+	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Financeiro.",
 		a.a, "PUT", "/"+c.ID, comObra(obra))
 	a.licencas.ligar(ModuloFinanceiro, true)
 

@@ -11,7 +11,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// Financeiro é o que os outros módulos usam da Gestão Financeira.
+// Financeiro é o que os outros módulos usam do Financeiro.
 type Financeiro interface {
 	// NomeDaObra é o nome atual da obra (centro de custo) da empresa; falso = não existe na empresa.
 	NomeDaObra(ctx context.Context, empresa tenant.EmpresaID, obraID string) (string, bool, error)
@@ -50,7 +50,7 @@ type Parcela struct {
 	Centavos   int64
 }
 
-// LancamentosDoContrato são as contas que a Gestão Financeira tem de um contrato (sem as canceladas). Valores em
+// LancamentosDoContrato são as contas que o Financeiro tem de um contrato (sem as canceladas). Valores em
 // centavos.
 type LancamentosDoContrato struct {
 	Quantidade    int64

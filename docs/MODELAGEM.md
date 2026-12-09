@@ -80,6 +80,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `leads` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
 | `cognitivo` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
 | `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
+| `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação

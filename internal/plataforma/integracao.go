@@ -42,7 +42,7 @@ func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, 
 	return m.licencas.ItensDoCadastro(ctx, empresa, catalogo.Licenciaveis(), fim)
 }
 
-// UsuariosDaEmpresa lista os usuários da empresa (para os destinatários dos avisos da Gestão de Contratos).
+// UsuariosDaEmpresa lista os usuários da empresa (para os destinatários dos avisos dos Contratos).
 func (m *Modulo) UsuariosDaEmpresa(ctx context.Context, e tenant.EmpresaID) ([]Usuario, error) {
 	return m.usuarios.daEmpresa(ctx, e)
 }
@@ -52,6 +52,12 @@ func (m *Modulo) UsuariosDaEmpresa(ctx context.Context, e tenant.EmpresaID) ([]U
 func (m *Modulo) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	e, ok, err := m.empresas.buscar(ctx, empresa.String())
 	return e.RazaoSocial, ok, err
+}
+
+// Empresa devolve o cadastro da empresa (qualquer situação); falso = não existe (para a cobrança: razão social e CNPJ
+// do pagador).
+func (m *Modulo) Empresa(ctx context.Context, empresa tenant.EmpresaID) (Empresa, bool, error) {
+	return m.empresas.buscar(ctx, empresa.String())
 }
 
 // Empresas lista todas as empresas, em qualquer situação (para o Console de Operação).

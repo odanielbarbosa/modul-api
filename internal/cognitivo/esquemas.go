@@ -24,8 +24,8 @@ var esquemaCriarContrato = json.RawMessage(`{"type":"object","properties":{` +
 	`"diasDeAviso":{"type":"integer","format":"int32","maximum":365,"minimum":0},` +
 	`"emailDeAviso":{"type":"string","maxLength":254,"minLength":0},` +
 	`"observacoes":{"type":"string","maxLength":2000,"minLength":0},` +
-	`"obraId":{"type":"string","format":"uuid","description":"Obra (centro de custo da Gestão Financeira) do contrato ` +
-	`(opcional; exige o módulo Gestão Financeira). De outra empresa ou inexistente → 404 CONTRATOS.OBRA_NAO_ENCONTRADA."}},` +
+	`"obraId":{"type":"string","format":"uuid","description":"Obra (centro de custo do Financeiro) do contrato ` +
+	`(opcional; exige o módulo Financeiro). De outra empresa ou inexistente → 404 CONTRATOS.OBRA_NAO_ENCONTRADA."}},` +
 	`"required":["tipo","titulo","parte","dataInicio"]}`)
 
 var esquemaMovimentoPeloAssistente = json.RawMessage(`{"type":"object","properties":{` +

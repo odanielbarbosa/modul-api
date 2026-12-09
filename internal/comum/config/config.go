@@ -81,11 +81,11 @@ type Config struct {
 	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
-	// Fonte do acumulado dos índices da Gestão de Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
+	// Fonte do acumulado dos índices dos Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
 	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
 	FonteDosIndices string
 	URLDosIndices   string
-	// Gestão de Clientes (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
+	// Comercial (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
 	// MODUL_LEADS_CHAMADAS_POR_MINUTO (teto nosso na fonte) e MODUL_LEADS_COTA_DIARIA (buscas por empresa e dia).
 	FonteDosLeads             string
 	URLDaFonteDosLeads        string
@@ -101,7 +101,15 @@ type Config struct {
 	URLDoConsole  string
 	LogsNoConsole bool
 
-	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
+	// Assinatura pelo Asaas: MODUL_ASAAS_URL (base da API com /v3; padrão o sandbox,
+	// https://api-sandbox.asaas.com/v3; em produção, a de produção), MODUL_ASAAS_API_KEY (vazia = cobrança desligada:
+	// a tela mostra os planos e não deixa assinar) e MODUL_ASAAS_WEBHOOK_TOKEN (o token que o Asaas manda no
+	// cabeçalho asaas-access-token; vazio = o webhook recusa tudo).
+	URLDoAsaas          string
+	ChaveDoAsaas        string
+	TokenDoWebhookAsaas string
+
+	// Lia, com as variáveis do Java (modul.cognitivo).
 	Cognitivo Cognitivo
 }
 
@@ -206,6 +214,9 @@ func Carregar() (Config, error) {
 	}
 
 	c.TokenDeBackup = os.Getenv("BACKUP_NOTIFICAR_TOKEN")
+	c.URLDoAsaas = strings.TrimRight(texto("MODUL_ASAAS_URL", "https://api-sandbox.asaas.com/v3"), "/")
+	c.ChaveDoAsaas = os.Getenv("MODUL_ASAAS_API_KEY")
+	c.TokenDoWebhookAsaas = os.Getenv("MODUL_ASAAS_WEBHOOK_TOKEN")
 	c.URLDoConsole = strings.TrimRight(texto("MODUL_CONSOLE_URL", ""), "/")
 	if c.URLDoConsole == "" && c.Ambiente == "dev" {
 		c.URLDoConsole = urlDoConsoleEmDev

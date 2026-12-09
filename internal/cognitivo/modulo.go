@@ -1,4 +1,4 @@
-// Package cognitivo é o ModulAI Cognitivo: a Lia, a assistente da plataforma (botão flutuante no front). Transforma um
+// Package cognitivo é a Lia, a assistente da plataforma (botão flutuante no front). Transforma um
 // pedido em texto numa AJUDA (como usar telas e configurações) ou numa PROPOSTA de ação de outro módulo (ação +
 // valores + faltando, que o front abre no formulário real do módulo). Nunca grava dado de negócio.
 //
@@ -89,7 +89,7 @@ func ConfigPadrao() Config {
 		PedidosGlobaisPorDia: 3000, Precos: Precos{EntradaPorMilhaoUSD: "0.30", SaidaPorMilhaoUSD: "2.50", CotacaoDolar: "5.40"}}
 }
 
-// Modulo ModulAI Cognitivo.
+// Modulo Lia.
 type Modulo struct {
 	c             *dynamo.Cliente
 	tabela        string
