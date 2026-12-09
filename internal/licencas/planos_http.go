@@ -31,6 +31,9 @@ type planoResposta struct {
 	Versao           int64    `json:"versao"`
 	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes"`
+	// PrecoMensal e PrecoAnual (reais, 2 casas); nulo = não vendido nesse ciclo.
+	PrecoMensal *Centavos `json:"precoMensal"`
+	PrecoAnual  *Centavos `json:"precoAnual"`
 }
 
 func doPlano(p Plano) planoResposta {
@@ -40,13 +43,15 @@ func doPlano(p Plano) planoResposta {
 	}
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
-		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes}
+		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual)}
 }
 
 type planoDaEmpresaResposta struct {
 	EmpresaID   string         `json:"empresaId"`
 	Plano       *planoResposta `json:"plano"`
 	AtribuidoEm *time.Time     `json:"atribuidoEm"`
+	// ValidoAte: até quando o plano pago vale (AAAA-MM-DD); nulo = sem prazo.
+	ValidoAte *string `json:"validoAte"`
 }
 
 var (
@@ -106,6 +111,8 @@ type dadosDoPlano struct {
 	Modulos          []string
 	LimiteDeUsuarios *int
 	Padrao           *bool
+	PrecoMensal      *Centavos
+	PrecoAnual       *Centavos
 }
 
 type pedidoDeCriarPlano struct {
@@ -118,10 +125,13 @@ type pedidoDeCriarPlano struct {
 	Ativo            *bool    `json:"ativo"`
 	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
+	// PrecoMensal e PrecoAnual: nulo = o plano não é vendido nesse ciclo.
+	PrecoMensal *Centavos `json:"precoMensal"`
+	PrecoAnual  *Centavos `json:"precoAnual"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao}
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual}
 }
 
 type pedidoDeEditarPlano struct {
@@ -134,10 +144,13 @@ type pedidoDeEditarPlano struct {
 	Versao           *int64   `json:"versao"`
 	// PedidosDaLiaPorMes nulo = mantém o do plano (cliente antigo, que não manda o campo, não apaga o saldo).
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
+	// PrecoMensal e PrecoAnual: nulo = o plano deixa de ser vendido nesse ciclo.
+	PrecoMensal *Centavos `json:"precoMensal"`
+	PrecoAnual  *Centavos `json:"precoAnual"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao}
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual}
 }
 
 var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
@@ -154,8 +167,14 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	if padrao && !ativo {
 		return dadosInvalidos("DADOS_INVALIDOS", "O plano padrão precisa estar ativo.")
 	}
+	for _, preco := range []*Centavos{pedido.PrecoMensal, pedido.PrecoAnual} {
+		if preco != nil && *preco <= 0 {
+			return dadosInvalidos("DADOS_INVALIDOS", "Preço do plano deve ser maior que zero (vazio = não vendido).")
+		}
+	}
 	p.Nome, p.Descricao = strings.TrimSpace(pedido.Nome), strings.TrimSpace(pedido.Descricao)
 	p.Modulos, p.LimiteDeUsuarios, p.Ativo, p.Padrao = modulos, pedido.LimiteDeUsuarios, ativo, padrao
+	p.PrecoMensal, p.PrecoAnual = paraCentavos(pedido.PrecoMensal), paraCentavos(pedido.PrecoAnual)
 	return nil
 }
 
@@ -319,12 +338,15 @@ func strp(s string) *string { return &s }
 
 func (m *Modulo) respostaDoPlanoDaEmpresa(ctx context.Context, empresa string, c contratacao) (planoDaEmpresaResposta, error) {
 	r := planoDaEmpresaResposta{EmpresaID: empresa}
-	p, ok, err := m.planoDa(ctx, c)
+	if c.PlanoID == "" {
+		return r, nil
+	}
+	p, ok, err := m.s.buscarPlano(ctx, c.PlanoID)
 	if err != nil || !ok {
 		return r, err
 	}
 	resposta := doPlano(p)
-	r.Plano, r.AtribuidoEm = &resposta, instante(c.PlanoAtribuidoEm)
+	r.Plano, r.AtribuidoEm, r.ValidoAte = &resposta, instante(c.PlanoAtribuidoEm), opcional(c.PlanoValidoAte)
 	return r, nil
 }
 
@@ -379,7 +401,7 @@ func (m *Modulo) atribuirPlano(w http.ResponseWriter, r *http.Request) error {
 		if c.PlanoID == "" {
 			c.PlanoAtribuidoEm = m.relogio.Agora().UnixMilli()
 		}
-		c.PlanoID = p.ID
+		c.PlanoID, c.PlanoValidoAte = p.ID, "" // o plano que o operador atribui não vence
 		return []types.TransactWriteItem{m.s.conferirPlanoAtivo(p.ID)}, nil
 	})
 	if recusado := (errExtraRecusado{}); errors.As(err, &recusado) {
@@ -408,7 +430,7 @@ func (m *Modulo) removerPlanoDaEmpresa(w http.ResponseWriter, r *http.Request) e
 	}
 	if existe && c.PlanoID != "" {
 		if _, err := m.s.alterarContratacao(r.Context(), empresa, func(c *contratacao) ([]types.TransactWriteItem, error) {
-			c.PlanoID, c.PlanoAtribuidoEm = "", 0
+			c.PlanoID, c.PlanoAtribuidoEm, c.PlanoValidoAte = "", 0, ""
 			return nil, nil
 		}); err != nil {
 			return err

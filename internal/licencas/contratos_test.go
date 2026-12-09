@@ -122,7 +122,7 @@ func TestLimparEmpresa(t *testing.T) {
 	}
 	a.exigir(a.chamar("GET", a.licencas(a.empresaA), a.operador, ""), 200, `[]`)
 	a.exigir(a.chamar("GET", "/empresas/"+a.empresaA.String()+"/plano", a.operador, ""), 200,
-		`{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null}`)
+		`{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null,"validoAte":null}`)
 	// A B continua com tudo (e o plano continua em uso por ela).
 	a.exigir(a.chamar("GET", a.licencas(a.empresaB), a.operador, ""), 200,
 		`[{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
