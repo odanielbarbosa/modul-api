@@ -310,7 +310,7 @@ func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string)
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
 }
 
-// usuariosDosContratos dá à Gestão de Contratos o nome do autor de uma alteração e os destinatários dos avisos.
+// usuariosDosContratos dá aos Contratos o nome do autor de uma alteração e os destinatários dos avisos.
 type usuariosDosContratos struct{ p *plataforma.Modulo }
 
 func (a usuariosDosContratos) Nome(ctx context.Context, id string) (string, bool, error) {

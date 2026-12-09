@@ -366,7 +366,7 @@ func conferirPelaAPI(t *testing.T, api *apiDoGo) {
 	r = api.chamar(http.MethodGet, "/gestao-contratos/contratos/"+contratoK1+"/lancamentos", tokenA, nil)
 	api.esperar(r, http.StatusOK, "contas do contrato")
 
-	// Gestão de Clientes: o lead com o acompanhamento, a interação e o funil.
+	// Comercial: o lead com o acompanhamento, a interação e o funil.
 	r = api.chamar(http.MethodGet, "/rastreador-clientes/empresas/"+leadA, tokenA, nil)
 	api.esperar(r, http.StatusOK, "lead")
 	for _, trecho := range []string{`"cnpj":"11444777000161"`, `"etapa":"INTERESSADO"`, `"versao":2`, `"municipioIbge":4202404`,

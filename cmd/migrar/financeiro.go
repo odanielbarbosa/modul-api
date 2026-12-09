@@ -20,7 +20,7 @@ type dadosDoFinanceiro struct {
 	orcamentos       map[string]*financeiro.Orcamento
 }
 
-// Gestão Financeira: categorias, contrapartes, obras e orçamentos, lançamentos (com os parcelamentos, as contas de
+// Financeiro: categorias, contrapartes, obras e orçamentos, lançamentos (com os parcelamentos, as contas de
 // contrato e os resumos recalculados), regras recorrentes, comprovantes (metadados aqui, arquivos para o S3) e a
 // escolha do aviso por e-mail.
 func (p *plano) lerFinanceiro(ctx context.Context, org *origem) error {

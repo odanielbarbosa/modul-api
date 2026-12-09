@@ -10,7 +10,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 )
 
-// Gestão de Contratos: contratos (com o GSI da rotina), o histórico de alterações e os anexos (metadados aqui, PDFs
+// Contratos: contratos (com o GSI da rotina), o histórico de alterações e os anexos (metadados aqui, PDFs
 // para o S3). O inicio_do_aviso do Java não é copiado: é calculado do fim e dos dias de aviso.
 func (p *plano) lerContratos(ctx context.Context, org *origem) error {
 	const t = moduloContratos
