@@ -341,13 +341,15 @@ func (m *Modulo) alterarDominioDaEmpresa(w http.ResponseWriter, r *http.Request)
 }
 
 type pedidoDeAdministrador struct {
-	Nome  string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
-	Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+	Nome    string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+	Usuario string `json:"usuario"`
+	Email   string `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
 }
 
 type respostaDoAdministrador struct {
 	UsuarioID       string `json:"usuarioId"`
 	EmpresaID       string `json:"empresaId"`
+	Usuario         string `json:"usuario"`
 	Email           string `json:"email"`
 	SenhaProvisoria string `json:"senhaProvisoria"`
 }
@@ -372,22 +374,26 @@ func (m *Modulo) criarAdministrador(w http.ResponseWriter, r *http.Request) erro
 		return errFluxoNaoEncontrado("EMPRESA_NAO_ENCONTRADA", "Empresa não encontrada: "+id)
 	}
 	senha := gerarSenhaProvisoria()
-	u, err := m.montarUsuario(ctx, chamadorDoSistema, e.ID, novoUsuario{nome: pedido.Nome, email: pedido.Email,
-		senha: senha, acessos: catalogo.AcessosDoAdminDaEmpresa(), senhaProvisoria: true})
+	u, err := m.montarUsuario(ctx, chamadorDoSistema, e.ID, novoUsuario{nome: pedido.Nome, login: pedido.Usuario,
+		email: pedido.Email, senha: senha, acessos: catalogo.AcessosDoAdminDaEmpresa(), senhaProvisoria: true})
 	if err != nil {
 		return err
 	}
-	assunto, html := emailAdministradorCriado(e.RazaoSocial, u.Email, senha, m.cfg.URLDoApp)
-	aviso, err := m.emailNaFila(u.Email, assunto, html)
-	if err != nil {
-		return err
+	var extras []types.TransactWriteItem
+	if u.Email != "" {
+		assunto, html := emailAdministradorCriado(e.RazaoSocial, u.Login, senha, m.cfg.URLDoApp)
+		aviso, err := m.emailNaFila(u.Email, assunto, html)
+		if err != nil {
+			return err
+		}
+		extras = append(extras, aviso)
 	}
-	if err := m.gravarUsuarioNovo(ctx, u, aviso); err != nil {
+	if err := m.gravarUsuarioNovo(ctx, u, extras...); err != nil {
 		return err
 	}
 	idempotencia.MarcarSensivel(ctx)
 	w.Header().Set("Location", "/usuarios/"+u.ID)
-	return web.JSON(w, http.StatusCreated, respostaDoAdministrador{UsuarioID: u.ID, EmpresaID: e.ID, Email: u.Email,
+	return web.JSON(w, http.StatusCreated, respostaDoAdministrador{UsuarioID: u.ID, EmpresaID: e.ID, Usuario: u.Login, Email: u.Email,
 		SenhaProvisoria: senha})
 }
 
@@ -398,14 +404,16 @@ type pedidoDeProvisionar struct {
 		Cnpj         string `json:"cnpj" validate:"naovazio" msg:"naovazio:cnpj é obrigatório"`
 	} `json:"empresa" validate:"required" msg:"required:empresa é obrigatória"`
 	Admin *struct {
-		Nome  string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
-		Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+		Nome    string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+		Usuario string `json:"usuario"`
+		Email   string `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
 	} `json:"admin" validate:"required" msg:"required:admin é obrigatório"`
 	Modulos []string `json:"modulos"`
 }
 
 type respostaDoProvisionamento struct {
 	EmpresaID       string   `json:"empresaId"`
+	AdminUsuario    string   `json:"adminUsuario"`
 	AdminEmail      string   `json:"adminEmail"`
 	SenhaProvisoria string   `json:"senhaProvisoria"`
 	Modulos         []string `json:"modulos"`
@@ -431,15 +439,22 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 		}
 		return errCnpjJaCadastrado(cnpj)
 	}
-	email, err := NormalizarEmail(pedido.Admin.Email)
-	if err != nil {
-		return err
-	}
-	if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
-		if err != nil {
+	email := ""
+	if strings.TrimSpace(pedido.Admin.Email) != "" {
+		var err error
+		if email, err = NormalizarEmail(pedido.Admin.Email); err != nil {
 			return err
 		}
-		return errUsuarioJaExisteCom(email)
+		if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
+			if err != nil {
+				return err
+			}
+			return errUsuarioJaExisteCom(email)
+		}
+	}
+	login, err := m.usuarios.loginDoPedido(ctx, pedido.Admin.Usuario, pedido.Admin.Nome)
+	if err != nil {
+		return err
 	}
 	idDaEmpresa := uuid.New()
 	empresa := Empresa{
@@ -458,7 +473,7 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 	}
 	admin := Usuario{
 		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa.ID, Nome: strings.TrimSpace(pedido.Admin.Nome),
-		Email: email, SenhaHash: hash, Acessos: NormalizarAcessos(catalogo.AcessosDoAdminDaEmpresa()),
+		Login: login, Email: email, SenhaHash: hash, Acessos: NormalizarAcessos(catalogo.AcessosDoAdminDaEmpresa()),
 		Situacao: UsuarioAtivo, CriadoEm: empresa.CriadaEm, SenhaProvisoria: true, PrimeiroAcessoPendente: true,
 	}
 	for tentativa := 0; ; tentativa++ {
@@ -476,7 +491,7 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 	idempotencia.MarcarSensivel(ctx)
 	w.Header().Set("Location", "/empresas/"+empresa.ID)
 	return web.JSON(w, http.StatusCreated, respostaDoProvisionamento{EmpresaID: empresa.ID,
-		AdminEmail: pedido.Admin.Email, SenhaProvisoria: senha, Modulos: nova.Modulos})
+		AdminUsuario: admin.Login, AdminEmail: email, SenhaProvisoria: senha, Modulos: nova.Modulos})
 }
 
 // gravarEmpresaNova grava a empresa (CNPJ e domínio únicos), o administrador e as licenças numa transação.
@@ -493,10 +508,10 @@ func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.Emp
 	if err != nil {
 		return err
 	}
-	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{
-		TransactItems: append(append(append(daEmpresa, doAdmin...), licencas...), trilha...)})
-	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do administrador.
-	switch indiceRecusado(err) {
+	itens := append(append(append(daEmpresa, doAdmin...), licencas...), trilha...)
+	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	// Posições: 0 CNPJ, 1 domínio, 2 empresa, depois os do administrador.
+	switch i := indiceRecusado(err); i {
 	case -1:
 		return err
 	case 0:
@@ -504,6 +519,6 @@ func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.Emp
 	case 1:
 		return errDominioOcupado
 	default:
-		return errUsuarioJaExisteCom(admin.Email)
+		return errDeUnicidade(itens, i, admin)
 	}
 }

@@ -65,6 +65,7 @@ type respostaDoUsuario struct {
 	ID                     string   `json:"id"`
 	EmpresaID              *string  `json:"empresaId"`
 	Nome                   string   `json:"nome"`
+	Usuario                string   `json:"usuario"`
 	Email                  string   `json:"email"`
 	Acessos                []string `json:"acessos"`
 	Situacao               string   `json:"situacao"`
@@ -77,7 +78,7 @@ type respostaDoUsuario struct {
 
 func doUsuario(u Usuario) respostaDoUsuario {
 	r := respostaDoUsuario{
-		ID: u.ID, Nome: u.Nome, Email: u.Email, Acessos: u.Acessos, Situacao: u.Situacao,
+		ID: u.ID, Nome: u.Nome, Usuario: u.Login, Email: u.Email, Acessos: u.Acessos, Situacao: u.Situacao,
 		SenhaProvisoria: u.SenhaProvisoria, PrimeiroAcessoPendente: u.PrimeiroAcessoPendente, Versao: u.Versao,
 		Tipo: u.Tipo, EmailConfirmado: u.EmailConfirmadoEm != 0,
 	}
@@ -106,10 +107,24 @@ var (
 		"Requisição recusada: envie o header "+HeaderAntiCSRF+" (ex.: XMLHttpRequest).")
 )
 
+// pedidoDeLogin: o usuário (joao.silva) e a senha. "email" é o campo do login antigo (o front de antes do login por
+// usuário): vale enquanto as duas versões convivem. Nos dois, com @ é o e-mail; sem, o usuário.
 type pedidoDeLogin struct {
-	Email string `json:"email" validate:"naovazio" msg:"naovazio:e-mail é obrigatório"`
-	Senha string `json:"senha" validate:"naovazio" msg:"naovazio:senha é obrigatória"`
+	Usuario string `json:"usuario"`
+	Email   string `json:"email"`
+	Senha   string `json:"senha" validate:"naovazio" msg:"naovazio:senha é obrigatória"`
 }
+
+// identificacao é o que a pessoa digitou para entrar.
+func (p pedidoDeLogin) identificacao() string {
+	if strings.TrimSpace(p.Usuario) != "" {
+		return p.Usuario
+	}
+	return p.Email
+}
+
+var errUsuarioObrigatorio = &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "usuario",
+	Mensagem: "usuário é obrigatório"}}}
 
 // Anotações do login falho para o Console de Operação (web.Anotar): o e-mail digitado e a empresa da conta, quando
 // a senha não confere num e-mail de membro.
@@ -130,7 +145,10 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
 		return err
 	}
-	tentativa, err := m.reservarLogin(ctx, pedido.Email, ip)
+	if strings.TrimSpace(pedido.identificacao()) == "" {
+		return errUsuarioObrigatorio
+	}
+	tentativa, err := m.reservarLogin(ctx, strings.ToLower(pedido.identificacao()), ip)
 	if err != nil {
 		return err
 	}
@@ -142,7 +160,7 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 		if e, ok := erros.Como(err); ok {
 			slog.InfoContext(ctx, "login falho", "codigo", e.Codigo)
 			// para o Console de Operação: evento LOGIN_FALHO com o e-mail (mascarado lá) e a empresa da conta
-			web.Anotar(ctx, AnotacaoLoginFalho, pedido.Email)
+			web.Anotar(ctx, AnotacaoLoginFalho, pedido.identificacao())
 			if errors.Is(err, errCredenciaisInvalidas) && u.EmpresaID != "" {
 				web.Anotar(ctx, AnotacaoEmpresaDoLogin, u.EmpresaID)
 			}
@@ -169,14 +187,10 @@ func (m *Modulo) abrirSessaoDoLogin(ctx context.Context, w http.ResponseWriter, 
 	return web.JSON(w, http.StatusOK, doToken(token))
 }
 
-// autenticar confere e-mail e senha. E-mail desconhecido ou usuário inativo também passa por uma comparação BCrypt.
-// A situação da empresa só é revelada a quem acertou a senha.
+// autenticar confere usuário (ou o e-mail do login antigo) e senha. Desconhecido ou inativo também passa por uma
+// comparação BCrypt. A situação da empresa só é revelada a quem acertou a senha.
 func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario, error) {
-	email, err := NormalizarEmail(pedido.Email)
-	if err != nil {
-		return Usuario{}, err
-	}
-	u, existe, err := m.usuarios.buscarPorEmail(ctx, email)
+	u, existe, err := m.usuarios.buscarPorIdentificacao(ctx, pedido.identificacao())
 	if err != nil {
 		return Usuario{}, err
 	}

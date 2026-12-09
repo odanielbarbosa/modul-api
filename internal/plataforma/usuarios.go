@@ -37,10 +37,15 @@ const IntervaloDoUltimoAcesso = time.Hour
 // antiga não vale (a conferência a cada requisição). GeracaoDeSessoes sobe quando todas as sessões do usuário são
 // encerradas (sair de todos, troca de senha): sessão de geração antiga não renova.
 type Usuario struct {
-	ID                     string   `dynamodbav:"id"`
-	Tipo                   string   `dynamodbav:"tipo"`
-	EmpresaID              string   `dynamodbav:"empresaId,omitempty"`
-	Nome                   string   `dynamodbav:"nome"`
+	ID        string `dynamodbav:"id"`
+	Tipo      string `dynamodbav:"tipo"`
+	EmpresaID string `dynamodbav:"empresaId,omitempty"`
+	Nome      string `dynamodbav:"nome"`
+	// Login é o usuário com que a pessoa entra (ex.: joao.silva), único no sistema todo. Vazio só nas contas de antes
+	// do login por usuário, até o "api logins aplicar" (logins.go).
+	Login string `dynamodbav:"login,omitempty"`
+	// Email é o contato, só para redefinir a senha (e só depois de confirmado). Pode ser vazio. Enquanto o login
+	// antigo (pelo e-mail) existir, continua único.
 	Email                  string   `dynamodbav:"email"`
 	SenhaHash              string   `dynamodbav:"senhaHash"`
 	Acessos                []string `dynamodbav:"acessos"`
@@ -118,11 +123,11 @@ func NormalizarAcessos(acessos []string) []string {
 	return lista
 }
 
-var errUsuarioJaExiste = erros.Novo(erros.Conflito, "IDENTIDADE_ACESSO.USUARIO_JA_EXISTE", "Já existe um usuário com este e-mail.")
-
 // usuarios guarda os usuários na tabela plataforma:
 //   - USUARIO#<id> / META: o cadastro; GSI1 = usuários da empresa (ou os operadores), por nome;
-//   - EMAIL#<email> / META: aponta para o usuário; gravado na mesma transação, garante o e-mail único.
+//   - LOGIN#<usuário> / META: aponta para o usuário; garante o login único;
+//   - EMAIL#<email> / META: aponta para o usuário (quando tem e-mail); garante o e-mail único enquanto o login antigo
+//     pelo e-mail existir. Os dois são gravados na mesma transação do usuário.
 type usuarios struct {
 	c      *dynamo.Cliente
 	tabela string
@@ -134,6 +139,10 @@ func chaveDoUsuario(id string) map[string]types.AttributeValue {
 
 func chaveDoEmail(email string) map[string]types.AttributeValue {
 	return chave(dynamo.Global("EMAIL", email), "META")
+}
+
+func chaveDoLogin(login string) map[string]types.AttributeValue {
+	return chave(dynamo.Global(prefixoDoLogin, login), "META")
 }
 
 // itemDoUsuario monta o item com as chaves e o índice da lista de usuários.
@@ -155,20 +164,44 @@ func itemDoUsuario(u Usuario) (map[string]types.AttributeValue, error) {
 	return item, nil
 }
 
-// itensParaCriar são o usuário e o e-mail único, com as condições "não existe", para entrar numa transação.
+// itensParaCriar são o usuário, o login único e o e-mail único (se houver), com as condições "não existe", para
+// entrar numa transação. Recusa num deles: errDeUnicidade diz qual.
 func (s usuarios) itensParaCriar(u Usuario) ([]types.TransactWriteItem, error) {
 	item, err := itemDoUsuario(u)
 	if err != nil {
 		return nil, err
 	}
-	email := chaveDoEmail(u.Email)
-	email["usuarioId"] = texto(u.ID)
-	return []types.TransactWriteItem{
-		{Put: &types.Put{TableName: aws.String(s.tabela), Item: email,
-			ConditionExpression: aws.String("attribute_not_exists(PK)")}},
-		{Put: &types.Put{TableName: aws.String(s.tabela), Item: item,
-			ConditionExpression: aws.String("attribute_not_exists(PK)")}},
-	}, nil
+	itens := []types.TransactWriteItem{}
+	if u.Email != "" {
+		itens = append(itens, s.apontador(chaveDoEmail(u.Email), u.ID))
+	}
+	itens = append(itens, types.TransactWriteItem{Put: &types.Put{TableName: aws.String(s.tabela), Item: item,
+		ConditionExpression: aws.String("attribute_not_exists(PK)")}})
+	if u.Login != "" {
+		itens = append(itens, s.apontador(chaveDoLogin(u.Login), u.ID))
+	}
+	return itens, nil
+}
+
+// apontador é o item que aponta para o usuário (login ou e-mail), gravado só se ainda não existe.
+func (s usuarios) apontador(chave map[string]types.AttributeValue, usuarioID string) types.TransactWriteItem {
+	chave["usuarioId"] = texto(usuarioID)
+	return types.TransactWriteItem{Put: &types.Put{TableName: aws.String(s.tabela), Item: chave,
+		ConditionExpression: aws.String("attribute_not_exists(PK)")}}
+}
+
+// errDeUnicidade é o 409 do item recusado na posição i: login ou e-mail já usados (outro tipo de item: o genérico).
+func errDeUnicidade(itens []types.TransactWriteItem, i int, u Usuario) error {
+	if i >= 0 && i < len(itens) && itens[i].Put != nil {
+		if pk, ok := itens[i].Put.Item[dynamo.PK].(*types.AttributeValueMemberS); ok &&
+			strings.HasPrefix(pk.Value, prefixoDoLogin+"#") {
+			return errLoginEmUso(u.Login)
+		}
+	}
+	if u.Email == "" {
+		return errLoginEmUso(u.Login)
+	}
+	return errUsuarioJaExisteCom(u.Email)
 }
 
 // buscar lê o usuário pelo id. Falso se não existe.
@@ -189,8 +222,35 @@ func (s usuarios) buscar(ctx context.Context, id string) (Usuario, bool, error) 
 
 // buscarPorEmail lê o usuário pelo e-mail (já normalizado).
 func (s usuarios) buscarPorEmail(ctx context.Context, email string) (Usuario, bool, error) {
+	return s.buscarPeloApontador(ctx, chaveDoEmail(email))
+}
+
+// buscarPorLogin lê o usuário pelo login (já normalizado).
+func (s usuarios) buscarPorLogin(ctx context.Context, login string) (Usuario, bool, error) {
+	return s.buscarPeloApontador(ctx, chaveDoLogin(login))
+}
+
+// buscarPorIdentificacao lê o usuário pelo que a pessoa digitou no login: com @, o login antigo (e-mail); sem, o
+// usuário.
+func (s usuarios) buscarPorIdentificacao(ctx context.Context, identificacao string) (Usuario, bool, error) {
+	identificacao = strings.ToLower(strings.TrimSpace(identificacao))
+	if strings.Contains(identificacao, "@") {
+		email, err := NormalizarEmail(identificacao)
+		if err != nil {
+			return Usuario{}, false, nil
+		}
+		return s.buscarPorEmail(ctx, email)
+	}
+	login, err := NormalizarLogin(identificacao)
+	if err != nil {
+		return Usuario{}, false, nil
+	}
+	return s.buscarPorLogin(ctx, login)
+}
+
+func (s usuarios) buscarPeloApontador(ctx context.Context, chave map[string]types.AttributeValue) (Usuario, bool, error) {
 	out, err := s.c.API.GetItem(ctx, &dynamodb.GetItemInput{
-		TableName: aws.String(s.tabela), Key: chaveDoEmail(email), ConsistentRead: aws.Bool(true),
+		TableName: aws.String(s.tabela), Key: chave, ConsistentRead: aws.Bool(true),
 	})
 	if err != nil || out.Item == nil {
 		return Usuario{}, false, err

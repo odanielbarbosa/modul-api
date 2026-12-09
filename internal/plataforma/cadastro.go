@@ -62,6 +62,7 @@ func (m *Modulo) rotasDoCadastro(rt *web.Roteador) {
 	rt.Handle("POST /primeiro-acesso", auth.Exigir(web.Handler(m.primeiroAcesso)))
 	rt.HandleFunc("POST /auth/confirmar-email", m.confirmarEmail)
 	rt.Handle("POST /auth/confirmar-email/reenviar", auth.Exigir(web.Handler(m.reenviarConfirmacao)))
+	rt.Handle("PUT /auth/email", auth.Exigir(web.Handler(m.trocarMeuEmail)))
 	rt.HandleFunc("POST /auth/google", m.entrarComGoogle)
 }
 
@@ -97,6 +98,7 @@ type respostaDoCadastro struct {
 	ExpiraEm        time.Time `json:"expiraEm"`
 	SenhaProvisoria bool      `json:"senhaProvisoria"`
 	EmpresaID       string    `json:"empresaId"`
+	Usuario         string    `json:"usuario"`
 	Email           string    `json:"email"`
 	Modulos         []string  `json:"modulos"`
 	TrialAte        string    `json:"trialAte"`
@@ -177,7 +179,7 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 	m.escreverCookie(w, sessao)
 	return web.JSON(w, http.StatusCreated, respostaDoCadastro{
 		Token: token.Token, Tipo: token.Tipo, ExpiraEm: token.ExpiraEm.UTC(), SenhaProvisoria: token.SenhaProvisoria,
-		EmpresaID: empresa.ID, Email: u.Email, Modulos: trial.Modulos,
+		EmpresaID: empresa.ID, Usuario: u.Login, Email: u.Email, Modulos: trial.Modulos,
 		TrialAte: trialAte,
 	})
 }
@@ -221,6 +223,12 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	senha := gerarSenhaProvisoria()
 	if g == nil {
 		u.Nome, u.Email, u.SenhaProvisoria, u.PrimeiroAcessoPendente = nomeDoAdministradorAntigo, "adm@"+empresa.Dominio, true, true
+		dominio, _, _ := strings.Cut(empresa.Dominio, ".")
+		login, err := m.usuarios.loginLivre(ctx, baseDoLogin("adm "+dominio), nil)
+		if err != nil {
+			return Usuario{}, err
+		}
+		u.Login = login
 	} else {
 		email, err := NormalizarEmail(g.email)
 		if err != nil {
@@ -233,6 +241,11 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 		if g.viaGoogle {
 			u.EmailConfirmadoEm = agora
 		}
+		login, err := m.usuarios.loginLivre(ctx, SugerirLogin(g.nome), nil)
+		if err != nil {
+			return Usuario{}, err
+		}
+		u.Login = login
 	}
 	if _, existe, err := m.usuarios.buscarPorEmail(ctx, u.Email); err != nil || existe {
 		if err != nil {
@@ -251,20 +264,11 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	case nil:
 		// Credenciais para o e-mail de contato, só se tudo for gravado.
 		para = strings.TrimSpace(contato)
-		assunto, html = emailBoasVindas(u.Email, senha, m.cfg.URLDoApp)
+		assunto, html = emailBoasVindas(u.Login, senha, m.cfg.URLDoApp)
 	default:
+		// Sem "confirme o seu e-mail" automático: a pessoa confirma depois, pelo aviso no app, quando quiser.
 		para = u.Email
-		assunto, html = emailBoasVindasDoGestor(u.Nome, u.Email, g.viaGoogle, m.cfg.URLDoApp)
-		if !g.viaGoogle {
-			token, hashDoLink, item := m.emitirLink(linkDeConfirmacao, u.ID, validadeConfirmar)
-			u.ConfirmacaoAtual = hashDoLink
-			a, h := emailConfirmacao(u.Nome, u.Email, m.cfg.URLDoApp+"/confirmar-email/"+token, 7)
-			confirmacao, err := m.emailNaFila(u.Email, a, h)
-			if err != nil {
-				return Usuario{}, err
-			}
-			extras = append(extras, item, confirmacao)
-		}
+		assunto, html = emailBoasVindasDoGestor(u.Nome, u.Login, g.viaGoogle, m.cfg.URLDoApp)
 	}
 	boasVindas, err := m.emailNaFila(para, assunto, html)
 	if err != nil {
@@ -285,8 +289,8 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	}
 	itens := append(append(append(daEmpresa, doUsuario...), extras...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-	// Posições: 0 CNPJ, 1 domínio, 2 empresa, 3 e-mail do usuário.
-	switch indiceRecusado(err) {
+	// Posições: 0 CNPJ, 1 domínio, 2 empresa, depois os do usuário.
+	switch i := indiceRecusado(err); i {
 	case -1:
 		return u, err
 	case 0:
@@ -294,16 +298,19 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	case 1:
 		return Usuario{}, errDominioOcupado
 	default:
-		return Usuario{}, errUsuarioJaExisteCom(u.Email)
+		return Usuario{}, errDeUnicidade(itens, i, u)
 	}
 }
 
+// pedidoDeEsqueciSenha: o usuário; "email" é o campo do front de antes do login por usuário.
 type pedidoDeEsqueciSenha struct {
-	Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+	Usuario string `json:"usuario"`
+	Email   string `json:"email"`
 }
 
-// esqueciSenha manda o link de redefinição (30 min, uso único). Sempre 204: e-mail desconhecido, usuário inativo ou
-// o limite por e-mail de destino (3 por hora) respondem igual, sem e-mail.
+// esqueciSenha manda o link de redefinição (30 min, uso único) para o e-mail CONFIRMADO da conta. Sempre 204:
+// desconhecido, inativo, sem e-mail confirmado ou o limite por conta (3 por hora) respondem igual, sem e-mail.
+// Quem não tem e-mail confirmado pede ao gestor ("Resetar senha").
 func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	if err := m.publico(r, "esqueci-senha"); err != nil {
@@ -313,23 +320,30 @@ func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
 	if err := web.LerJSON(r, &pedido); err != nil {
 		return err
 	}
-	if err := m.consumir(ctx, limiteDoEsqueciPorEmail, strings.TrimSpace(pedido.Email)); err != nil {
+	identificacao := strings.ToLower(strings.TrimSpace(pedido.Usuario))
+	if identificacao == "" {
+		identificacao = strings.ToLower(strings.TrimSpace(pedido.Email))
+	}
+	if identificacao == "" {
+		return &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "usuario", Mensagem: "usuário é obrigatório"}}}
+	}
+	if err := m.consumir(ctx, limiteDoEsqueciPorEmail, identificacao); err != nil {
 		if e, ok := erros.Como(err); ok && e.Tipo == erros.MuitasTentativas {
 			slog.InfoContext(ctx, "esqueci-senha ignorado (limite de pedidos para o mesmo e-mail)")
 			return semConteudo(w)
 		}
 		return err
 	}
-	email, err := NormalizarEmail(pedido.Email)
-	if err != nil {
-		return semConteudo(w)
-	}
-	u, existe, err := m.usuarios.buscarPorEmail(ctx, email)
+	u, existe, err := m.usuarios.buscarPorIdentificacao(ctx, identificacao)
 	if err != nil {
 		return err
 	}
 	if !existe || !u.Ativo() {
-		slog.InfoContext(ctx, "esqueci-senha ignorado (e-mail desconhecido ou usuário inativo)")
+		slog.InfoContext(ctx, "esqueci-senha ignorado (usuário desconhecido ou inativo)")
+		return semConteudo(w)
+	}
+	if u.Email == "" || u.EmailConfirmadoEm == 0 {
+		slog.InfoContext(ctx, "esqueci-senha ignorado (sem e-mail confirmado)")
 		return semConteudo(w)
 	}
 	token, hash, item := m.emitirLink(linkDeRedefinicao, u.ID, validadeRedefinir)
@@ -505,8 +519,8 @@ func (m *Modulo) confirmarEmail(w http.ResponseWriter, r *http.Request) error {
 	return semConteudo(w)
 }
 
-// reenviarConfirmacao manda de novo o "confirme o seu e-mail" a quem está logado. 204 sempre; já confirmado não
-// recebe nada.
+// reenviarConfirmacao manda o "confirme o seu e-mail" a quem está logado, quando a pessoa pede (o aviso no app). 204
+// sempre; já confirmado ou sem e-mail não recebe nada.
 func (m *Modulo) reenviarConfirmacao(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	if err := m.publico(r, "confirmar-email/reenviar"); err != nil {
@@ -523,7 +537,7 @@ func (m *Modulo) reenviarConfirmacao(w http.ResponseWriter, r *http.Request) err
 	if !existe {
 		return erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO", "Usuário não encontrado: "+quem.ID.String())
 	}
-	if u.EmailConfirmadoEm != 0 {
+	if u.EmailConfirmadoEm != 0 || u.Email == "" {
 		return semConteudo(w)
 	}
 	token, hash, item := m.emitirLink(linkDeConfirmacao, u.ID, validadeConfirmar)
@@ -538,6 +552,54 @@ func (m *Modulo) reenviarConfirmacao(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	return semConteudo(w)
+}
+
+type pedidoDeMeuEmail struct {
+	Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+}
+
+// trocarMeuEmail: quem está logado cadastra (ou troca) o próprio e-mail, pelo aviso no app, e já recebe o link de
+// confirmação nele. Até confirmar, o e-mail não serve para redefinir a senha. Devolve o usuário.
+func (m *Modulo) trocarMeuEmail(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	var pedido pedidoDeMeuEmail
+	if err := web.LerJSON(r, &pedido); err != nil {
+		return err
+	}
+	quem, _ := auth.UsuarioDoContexto(ctx)
+	if err := m.consumir(ctx, limiteDaConfirmacao, quem.ID.String()); err != nil {
+		return err
+	}
+	u, existe, err := m.usuarios.buscar(ctx, quem.ID.String())
+	if err != nil {
+		return err
+	}
+	if !existe {
+		return erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO", "Usuário não encontrado: "+quem.ID.String())
+	}
+	depois := u
+	if err := trocarEmail(&depois, pedido.Email); err != nil {
+		return err
+	}
+	if depois.Email == u.Email && u.EmailConfirmadoEm != 0 {
+		return web.JSON(w, http.StatusOK, doUsuario(u))
+	}
+	var extras []types.TransactWriteItem
+	if depois.EmailConfirmadoEm == 0 {
+		token, hash, item := m.emitirLink(linkDeConfirmacao, u.ID, validadeConfirmar)
+		depois.ConfirmacaoAtual = hash
+		assunto, html := emailConfirmacao(u.Nome, depois.Email, m.cfg.URLDoApp+"/confirmar-email/"+token, 7)
+		mensagem, err := m.emailNaFila(depois.Email, assunto, html)
+		if err != nil {
+			return err
+		}
+		extras = append(extras, item, mensagem)
+	}
+	salvo, err := m.salvarUsuario(ctx, u, depois, extras...)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, doUsuario(salvo))
 }
 
 func semConteudo(w http.ResponseWriter) error {

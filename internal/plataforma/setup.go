@@ -32,15 +32,17 @@ type pedidoDeSetup struct {
 		Cnpj         string `json:"cnpj" validate:"naovazio" msg:"naovazio:cnpj é obrigatório"`
 	} `json:"empresa" validate:"required" msg:"required:empresa é obrigatória"`
 	Admin *struct {
-		Nome  string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
-		Email string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
-		Senha string `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
+		Nome    string `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+		Usuario string `json:"usuario"`
+		Email   string `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
+		Senha   string `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
 	} `json:"admin" validate:"required" msg:"required:admin é obrigatório"`
 	Modulos []string `json:"modulos"`
 }
 
 type respostaDoSetup struct {
 	EmpresaID string   `json:"empresaId"`
+	Usuario   string   `json:"usuario"`
 	Email     string   `json:"email"`
 	Modulos   []string `json:"modulos"`
 }
@@ -81,6 +83,12 @@ func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	login := SugerirLogin(pedido.Admin.Nome)
+	if strings.TrimSpace(pedido.Admin.Usuario) != "" {
+		if login, err = NormalizarLogin(pedido.Admin.Usuario); err != nil {
+			return err
+		}
+	}
 	if err := exigirTamanhoMaximoDaSenha(pedido.Admin.Senha); err != nil {
 		return err
 	}
@@ -96,7 +104,7 @@ func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 	}
 	// E-mail confirmado: o setup roda uma vez, por quem instala a plataforma.
 	operador := Usuario{
-		ID: uuid.NewString(), Tipo: auth.TipoOperador, Nome: strings.TrimSpace(pedido.Admin.Nome), Email: email,
+		ID: uuid.NewString(), Tipo: auth.TipoOperador, Nome: strings.TrimSpace(pedido.Admin.Nome), Login: login, Email: email,
 		SenhaHash: hash, Acessos: NormalizarAcessos(catalogo.TodosOsAcessos()), Situacao: UsuarioAtivo,
 		CriadoEm: agora, EmailConfirmadoEm: agora,
 	}
@@ -118,7 +126,7 @@ func (m *Modulo) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusCreated, respostaDoSetup{EmpresaID: empresa.ID, Email: email, Modulos: nova.Modulos})
+	return web.JSON(w, http.StatusCreated, respostaDoSetup{EmpresaID: empresa.ID, Usuario: login, Email: email, Modulos: nova.Modulos})
 }
 
 var errDominioOcupado = errors.New("domínio ocupado")
@@ -145,7 +153,7 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	itens = append(append(append(append(itens, daEmpresa...), doUsuario...), licencas...), trilha...)
 	_, err = m.c.Transacao(r.Context(), &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 	// Qual condição falhou, pela posição: 0 marca, 1 CNPJ, 2 domínio, 4 e-mail.
-	switch indiceRecusado(err) {
+	switch i := indiceRecusado(err); i {
 	case -1:
 		return err
 	case 0:
@@ -155,7 +163,7 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	case 2:
 		return errDominioOcupado
 	default:
-		return errUsuarioJaExiste
+		return errDeUnicidade(itens, i, operador)
 	}
 }
 
