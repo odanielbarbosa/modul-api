@@ -3,7 +3,7 @@
 Backend do ModulAI em Go + DynamoDB. Código, nomes e mensagens em português.
 
 ## Contrato
-- O contrato HTTP é o do `modul-backend` Java (snapshot em `docs/openapi` de lá). Rota, campo, código de erro e enum iguais; mudar contrato segue a regra das duas releases.
+- O contrato HTTP mora aqui, em `docs/openapi/<grupo>.json` (veio do `modul-backend` Java, hoje arquivado; formato do Jackson, 2 espaços). Mudou rota, campo, código de erro ou enum? Atualize o JSON do grupo no mesmo PR, com o MESMO nome de branch do PR do front: o `contrato.yml` do `modul-frontend` gera os tipos daqui (a branch de mesmo nome ou a `main`) e reprova tipo defasado. Mudar contrato segue a regra das duas releases.
 - Erro sempre como ProblemDetail (`application/problem+json`) com `codigo` (`MODULO.MOTIVO`). Handler devolve `error`; use `erros.Novo(tipo, codigo, mensagem)`, nunca escreva status à mão.
 - POST/PATCH autenticados exigem `Idempotency-Key`. Handler que devolve segredo chama `idempotencia.MarcarSensivel`.
 

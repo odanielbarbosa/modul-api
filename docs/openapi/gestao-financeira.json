@@ -1,0 +1,2443 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/gestao-financeira/avisos/meu" : {
+      "get" : {
+        "operationId" : "consultar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraAvisoDeVencimentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-aviso-de-vencimento-controller" ]
+      },
+      "put" : {
+        "operationId" : "definir",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraDefinirMeuAvisoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraAvisoDeVencimentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-aviso-de-vencimento-controller" ]
+      }
+    },
+    "/gestao-financeira/categorias" : {
+      "get" : {
+        "operationId" : "listar_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraCategoriaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-categoria-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_2",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraCategoriaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraCategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-categoria-controller" ]
+      }
+    },
+    "/gestao-financeira/categorias/{id}" : {
+      "delete" : {
+        "operationId" : "excluir_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-categoria-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraCategoriaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraCategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-categoria-controller" ]
+      }
+    },
+    "/gestao-financeira/contrapartes" : {
+      "get" : {
+        "operationId" : "listar_3",
+        "parameters" : [ {
+          "description" : "Procura no nome e no CPF/CNPJ.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "CLIENTE ou FORNECEDOR (os AMBOS entram nos dois).",
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "true = só os ativos; false = só os inativos.",
+          "in" : "query",
+          "name" : "ativas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: nome, criadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "nome,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaGestaoFinanceiraContraparteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-contraparte-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_1",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraContraparteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraContraparteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-contraparte-controller" ]
+      }
+    },
+    "/gestao-financeira/contrapartes/{id}" : {
+      "delete" : {
+        "operationId" : "excluir_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-contraparte-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraResumoDaContraparteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-contraparte-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraContraparteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraContraparteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-contraparte-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só os lançamentos (e projeções) desta obra. Não combina com semObra.",
+          "in" : "query",
+          "name" : "obraId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "true = só os lançamentos sem obra (gerais da empresa). Não combina com obraId.",
+          "in" : "query",
+          "name" : "semObra",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Só os (e as projeções) deste fornecedor ou cliente.",
+          "in" : "query",
+          "name" : "contraparteId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Só os desta categoria (sem diferenciar maiúsculas).",
+          "in" : "query",
+          "name" : "categoria",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Só as contas lançadas a partir deste contrato (Gestão de Contratos).",
+          "in" : "query",
+          "name" : "contratoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: numero, dataVencimento, valor, descricao, categoria, tipo, situacao.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "dataVencimento,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaGestaoFinanceiraLancamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      },
+      "post" : {
+        "operationId" : "registrar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraRegistrarLancamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos-recorrentes" : {
+      "post" : {
+        "operationId" : "registrar_1",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraRegistrarLancamentoRecorrenteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoRecorrenteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-recorrente-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos-recorrentes/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoRecorrenteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-recorrente-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/exportar" : {
+      "get" : {
+        "operationId" : "exportar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "obraId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "semObra",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "contraparteId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoria",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "contratoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Exporta os lançamentos em CSV",
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/fluxo-de-caixa" : {
+      "get" : {
+        "operationId" : "fluxoDeCaixa",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só os lançamentos desta obra.",
+          "in" : "query",
+          "name" : "obraId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraFluxoDeCaixaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/parcelado" : {
+      "post" : {
+        "operationId" : "parcelar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraRegistrarParcelamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/parcelamentos/{parcelamentoId}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelarParcelamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "parcelamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/por-categoria" : {
+      "get" : {
+        "operationId" : "porCategoria",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só os lançamentos desta obra.",
+          "in" : "query",
+          "name" : "obraId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraTotalPorCategoriaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/{id}" : {
+      "put" : {
+        "operationId" : "editar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraEditarLancamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/{id}/pagar" : {
+      "post" : {
+        "operationId" : "pagar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraPagarLancamentoCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-lancamento-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/{lancamentoId}/comprovantes" : {
+      "get" : {
+        "operationId" : "listar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "lancamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraComprovanteResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-comprovante-controller" ]
+      },
+      "post" : {
+        "operationId" : "anexar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "lancamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "PDF, JPG, PNG ou WebP (até 10 MB)"
+                  }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraComprovanteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-comprovante-controller" ]
+      }
+    },
+    "/gestao-financeira/lancamentos/{lancamentoId}/comprovantes/{anexoId}" : {
+      "delete" : {
+        "operationId" : "excluir_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "lancamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "anexoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-comprovante-controller" ]
+      },
+      "get" : {
+        "operationId" : "baixar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "lancamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "anexoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/webp" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-comprovante-controller" ]
+      }
+    },
+    "/gestao-financeira/obras" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "description" : "Procura no nome e no cliente, sem diferenciar maiúsculas.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA; várias separadas por vírgula (CONCLUIDA,CANCELADA = os encerrados).",
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: nome, cliente, dataInicio, dataFim, situacao, criadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "nome,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaGestaoFinanceiraObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraCriarObraCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      }
+    },
+    "/gestao-financeira/obras/{id}" : {
+      "delete" : {
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraEditarObraCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      }
+    },
+    "/gestao-financeira/obras/{id}/orcamento" : {
+      "get" : {
+        "description" : "Por categoria: o orçado, o pago, o pendente e o saldo; categorias com gasto fora do orçamento aparecem com orcada=false.",
+        "operationId" : "orcamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraOrcamentoDaObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Orçado × realizado da obra",
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      },
+      "put" : {
+        "description" : "Substitui o orçamento inteiro (lista vazia apaga) e devolve o orçado × realizado.",
+        "operationId" : "definirOrcamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraDefinirOrcamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraOrcamentoDaObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Define o orçamento da obra",
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      }
+    },
+    "/gestao-financeira/obras/{id}/resumo" : {
+      "get" : {
+        "description" : "Receitas recebidas e pendentes, despesas pagas e pendentes e o resultado dos lançamentos da obra (sem os cancelados).",
+        "operationId" : "resumo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraResumoDaObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resumo financeiro da obra",
+        "tags" : [ "gestao-financeira-obra-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "GestaoFinanceiraAvisoDeVencimentoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "diasDeAntecedencia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos dias antes do vencimento a conta entra no aviso.",
+            "example" : 3
+          },
+          "receberPorEmail" : {
+            "type" : "boolean",
+            "description" : "true = recebe por e-mail, uma vez por dia, as contas a vencer e as atrasadas."
+          }
+        }
+      },
+      "GestaoFinanceiraCategoriaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira a categoria das sugestões (os lançamentos continuam com ela)."
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Material",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA, DESPESA ou vazio (serve para as duas).",
+            "example" : "DESPESA"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "GestaoFinanceiraCategoriaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false = fora das sugestões; os lançamentos antigos continuam com ela."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "example" : "Material"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA, DESPESA ou nulo (serve para as duas)."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "GestaoFinanceiraComprovanteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nomeArquivo" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipoConteudo" : {
+            "type" : "string",
+            "description" : "application/pdf, image/jpeg, image/png ou image/webp."
+          }
+        }
+      },
+      "GestaoFinanceiraContraparteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira das sugestões (só na edição)."
+          },
+          "documento" : {
+            "type" : "string",
+            "description" : "CPF ou CNPJ (opcional; com ou sem pontuação)."
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "E-mail (opcional).",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Depósito São Jorge",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "observacoes" : {
+            "type" : "string",
+            "description" : "Observações (opcional): chave Pix, banco, contato.",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "telefone" : {
+            "type" : "string",
+            "description" : "Telefone ou WhatsApp (opcional).",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CLIENTE, FORNECEDOR ou AMBOS (padrão).",
+            "example" : "FORNECEDOR"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "GestaoFinanceiraContraparteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "documento" : {
+            "type" : "string",
+            "description" : "CPF ou CNPJ, só os dígitos; nulo se não informado."
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "example" : "Depósito São Jorge"
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CLIENTE, FORNECEDOR ou AMBOS."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "GestaoFinanceiraCriarObraCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é a obra (opcional).",
+            "example" : "Prefeitura de Itu",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Fim (previsto ou real) da obra (opcional); não pode ser antes do início."
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início da obra (opcional)."
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço da obra (opcional).",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome do centro de custo, único na empresa (sem diferenciar maiúsculas).",
+            "example" : "Reforma da Escola Municipal",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO (padrão), CONCLUIDA ou CANCELADA.",
+            "example" : "EM_ANDAMENTO"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA (padrão), ESCRITORIO, VEICULO ou OUTRO: como a empresa separa as contas. Só a OBRA usa cliente, valor contratado e datas.",
+            "example" : "OBRA"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pela obra (opcional, referência para o resultado).",
+            "example" : 150000.0,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "GestaoFinanceiraDefinirMeuAvisoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "diasDeAntecedencia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos dias antes do vencimento a conta entra no aviso (0 a 30; padrão 3).",
+            "example" : 3,
+            "maximum" : 30,
+            "minimum" : 0
+          },
+          "receberPorEmail" : {
+            "type" : "boolean",
+            "description" : "true = receber por e-mail, uma vez por dia, as contas a vencer e as atrasadas."
+          }
+        },
+        "required" : [ "receberPorEmail" ]
+      },
+      "GestaoFinanceiraDefinirOrcamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "description" : "Até 100 categorias, sem repetir.",
+            "items" : {
+              "$ref" : "#/components/schemas/GestaoFinanceiraItem"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "itens" ]
+      },
+      "GestaoFinanceiraEditarLancamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (ausente = sem). De outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.CONTRAPARTE_NAO_ENCONTRADA."
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra do lançamento (ausente = sem obra, geral da empresa). Obra de outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA."
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
+      },
+      "GestaoFinanceiraEditarObraCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é a obra (opcional).",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Fim (previsto ou real) da obra (opcional); não pode ser antes do início."
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início da obra (opcional)."
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço da obra (opcional).",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome do centro de custo, único na empresa (sem diferenciar maiúsculas).",
+            "example" : "Reforma da Escola Municipal",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA; ausente mantém a atual.",
+            "example" : "CONCLUIDA"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA, ESCRITORIO, VEICULO ou OUTRO; ausente mantém o atual.",
+            "example" : "ESCRITORIO"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pela obra (opcional).",
+            "minimum" : 0
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão que o cliente leu (lock otimista)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "GestaoFinanceiraFluxoDeCaixaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "saldo" : {
+            "type" : "number"
+          },
+          "totalDespesas" : {
+            "type" : "number"
+          },
+          "totalReceitas" : {
+            "type" : "number"
+          }
+        }
+      },
+      "GestaoFinanceiraItem" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "example" : "Material",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "valor" : {
+            "type" : "number",
+            "example" : 45000.0,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "categoria", "valor" ]
+      },
+      "GestaoFinanceiraLancamentoRecorrenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "categoria" : {
+            "type" : "string"
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente da regra (herdado pelas ocorrências); nulo = sem."
+          },
+          "contraparteNome" : {
+            "type" : "string",
+            "description" : "Nome atual do fornecedor ou cliente; nulo sem ele."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataBase" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra da regra (herdada pelas ocorrências); nulo = geral da empresa."
+          },
+          "obraNome" : {
+            "type" : "string",
+            "description" : "Nome atual da obra; nulo sem obra."
+          },
+          "periodicidade" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vigenciaFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigenciaInicio" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "GestaoFinanceiraLancamentoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente; nulo = não informado. Na projeção, o da regra."
+          },
+          "contraparteNome" : {
+            "type" : "string",
+            "description" : "Nome atual do fornecedor ou cliente; nulo sem ele.",
+            "example" : "Depósito São Jorge"
+          },
+          "contratoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Contrato (Gestão de Contratos) que gerou a conta; nulo = lançada à mão."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra do lançamento; nulo = geral da empresa (sem obra). Na projeção, a obra da regra."
+          },
+          "obraNome" : {
+            "type" : "string",
+            "description" : "Nome atual da obra; nulo sem obra.",
+            "example" : "Reforma do Colégio Vila Nova"
+          },
+          "parcela" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número da parcela (1, 2, 3...); nulo = não é parcela."
+          },
+          "parcelamentoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Parcelamento a que a parcela pertence; nulo = não é parcela."
+          },
+          "parcelas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantas parcelas tem o parcelamento; nulo = não é parcela."
+          },
+          "quantidadeDeAnexos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos comprovantes estão anexados (0 na projeção)."
+          },
+          "recorrente" : {
+            "type" : "boolean"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "GestaoFinanceiraLinha" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "estourou" : {
+            "type" : "boolean"
+          },
+          "orcada" : {
+            "type" : "boolean",
+            "description" : "false = gasto numa categoria que não estava no orçamento (orçado 0)."
+          },
+          "orcado" : {
+            "type" : "number"
+          },
+          "pago" : {
+            "type" : "number"
+          },
+          "pendente" : {
+            "type" : "number",
+            "description" : "A pagar (comprometido)."
+          },
+          "realizado" : {
+            "type" : "number"
+          },
+          "saldo" : {
+            "type" : "number"
+          }
+        }
+      },
+      "GestaoFinanceiraObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é a obra; nulo quando não informado."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço da obra; nulo quando não informado."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome da obra, único na empresa.",
+            "example" : "Reforma do Colégio Vila Nova"
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA. Texto, não enum: pode ganhar valores.",
+            "example" : "EM_ANDAMENTO"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA, ESCRITORIO, VEICULO ou OUTRO. Texto, não enum: pode ganhar valores.",
+            "example" : "OBRA"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pela obra; nulo quando não informado."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "GestaoFinanceiraOrcamentoDaObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "linhas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GestaoFinanceiraLinha"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "saldo" : {
+            "type" : "number",
+            "description" : "totalOrcado − totalRealizado; negativo = a obra passou do orçamento."
+          },
+          "totalOrcado" : {
+            "type" : "number"
+          },
+          "totalPago" : {
+            "type" : "number"
+          },
+          "totalPendente" : {
+            "type" : "number"
+          },
+          "totalRealizado" : {
+            "type" : "number"
+          }
+        }
+      },
+      "GestaoFinanceiraPagarLancamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "GestaoFinanceiraRegistrarLancamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (opcional; ao efetivar um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.CONTRAPARTE_NAO_ENCONTRADA."
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra do lançamento (opcional; ausente = geral da empresa; ao efetivar a ocorrência de um recorrente, ausente = a obra da regra). Obra de outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA."
+          },
+          "recorrenteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
+      },
+      "GestaoFinanceiraRegistrarLancamentoRecorrenteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente da regra (opcional), herdado pelas ocorrências. De outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.CONTRAPARTE_NAO_ENCONTRADA."
+          },
+          "dataBase" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra da regra (opcional): as ocorrências projetadas mostram e as efetivadas herdam. Obra de outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA."
+          },
+          "periodicidade" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          },
+          "vigenciaFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigenciaInicio" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "categoria", "dataBase", "descricao", "periodicidade", "tipo", "valor", "vigenciaInicio" ]
+      },
+      "GestaoFinanceiraRegistrarParcelamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "contraparteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (opcional)."
+          },
+          "descricao" : {
+            "type" : "string",
+            "description" : "Descrição; cada parcela ganha \" (k/N)\" no fim.",
+            "example" : "Cimento e areia",
+            "minLength" : 1
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Obra (opcional)."
+          },
+          "parcelas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantas parcelas (2 a 120).",
+            "example" : 3,
+            "maximum" : 120,
+            "minimum" : 2
+          },
+          "primeiroVencimento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vencimento da 1ª parcela; as outras vencem no mesmo dia dos meses seguintes."
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "O total (rateado sem perder centavo; a sobra vai para as primeiras) ou, com valorEhDaParcela, o de cada parcela.",
+            "example" : 3000.0,
+            "exclusiveMinimum" : 0
+          },
+          "valorEhDaParcela" : {
+            "type" : "boolean",
+            "description" : "true = valor é o de cada parcela; ausente/false = é o total."
+          }
+        },
+        "required" : [ "categoria", "descricao", "parcelas", "primeiroVencimento", "tipo", "valor" ]
+      },
+      "GestaoFinanceiraResumoDaContraparteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contraparte" : {
+            "$ref" : "#/components/schemas/GestaoFinanceiraContraparteResponse"
+          },
+          "despesasPagas" : {
+            "type" : "number",
+            "description" : "Já pago a ele (despesas PAGO)."
+          },
+          "despesasPendentes" : {
+            "type" : "number",
+            "description" : "A pagar a ele (despesas PENDENTE)."
+          },
+          "quantidadeDeLancamentos" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Lançamentos com ele (sem os cancelados)."
+          },
+          "receitasPendentes" : {
+            "type" : "number",
+            "description" : "A receber dele (receitas PENDENTE)."
+          },
+          "receitasRecebidas" : {
+            "type" : "number",
+            "description" : "Já recebido dele (receitas PAGO)."
+          }
+        }
+      },
+      "GestaoFinanceiraResumoDaObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "despesasPagas" : {
+            "type" : "number",
+            "description" : "Despesas já pagas (lançamentos PAGO)."
+          },
+          "despesasPendentes" : {
+            "type" : "number",
+            "description" : "Despesas a pagar (lançamentos PENDENTE)."
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "obraId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidadeDeLancamentos" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Lançamentos da obra que entram nas somas (sem os cancelados)."
+          },
+          "receitasPendentes" : {
+            "type" : "number",
+            "description" : "Receitas a receber (lançamentos PENDENTE)."
+          },
+          "receitasRecebidas" : {
+            "type" : "number",
+            "description" : "Receitas já recebidas (lançamentos PAGO)."
+          },
+          "resultado" : {
+            "type" : "number",
+            "description" : "totalReceitas − totalDespesas: lucro (positivo) ou prejuízo (negativo) previsto."
+          },
+          "resultadoRealizado" : {
+            "type" : "number",
+            "description" : "receitasRecebidas − despesasPagas: o resultado que já passou pelo caixa."
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA (como em ObraResponse).",
+            "example" : "EM_ANDAMENTO"
+          },
+          "totalDespesas" : {
+            "type" : "number",
+            "description" : "Despesas da obra: pagas + pendentes."
+          },
+          "totalReceitas" : {
+            "type" : "number",
+            "description" : "Receitas da obra: recebidas + pendentes."
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Eco do valor contratado da obra; nulo quando não informado."
+          }
+        }
+      },
+      "GestaoFinanceiraTotalPorCategoriaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "example" : "Material"
+          },
+          "pago" : {
+            "type" : "number",
+            "description" : "Já pago ou recebido."
+          },
+          "pendente" : {
+            "type" : "number",
+            "description" : "Pendente (inclui as ocorrências projetadas dos recorrentes)."
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA ou DESPESA."
+          },
+          "total" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PaginaGestaoFinanceiraContraparteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GestaoFinanceiraContraparteResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaGestaoFinanceiraLancamentoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GestaoFinanceiraLancamentoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaGestaoFinanceiraObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GestaoFinanceiraObraResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

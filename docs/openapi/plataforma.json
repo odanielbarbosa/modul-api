@@ -1,0 +1,3042 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/acessos/catalogo" : {
+      "get" : {
+        "operationId" : "catalogo_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AcessoCatalogoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "acesso-catalogo-controller" ]
+      }
+    },
+    "/auth/confirmar-email" : {
+      "post" : {
+        "operationId" : "confirmarEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoConfirmarEmailCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/confirmar-email/reenviar" : {
+      "post" : {
+        "operationId" : "reenviarConfirmacaoDeEmail",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/email" : {
+      "put" : {
+        "description" : "O usuário logado cadastra ou troca o próprio e-mail; recebe nele o link de confirmação. Até confirmar, não serve para redefinir a senha.",
+        "operationId" : "trocarMeuEmail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoMeuEmailCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/google" : {
+      "post" : {
+        "operationId" : "entrarComGoogle",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoEntrarComGoogleCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/login" : {
+      "post" : {
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoAutenticarCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/logout" : {
+      "post" : {
+        "operationId" : "logout",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Requested-With",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/me" : {
+      "get" : {
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/opcoes" : {
+      "get" : {
+        "operationId" : "opcoes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoOpcoesDeLoginResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/refresh" : {
+      "post" : {
+        "operationId" : "refresh",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Requested-With",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/sair-de-todos" : {
+      "post" : {
+        "operationId" : "sairDeTodos",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/auth/trocar-senha" : {
+      "post" : {
+        "operationId" : "trocarSenha",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoTrocarSenhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
+    "/cadastro" : {
+      "post" : {
+        "operationId" : "cadastrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CadastroResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "cadastro-controller" ]
+      }
+    },
+    "/contratos" : {
+      "post" : {
+        "operationId" : "criar_3",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CriarContratoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-controller" ]
+      }
+    },
+    "/convites/{token}" : {
+      "get" : {
+        "operationId" : "abrir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoConviteAbertoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-convite-publico-controller" ]
+      }
+    },
+    "/convites/{token}/pedidos" : {
+      "post" : {
+        "operationId" : "pedir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "token",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoPedirAcessoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoPedidoEnviadoResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "tags" : [ "identidade-acesso-convite-publico-controller" ]
+      }
+    },
+    "/empresas" : {
+      "get" : {
+        "operationId" : "listar_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: razaoSocial, nomeFantasia, cnpj, situacao, criadaEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "razaoSocial,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      },
+      "post" : {
+        "operationId" : "provisionar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProvisionarEmpresaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProvisionarEmpresaResultado"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-provisionamento-controller" ]
+      }
+    },
+    "/empresas/{empresaId}/licencas" : {
+      "get" : {
+        "operationId" : "listar_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LicencaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "licenca-controller" ]
+      },
+      "post" : {
+        "operationId" : "conceder",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaConcederLicencaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LicencaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "licenca-controller" ]
+      }
+    },
+    "/empresas/{empresaId}/licencas/{modulo}/reativar" : {
+      "post" : {
+        "operationId" : "reativar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "modulo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LicencaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "licenca-controller" ]
+      }
+    },
+    "/empresas/{empresaId}/licencas/{modulo}/suspender" : {
+      "post" : {
+        "operationId" : "suspender",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "modulo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LicencaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "licenca-controller" ]
+      }
+    },
+    "/empresas/{empresaId}/plano" : {
+      "delete" : {
+        "operationId" : "remover",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaPlanoDaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
+      },
+      "put" : {
+        "operationId" : "atribuir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaAtribuirPlanoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaPlanoDaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
+      }
+    },
+    "/empresas/{id}" : {
+      "delete" : {
+        "operationId" : "excluir_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-exclusao-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscarPorId",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      },
+      "put" : {
+        "operationId" : "alterar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmpresaAlterarEmpresaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      }
+    },
+    "/empresas/{id}/administrador" : {
+      "post" : {
+        "operationId" : "criar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CriarAdministradorCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CriarAdministradorResultado"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-administrador-controller" ]
+      }
+    },
+    "/empresas/{id}/ativar" : {
+      "post" : {
+        "operationId" : "ativar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      }
+    },
+    "/empresas/{id}/dominio" : {
+      "put" : {
+        "operationId" : "alterar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PlataformaAlterarDominioEmpresaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlterarDominioEmpresaResultado"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-dominio-controller" ]
+      }
+    },
+    "/empresas/{id}/inativar" : {
+      "post" : {
+        "operationId" : "inativar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      }
+    },
+    "/erros-front" : {
+      "post" : {
+        "operationId" : "registrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ErroFrontRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "erros-front-controller" ]
+      }
+    },
+    "/esqueci-senha" : {
+      "post" : {
+        "operationId" : "executar_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EsqueciSenhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "esqueci-senha-controller" ]
+      }
+    },
+    "/modulos" : {
+      "get" : {
+        "operationId" : "meusModulos",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ModuloDisponivelResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "modulos-controller" ]
+      }
+    },
+    "/modulos/catalogo" : {
+      "get" : {
+        "operationId" : "catalogo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ModuloCatalogoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "modulos-controller" ]
+      }
+    },
+    "/planos" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_1",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaCriarPlanoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      }
+    },
+    "/planos/{id}" : {
+      "delete" : {
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaEditarPlanoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      }
+    },
+    "/plataforma/modulos" : {
+      "get" : {
+        "operationId" : "listarModulosDaPlataforma",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ModuloDaPlataformaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-modulo-da-plataforma-controller" ]
+      }
+    },
+    "/plataforma/modulos/{codigo}" : {
+      "put" : {
+        "operationId" : "ligarOuDesligarModulo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "codigo",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaLigarModuloCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ModuloDaPlataformaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-modulo-da-plataforma-controller" ]
+      }
+    },
+    "/primeiro-acesso" : {
+      "post" : {
+        "operationId" : "executar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PrimeiroAcessoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrimeiroAcessoResultado"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "primeiro-acesso-controller" ]
+      }
+    },
+    "/redefinir-senha" : {
+      "post" : {
+        "operationId" : "redefinir",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RedefinirSenhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "redefinir-senha-controller" ]
+      }
+    },
+    "/setup" : {
+      "post" : {
+        "operationId" : "setup",
+        "parameters" : [ {
+          "in" : "header",
+          "name" : "X-Setup-Token",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetupCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SetupResultado"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "setup-controller" ]
+      }
+    },
+    "/usuarios" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: nome, email, situacao, criadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "nome,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaIdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoCriarUsuarioRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    },
+    "/usuarios/administradores-por-empresa" : {
+      "get" : {
+        "operationId" : "administradoresPorEmpresa",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaIds",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/IdentidadeAcessoAdministradoresDaEmpresaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    },
+    "/usuarios/convite" : {
+      "delete" : {
+        "operationId" : "desativar",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "identidade-acesso-convite-controller" ]
+      },
+      "get" : {
+        "operationId" : "consultar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoConviteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-convite-controller" ]
+      },
+      "post" : {
+        "operationId" : "gerar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoConviteGeradoResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "identidade-acesso-convite-controller" ]
+      }
+    },
+    "/usuarios/pedidos" : {
+      "get" : {
+        "operationId" : "listar_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/IdentidadeAcessoPedidoDeAcessoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-pedido-de-acesso-controller" ]
+      }
+    },
+    "/usuarios/pedidos/{id}/aprovar" : {
+      "post" : {
+        "operationId" : "aprovar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoAprovarPedidoDeAcessoCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoPedidoDeAcessoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-pedido-de-acesso-controller" ]
+      }
+    },
+    "/usuarios/pedidos/{id}/recusar" : {
+      "post" : {
+        "operationId" : "recusar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoPedidoDeAcessoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-pedido-de-acesso-controller" ]
+      }
+    },
+    "/usuarios/{id}" : {
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoEditarUsuarioCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    },
+    "/usuarios/{id}/ativar" : {
+      "post" : {
+        "operationId" : "ativar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    },
+    "/usuarios/{id}/inativar" : {
+      "post" : {
+        "operationId" : "inativar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    },
+    "/usuarios/{id}/resetar-senha" : {
+      "post" : {
+        "operationId" : "resetarSenha",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoResetarSenhaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-usuario-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AcessoCatalogoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "concedidoAoAdminDaEmpresa" : {
+            "type" : "boolean"
+          },
+          "operacoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Operacao"
+            }
+          },
+          "recurso" : {
+            "type" : "string"
+          },
+          "rotulo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AlterarDominioEmpresaResultado" : {
+        "type" : "object",
+        "properties" : {
+          "dominio" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "senhaProvisoria" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "usuariosMigrados" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "CadastroCommand" : {
+        "type" : "object",
+        "properties" : {
+          "credencialGoogle" : {
+            "type" : "string",
+            "maxLength" : 4096,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email"
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/Empresa"
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "versaoDosTermos" : {
+            "type" : "string",
+            "description" : "Versão dos Termos de Uso e da Política de Privacidade aceitos no cadastro (data, ex. 2026-11-26)",
+            "example" : "2026-11-26",
+            "maxLength" : 20,
+            "minLength" : 0,
+            "pattern" : "\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])"
+          }
+        },
+        "required" : [ "empresa" ]
+      },
+      "CadastroResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "senhaProvisoria" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          },
+          "trialAte" : {
+            "type" : "string"
+          },
+          "usuario" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ContratoLicencaAtribuirPlanoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "planoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "planoId" ]
+      },
+      "ContratoLicencaConcederLicencaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "modulo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "modulo" ]
+      },
+      "ContratoLicencaCriarPlanoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "codigo" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "padrao" : {
+            "type" : "boolean"
+          },
+          "pedidosDaLiaPorMes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "codigo", "modulos", "nome" ]
+      },
+      "ContratoLicencaEditarPlanoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "padrao" : {
+            "type" : "boolean"
+          },
+          "pedidosDaLiaPorMes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "ativo", "modulos", "nome" ]
+      },
+      "ContratoLicencaLigarModuloCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ligado" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "ligado" ]
+      },
+      "ContratoLicencaPlanoDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "atribuidoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plano" : {
+            "$ref" : "#/components/schemas/ContratoLicencaPlanoResponse"
+          }
+        }
+      },
+      "ContratoLicencaPlanoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "padrao" : {
+            "type" : "boolean"
+          },
+          "pedidosDaLiaPorMes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ContratoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fimVigencia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "inicioVigencia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        }
+      },
+      "CriarAdministradorCommand" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Opcional."
+          },
+          "nome" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário de login; vazio = gerado do nome.",
+            "maxLength" : 40,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "CriarAdministradorResultado" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "senhaProvisoria" : {
+            "type" : "string"
+          },
+          "usuario" : {
+            "type" : "string"
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "CriarContratoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fimVigencia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "inicioVigencia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "empresaId", "inicioVigencia", "modulos" ]
+      },
+      "Empresa" : {
+        "type" : "object",
+        "properties" : {
+          "cnpj" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "nomeFantasia" : {
+            "type" : "string"
+          },
+          "razaoSocial" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "cnpj", "razaoSocial" ]
+      },
+      "EmpresaAlterarEmpresaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "nomeFantasia" : {
+            "type" : "string"
+          },
+          "razaoSocial" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "razaoSocial" ]
+      },
+      "EmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cnpj" : {
+            "type" : "string"
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dominio" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nomeFantasia" : {
+            "type" : "string"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ErroFrontRequest" : {
+        "type" : "object",
+        "properties" : {
+          "mensagem" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "requestId" : {
+            "type" : "string",
+            "pattern" : "[A-Za-z0-9._-]{1,64}"
+          },
+          "rota" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "stack" : {
+            "type" : "string",
+            "maxLength" : 4500,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "url" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "versao" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "mensagem" ]
+      },
+      "EsqueciSenhaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "description" : "Campo antigo: prefira `usuario`."
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário da conta; o link só vai para o e-mail confirmado dela."
+          }
+        }
+      },
+      "IdentidadeAcessoAdministradoresDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "administradoresAtivos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "semAdministrador" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "IdentidadeAcessoAprovarPedidoDeAcessoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "acessos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          }
+        }
+      },
+      "IdentidadeAcessoAutenticarCommand" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "description" : "Login antigo (pelo e-mail): ainda aceito, prefira `usuario`."
+          },
+          "senha" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário (joao.silva). Com @ vale como o e-mail do login antigo."
+          }
+        },
+        "required" : [ "senha" ]
+      },
+      "IdentidadeAcessoConfirmarEmailCommand" : {
+        "type" : "object",
+        "properties" : {
+          "token" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "token" ]
+      },
+      "IdentidadeAcessoConviteAbertoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresa" : {
+            "type" : "string"
+          }
+        }
+      },
+      "IdentidadeAcessoConviteGeradoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "IdentidadeAcessoConviteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "IdentidadeAcessoCriarUsuarioRequest" : {
+        "type" : "object",
+        "properties" : {
+          "acessos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Opcional: só para redefinir a senha, depois de confirmado."
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário de login; vazio = gerado do nome (joao.silva, joao.silva2...).",
+            "maxLength" : 40,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "nome", "senha" ]
+      },
+      "IdentidadeAcessoEditarUsuarioCommand" : {
+        "type" : "object",
+        "properties" : {
+          "acessos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "Novo e-mail de contato (ausente = mantém; vazio = tira); fica sem confirmar."
+          },
+          "nome" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Novo usuário de login (ausente = mantém).",
+            "maxLength" : 40,
+            "minLength" : 3
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "IdentidadeAcessoEntrarComGoogleCommand" : {
+        "type" : "object",
+        "properties" : {
+          "credencial" : {
+            "type" : "string",
+            "maxLength" : 4096,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "credencial" ]
+      },
+      "IdentidadeAcessoMeuEmailCommand" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "email" ]
+      },
+      "IdentidadeAcessoOpcoesDeLoginResponse" : {
+        "type" : "object",
+        "properties" : {
+          "googleClientId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "IdentidadeAcessoPedidoDeAcessoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "decididoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "viaGoogle" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "IdentidadeAcessoPedidoEnviadoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "situacao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "IdentidadeAcessoPedirAcessoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "credencialGoogle" : {
+            "type" : "string",
+            "maxLength" : 4096,
+            "minLength" : 0
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 0
+          }
+        }
+      },
+      "IdentidadeAcessoResetarSenhaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "senhaProvisoria" : {
+            "type" : "string"
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "IdentidadeAcessoTokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "senhaProvisoria" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "IdentidadeAcessoTrocarSenhaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "novaSenha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "senhaAtual" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "novaSenha", "senhaAtual" ]
+      },
+      "IdentidadeAcessoUsuarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "acessos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "emailConfirmado" : {
+            "type" : "boolean"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "primeiroAcessoPendente" : {
+            "type" : "boolean"
+          },
+          "senhaProvisoria" : {
+            "type" : "boolean"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "usuario" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "LicencaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "modulo" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigente" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ModuloCatalogoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "licenciavel" : {
+            "type" : "boolean"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ModuloDaPlataformaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "desligadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "desligadoPorAmbiente" : {
+            "type" : "boolean"
+          },
+          "licenciavel" : {
+            "type" : "boolean"
+          },
+          "ligado" : {
+            "type" : "boolean"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "podeDesligar" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ModuloDisponivelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "disponivel" : {
+            "type" : "boolean"
+          },
+          "incluidoNoPlano" : {
+            "type" : "boolean"
+          },
+          "licenciavel" : {
+            "type" : "boolean"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "Operacao" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "operacao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PaginaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EmpresaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaIdentidadeAcessoUsuarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/IdentidadeAcessoUsuarioResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PlataformaAlterarDominioEmpresaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "dominio" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "dominio" ]
+      },
+      "PrimeiroAcessoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "dominio" : {
+            "type" : "string"
+          },
+          "novaSenha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "senhaAtual" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "novaSenha", "senhaAtual" ]
+      },
+      "PrimeiroAcessoResultado" : {
+        "type" : "object",
+        "properties" : {
+          "dominio" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "expiraEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "senhaProvisoria" : {
+            "type" : "boolean"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ProvisionarEmpresaAdmin" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Opcional."
+          },
+          "nome" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário de login; vazio = gerado do nome.",
+            "maxLength" : 40,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "ProvisionarEmpresaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "admin" : {
+            "$ref" : "#/components/schemas/ProvisionarEmpresaAdmin"
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/Empresa"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "admin", "empresa" ]
+      },
+      "ProvisionarEmpresaResultado" : {
+        "type" : "object",
+        "properties" : {
+          "adminEmail" : {
+            "type" : "string"
+          },
+          "adminUsuario" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "senhaProvisoria" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RedefinirSenhaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "novaSenha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "token" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "novaSenha", "token" ]
+      },
+      "SetupAdmin" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "Opcional."
+          },
+          "nome" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "senha" : {
+            "type" : "string",
+            "maxLength" : 72,
+            "minLength" : 8
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "Usuário de login; vazio = gerado do nome.",
+            "maxLength" : 40,
+            "minLength" : 3
+          }
+        },
+        "required" : [ "nome", "senha" ]
+      },
+      "SetupCommand" : {
+        "type" : "object",
+        "properties" : {
+          "admin" : {
+            "$ref" : "#/components/schemas/SetupAdmin"
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/Empresa"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "admin", "empresa" ]
+      },
+      "SetupResultado" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "uniqueItems" : true
+          },
+          "usuario" : {
+            "type" : "string"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}
