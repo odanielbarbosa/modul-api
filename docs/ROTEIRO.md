@@ -2,6 +2,10 @@
 
 O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. Cada item vira um commit ou um PR e só é marcado quando tem teste passando. O plano completo, com a modelagem e os riscos, está em `propostas/PLANO-GO-DYNAMODB.md`. As regras de modelagem estão em `docs/MODELAGEM.md`.
 
+> Registro da migração: rotas, códigos e chaves abaixo têm os nomes da época. Desde 09/12/2026 o código usa os nomes do
+> produto (Financeiro, Contratos, Estoque, Comercial, Lia; conta, centro de custo, fornecedor ou cliente): ver
+> `docs/NOMES.md` e, para as chaves, `docs/MODELAGEM.md` e os comentários de cada módulo.
+
 **Regra de ouro:** o front não muda. Mesma rota, mesmo JSON e mesmo `codigo` de erro. O gabarito são os snapshots `docs/openapi/*.json` (hoje neste repositório; vieram do `modul-backend`).
 
 **Ordem:** primeiro o login funcionando de ponta a ponta, depois o resto aos poucos. Até a virada (fase 6) o Java continua atendendo a produção.

@@ -14,7 +14,7 @@ Exemplos:
 - os acessos do usuário;
 - os dados e configurações da empresa e os módulos contratados;
 - as etapas do funil de leads;
-- as parcelas de um lançamento parcelado (até umas dezenas);
+- as parcelas de uma conta parcelada (até umas dezenas);
 - os itens de um contrato.
 
 Pergunta de controle: **isso passa de algumas centenas de entradas na vida da empresa?** Se sim, não vai para dentro do item (regra 2).
@@ -26,22 +26,22 @@ Os limites que mandam aqui:
 
 ### 2. O que cresce sem fim: vários itens na partição da empresa
 
-Lançamentos, movimentações de estoque, leads, histórico, anexos, eventos e qualquer coisa que só aumenta viram **um item cada**, todos debaixo da chave da empresa. A ordem vem da SK.
+Contas, movimentações de estoque, leads, histórico, anexos, eventos e qualquer coisa que só aumenta viram **um item cada**, todos debaixo da chave da empresa. A ordem vem da SK.
 
 ```
-PK = EMPRESA#<empresa>        SK = LANC#2026-12-05#<id>
-PK = EMPRESA#<empresa>        SK = LANC#2026-12-07#<id>
+PK = EMPRESA#<empresa>        SK = CONTA#2026-12-05#<id>
+PK = EMPRESA#<empresa>        SK = CONTA#2026-12-07#<id>
 PK = EMPRESA#<empresa>        SK = CATEGORIA#<id>
 ```
 
-- "Lançamentos de dezembro" é uma `Query` com `begins_with(SK, "LANC#2026-12")`, sem junção nenhuma.
+- "Contas de dezembro" é uma `Query` com `begins_with(SK, "CONTA#2026-12")`, sem junção nenhuma.
 - A SK começa pelo tipo e depois pelo que ordena a lista mais usada da tela (data, nome).
 - Os outros jeitos de buscar (por vencimento, por cliente, por situação) viram GSIs.
 - A chave é sempre montada por `dynamo.DaEmpresa`, nunca à mão (o teste de arquitetura cobra).
 
 ### 3. Duplicar em vez de relacionar
 
-O item guarda a **cópia** do que a tela mostra de outra entidade, não só o id. O lançamento leva `categoriaId` **e** `categoriaNome`; o lead leva o nome do responsável.
+O item guarda a **cópia** do que a tela mostra de outra entidade, não só o id. A conta leva `categoriaId` **e** `categoriaNome`; o lead leva o nome do responsável.
 
 - Ler é o tempo todo e renomear é raro. A cópia evita a segunda leitura.
 - Quando a origem muda (renomeou a categoria), o módulo publica um evento na fila e um consumidor atualiza as cópias aos poucos. A tela pode mostrar o nome antigo por alguns segundos, e tudo bem.
@@ -74,11 +74,11 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | Tabela | Dentro do item | Itens na partição da empresa | Resumos |
 |---|---|---|---|
 | `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
-| `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | lançamentos, contrapartes, obras, comprovantes (metadados), caixa e bancos, transferências | por mês, por obra, por categoria, por caixa ou banco (saldo) |
+| `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências | por mês, por centro de custo, por categoria, por caixa ou banco (saldo) |
 | `estoque` | — | materiais, locais (com a marca do nome), movimentos, marcas de uso | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
-| `leads` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
-| `cognitivo` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
+| `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
+| `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
 | `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
