@@ -388,7 +388,7 @@ func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente s
 	hoje := data(m.hoje())
 	if novo.Forma == FormaCartao {
 		tela := m.cfg.URLDoApp + caminhoDaTela
-		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Cliente: cliente, Ciclo: cicloDoAsaas(novo.Ciclo),
+		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Ciclo: cicloDoAsaas(novo.Ciclo),
 			Vencimento: hoje, Nome: "Plano " + novo.PlanoNome, Descricao: descricao, Referencia: e.String(),
 			Valor: novo.Valor, URLDeSucesso: tela + "?pagamento=concluido", URLDeCancelamento: tela})
 		if err != nil {
