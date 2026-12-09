@@ -59,9 +59,55 @@ As entidades e os campos gravados na trilha seguem os nomes novos; a migração 
 Corte único (quebra de contrato), com o sistema parado poucos minutos: backup das tabelas, parar a API,
 `renomear --seco` (mostra o que muda), `renomear` (grava), subir a API, o front e o app de gestão novos.
 
+### Como rodar na VPS
+
+Um comando por linha, cada um digitado sozinho (nada de colar bloco). `<sha>` é o SHA completo (40 caracteres) do
+commit da versão nova, com a imagem já publicada pelo CI. [PC] = PowerShell do computador, FORA da sessão SSH (dê
+`exit` antes); [VPS] = na sessão SSH, como root.
+
+1. [PC] Levar a pasta `deploy/` nova (traz o `deploy/renomear.sh`):
+   `scp -r D:\modulai\modul-api\deploy root@SEU_IP:/opt/modul-api/`
+2. [VPS] Backup das tabelas (o mesmo do cron: cópia do SQLite do DynamoDB, JSON das tabelas e arquivos, cifrado e
+   offsite), com a API ainda no ar: `bash /opt/modul-api/deploy/backup/backup.sh` — tem de terminar com "ok".
+3. [VPS] Parar a API (o DynamoDB continua no ar): `docker stop modul-api`
+4. [VPS] Simular: `bash /opt/modul-api/deploy/renomear.sh <sha> --seco` — mostra, por tabela, quantos itens mudam e
+   de que jeito, e termina com `total: N itens a gravar, 0 conflito(s)`.
+5. [VPS] Gravar: `bash /opt/modul-api/deploy/renomear.sh <sha>` — o mesmo resumo, com "gravados". Rodar de novo não
+   muda nada (`total: 0 itens gravados`; as cópias de `leads` e `cognitivo` aparecem como "já copiados antes").
+6. [VPS] Subir a versão nova: `bash /opt/modul-api/deploy/virada/02-subir.sh <sha>`, depois o front e o app de gestão.
+7. [VPS] Conferir: `bash /opt/modul-api/deploy/virada/conferir.sh`
+
+Os resumos ficam em `/var/lib/modul-backup/renomear-<data>.txt`. Deu erro ou CONFLITO no passo 4 ou 5: não suba a
+versão nova; a antiga volta com `docker start modul-api` (o que já foi migrado fica migrado e a versão antiga não o
+lê: para desfazer, o backup do passo 2, `deploy/backup/restaurar.sh`).
+
+A versão do cadastro de quem tinha acesso a Financeiro, Comercial ou Lia sobe (os acessos mudaram de nome): o token
+de acesso antigo deixa de valer, como quando o administrador troca os acessos de alguém, e a sessão renova pelo
+refresh com os acessos novos.
+
 ## 6. `cmd/renomear`
 
 Idempotente (rodar duas vezes não muda nada na segunda): copia `leads` → `comercial` e `cognitivo` → `lia` (as
 antigas ficam, para conferência, e saem à mão depois), reescreve as chaves e os atributos da tabela `financeiro` e o
-`obraId` dos contratos, troca os códigos de módulo e de acesso nas licenças, nos planos, na cobrança e nos usuários, e
-reescreve a trilha de auditoria. `--seco` só conta.
+`obraId` dos contratos, troca os códigos de módulo e de acesso nas licenças, nos planos e nos usuários, e reescreve a
+trilha de auditoria. `--seco` só conta. Lê `DYNAMODB_ENDPOINT`, `AWS_REGION` e `MODUL_TABELA_PREFIXO`, como a API.
+
+Item com chave nova: o novo é gravado e o antigo apagado na mesma transação (uma queda no meio não perde item). Item
+cujo formato novo já existe ao lado do antigo não é sobrescrito: aparece como CONFLITO no resumo, o resto migra e o
+comando termina com erro.
+
+| Tabela | O que muda |
+|---|---|
+| `leads` → `comercial` | cópia igual |
+| `cognitivo` → `lia` | cópia igual, menos o teto do dia: `COGNITIVO_TETO#<dia>` / `COGNITIVO_TETO` → `LIA_TETO#<dia>` / `LIA_TETO` |
+| `financeiro` | as SKs da seção 3 (`SEQ#LANC` → `SEQ#CONTA`, `RESUMO#OBRA#<id>[#CAT#<cat>]` → `RESUMO#CENTRO#...` etc.); `GSI1PK` `...#OBRA#<id>` → `...#CENTRO#<id>`, `GSI2PK` `...#CONTRAPARTE#<id>` → `...#FORNECEDORCLIENTE#<id>`; `GSI1SK`/`GSI2SK`/`GSI4SK` (a SK da conta) e `GSI5SK` (`<empresa>#<SK do resumo>`); o ponteiro `onde` do `CONTAID#`; os atributos da seção 3 nas contas, regras recorrentes, orçamentos e anexos |
+| `contratos` | `obraId` → `centroDeCustoId` |
+| `licencas` | o mapa `licencas` da `CONTRATACAO` (chave e `modulo`), os `modulos` dos planos e os módulos desligados (`MODULOS_DESLIGADOS` / `<código>`) |
+| `plataforma` | os `acessos` de cada usuário (e a `versao` do cadastro sobe) |
+| `auditoria` | `modulo` (`gestaofinanceira` → `financeiro`, `leads` → `comercial`), `entidade` do Financeiro (`lancamento` → `conta`, `lancamento_recorrente` → `conta_recorrente`, `obra` → `centro_de_custo`, `contraparte` → `fornecedor_ou_cliente`), o `entidadeId` da licença (o código do módulo), os nomes em `campos` e em `alteracoes`, e os valores dos campos `modulo` (licença) e `acessos` (usuário) |
+| `operacao` | o módulo no fim da SK de `REQMIN#`, `REQHORA#`, `REQDIA#` e `ERRODIA#`, e o atributo `modulo` (medidas, grupos de erro, logs) |
+| `comum` (fila) | o `tipo` das mensagens `FINANCEIRO.OBRA_RENOMEADA` → `FINANCEIRO.CENTRO_DE_CUSTO_RENOMEADO` e `FINANCEIRO.CONTRAPARTE_RENOMEADA` → `FINANCEIRO.FORNECEDOR_OU_CLIENTE_RENOMEADO` (o corpo não mudou) |
+
+Ficam como estão: a idempotência (24 h), a pasta `gestaofinanceira` do S3, a `rota` gravada nas medidas por endpoint
+e o `codigo`/mensagem dos grupos de erro do Console (históricos, com o nome da época), a cobrança (não guarda código
+de módulo) e as `ANEXO#<conta>#<id>` (já levavam só o id).

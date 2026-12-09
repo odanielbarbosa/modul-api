@@ -59,6 +59,9 @@ antigo existir, o login pelo e-mail continua valendo.
 Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida
 ./export` com `DYNAMODB_ENDPOINT` apontando para o banco; na VPS o backup usa o `/exportar` da imagem.
 
+Migrar os dados para os nomes do produto (uma vez, com a API parada): `go run ./cmd/renomear --seco` e depois sem o
+`--seco`; na VPS, `deploy/renomear.sh` (passo a passo em `docs/NOMES.md`).
+
 ## Testes
 
 ```powershell
@@ -107,6 +110,7 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 ```
 cmd/api                 main: config, servidores, desligamento gracioso; "api saude" é o healthcheck
 cmd/exportar            exporta as tabelas em JSON (backup e ida para a AWS)
+cmd/renomear            migra os dados gravados para os nomes do produto (docs/NOMES.md)
 internal/app            monta dependências, cadeia de middlewares e os módulos
 internal/comum/...      fundação compartilhada (sem regra de negócio)
   auth                  JWT e o middleware de autenticação
