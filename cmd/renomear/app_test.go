@@ -470,7 +470,7 @@ func (a usuariosDaPlataforma) Buscar(ctx context.Context, id string) (financeiro
 
 type correioPelaFila struct{ f *fila.Fila }
 
-func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string) error {
+func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, _ string) error {
 	return c.f.Publicar(ctx, "EMAIL", map[string]string{"para": para, "assunto": assunto})
 }
 
