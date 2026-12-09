@@ -19,6 +19,7 @@ import (
 //	RESUMO#OBRA#<obra>                   recebidas, pendentes, pagas e a pagar da obra (o "a obra deu lucro?")
 //	RESUMO#OBRA#<obra>#CAT#<categoria>   despesas da obra por categoria (o orçado × realizado)
 //	RESUMO#CONTRAPARTE#<id>              o que já foi pago/recebido e o que falta com o fornecedor ou cliente
+//	RESUMO#CONTA#<id>                    entradas e saídas de um caixa ou banco (contas_bancarias.go)
 //
 // Lançamento CANCELADO não entra; projeção de recorrente também não (ainda não é lançamento).
 
@@ -118,6 +119,16 @@ func (d deltas) somar(l Lancamento, sinal int64) {
 	if l.ContraparteID != "" {
 		x := d.em(skResumoDaContraparte(l.ContraparteID))
 		x.campos[campo] += valor
+		x.campos[campoQuantidade] += sinal
+	}
+	// a conta paga numa conta bancária entra no saldo dela (receita entra, despesa sai)
+	if pago && l.ContaBancariaID != "" {
+		x := d.em(skResumoDaConta(l.ContaBancariaID))
+		if l.Tipo == Receita {
+			x.campos[campoEntradas] += valor
+		} else {
+			x.campos[campoSaidas] += valor
+		}
 		x.campos[campoQuantidade] += sinal
 	}
 }

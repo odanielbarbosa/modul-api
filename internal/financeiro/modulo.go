@@ -15,6 +15,7 @@
 //	SK = ANEXO#<lançamento>#<id>       metadados do comprovante (o arquivo fica no S3)
 //	SK = AVISO#<usuário>               a escolha do aviso por e-mail
 //	SK = SEQ#LANC                      o último número de lançamento da empresa
+//	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTA#<id>, TRANSF#<id>   caixa e bancos
 //
 // Índices: GSI1 por obra, GSI2 por contraparte, GSI3 pendentes por vencimento (esparso), GSI4 por categoria e
 // GSI5 das rotinas (empresas com resumos e avisos ligados; chave global).
@@ -207,6 +208,15 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/lancamentos/{lancamentoId}/comprovantes", m.anexarComprovante)
 	r("GET", "/lancamentos/{lancamentoId}/comprovantes/{anexoId}", m.baixarComprovante)
 	r("DELETE", "/lancamentos/{lancamentoId}/comprovantes/{anexoId}", m.excluirComprovante)
+
+	r("GET", "/contas-bancarias", m.listarContasBancarias)
+	r("POST", "/contas-bancarias", m.criarContaBancaria)
+	r("GET", "/contas-bancarias/{id}", m.buscarContaBancaria)
+	r("PUT", "/contas-bancarias/{id}", m.editarContaBancaria)
+	r("DELETE", "/contas-bancarias/{id}", m.excluirContaBancaria)
+	r("GET", "/transferencias", m.listarTransferencias)
+	r("POST", "/transferencias", m.registrarTransferencia)
+	r("DELETE", "/transferencias/{id}", m.excluirTransferencia)
 
 	r("GET", "/avisos/meu", m.consultarMeuAviso)
 	m.registrar(rt, "PUT "+raiz+"/avisos/meu", AcessoVisualizar, m.definirMeuAviso)

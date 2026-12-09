@@ -168,6 +168,154 @@
         "tags" : [ "gestao-financeira-categoria-controller" ]
       }
     },
+    "/gestao-financeira/contas-bancarias" : {
+      "get" : {
+        "description" : "Caixa e bancos da empresa (todos, em ordem de nome), com o saldo atual de cada um.",
+        "operationId" : "listarContasBancarias",
+        "parameters" : [ {
+          "description" : "true = só as ativas.",
+          "in" : "query",
+          "name" : "ativas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-conta-bancaria-controller" ]
+      },
+      "post" : {
+        "operationId" : "criarContaBancaria",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-conta-bancaria-controller" ]
+      }
+    },
+    "/gestao-financeira/contas-bancarias/{id}" : {
+      "delete" : {
+        "description" : "Só exclui sem movimentos; com movimentos, 409 GESTAO_FINANCEIRA.CONTA_BANCARIA_EM_USO (desative).",
+        "operationId" : "excluirContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-conta-bancaria-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscarContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-conta-bancaria-controller" ]
+      },
+      "put" : {
+        "operationId" : "editarContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-conta-bancaria-controller" ]
+      }
+    },
     "/gestao-financeira/contrapartes" : {
       "get" : {
         "operationId" : "listar_3",
@@ -430,6 +578,15 @@
           "description" : "Só as contas lançadas a partir deste contrato (Gestão de Contratos).",
           "in" : "query",
           "name" : "contratoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Só as pagas neste caixa ou banco.",
+          "in" : "query",
+          "name" : "contaBancariaId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -1409,6 +1566,96 @@
         "summary" : "Resumo financeiro da obra",
         "tags" : [ "gestao-financeira-obra-controller" ]
       }
+    },
+    "/gestao-financeira/transferencias" : {
+      "get" : {
+        "description" : "Transferências entre caixa e bancos, da mais recente à mais antiga.",
+        "operationId" : "listarTransferencias",
+        "parameters" : [ {
+          "description" : "Só as que saem ou entram neste caixa ou banco.",
+          "in" : "query",
+          "name" : "contaBancariaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/GestaoFinanceiraTransferenciaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-transferencia-controller" ]
+      },
+      "post" : {
+        "description" : "Leva dinheiro de um caixa ou banco para outro; não é receita nem despesa. 422 TRANSFERENCIA_MESMA_CONTA, CONTA_BANCARIA_INATIVA; 404 CONTA_BANCARIA_NAO_ENCONTRADA.",
+        "operationId" : "registrarTransferencia",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GestaoFinanceiraTransferenciaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GestaoFinanceiraTransferenciaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-transferencia-controller" ]
+      }
+    },
+    "/gestao-financeira/transferencias/{id}" : {
+      "delete" : {
+        "description" : "Desfaz a transferência nos saldos das duas contas.",
+        "operationId" : "excluirTransferencia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "gestao-financeira-transferencia-controller" ]
+      }
     }
   },
   "components" : {
@@ -1506,6 +1753,91 @@
             "description" : "application/pdf, image/jpeg, image/png ou image/webp."
           }
         }
+      },
+      "GestaoFinanceiraContaBancariaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira das escolhas (só na edição)."
+          },
+          "banco" : {
+            "type" : "string",
+            "description" : "Nome do banco (opcional).",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Banco do Brasil",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "saldoInicial" : {
+            "type" : "number",
+            "description" : "Saldo no dia do cadastro (pode ser negativo; vazio = 0).",
+            "example" : 1500.5
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CAIXA, CONTA_CORRENTE (padrão), POUPANCA ou OUTRA.",
+            "example" : "CONTA_CORRENTE"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "GestaoFinanceiraContaBancariaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "banco" : {
+            "type" : "string"
+          },
+          "entradas" : {
+            "type" : "number",
+            "description" : "Contas recebidas nela e transferências que chegaram."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "movimentos" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Quantas contas pagas e transferências mexem no saldo."
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "saidas" : {
+            "type" : "number",
+            "description" : "Contas pagas por ela e transferências que saíram."
+          },
+          "saldoAtual" : {
+            "type" : "number",
+            "description" : "saldoInicial + entradas − saídas."
+          },
+          "saldoInicial" : {
+            "type" : "number"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "CAIXA", "CONTA_CORRENTE", "POUPANCA", "OUTRA" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "ativa", "entradas", "id", "movimentos", "nome", "saidas", "saldoAtual", "saldoInicial", "tipo", "versao" ]
       },
       "GestaoFinanceiraContraparteCommand" : {
         "type" : "object",
@@ -1879,6 +2211,11 @@
           "categoria" : {
             "type" : "string"
           },
+          "contaBancariaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Caixa ou banco em que foi paga; nulo = não informado."
+          },
           "contraparteId" : {
             "type" : "string",
             "format" : "uuid",
@@ -2088,6 +2425,11 @@
       "GestaoFinanceiraPagarLancamentoCommand" : {
         "type" : "object",
         "properties" : {
+          "contaBancariaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro (opcional). 404 CONTA_BANCARIA_NAO_ENCONTRADA; 422 CONTA_BANCARIA_INATIVA."
+          },
           "dataPagamento" : {
             "type" : "string",
             "format" : "date"
@@ -2349,6 +2691,69 @@
             "type" : "number"
           }
         }
+      },
+      "GestaoFinanceiraTransferenciaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Dia da transferência (vazio = hoje)."
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "destinoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Para onde vai."
+          },
+          "origemId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "De onde sai."
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Maior que zero.",
+            "example" : 250.4
+          }
+        },
+        "required" : [ "destinoId", "origemId", "valor" ]
+      },
+      "GestaoFinanceiraTransferenciaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "destinoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "origemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "criadoEm", "data", "destinoId", "id", "origemId", "valor" ]
       },
       "PaginaGestaoFinanceiraContraparteResponse" : {
         "type" : "object",

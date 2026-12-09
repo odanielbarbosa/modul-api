@@ -32,6 +32,9 @@ const (
 	entRecorrente  = "lancamento_recorrente"
 	entAnexo       = "anexo"
 	entAviso       = "aviso_de_vencimento"
+	// Só do Go (o Java não tinha caixa e bancos).
+	entContaBancaria = "conta_bancaria"
+	entTransferencia = "transferencia"
 )
 
 // campos é a entidade como vai para a trilha (nome de propriedade do Java → valor simples). nil = não existe.
@@ -61,6 +64,7 @@ func camposDoLancamento(l Lancamento) campos {
 		"contraparteId": textoOuNulo(l.ContraparteID), "contraparteNome": textoOuNulo(l.ContraparteNome),
 		"parcelamentoId": textoOuNulo(l.ParcelamentoID), "parcela": inteiroOuNulo(l.Parcela),
 		"parcelas": inteiroOuNulo(l.Parcelas), "contratoId": textoOuNulo(l.ContratoID),
+		"contaBancariaId":    textoOuNulo(l.ContaBancariaID),
 		"quantidadeDeAnexos": inteiroOuNulo(int(l.QuantidadeDeAnexos)),
 	}
 }
@@ -74,6 +78,16 @@ func camposDaContraparte(c Contraparte) campos {
 		"nome": c.Nome, "tipo": c.Tipo, "documento": textoOuNulo(c.Documento), "telefone": textoOuNulo(c.Telefone),
 		"email": textoOuNulo(c.Email), "observacoes": textoOuNulo(c.Observacoes), "ativa": c.Ativa,
 	}
+}
+
+func camposDaContaBancaria(c ContaBancaria) campos {
+	return campos{"nome": c.Nome, "tipo": c.Tipo, "banco": textoOuNulo(c.Banco), "saldoInicial": c.SaldoInicial,
+		"ativa": c.Ativa}
+}
+
+func camposDaTransferencia(t Transferencia) campos {
+	return campos{"origemId": t.OrigemID, "destinoId": t.DestinoID, "valor": t.Valor, "data": t.Data,
+		"descricao": textoOuNulo(t.Descricao)}
 }
 
 func camposDaObra(o Obra) campos {

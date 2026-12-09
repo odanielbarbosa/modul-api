@@ -49,7 +49,10 @@ type Lancamento struct {
 	QuantidadeDeAnexos int64    `dynamodbav:"quantidadeDeAnexos"`
 	// ContratoID é o contrato (Gestão de Contratos) que gerou a conta; vazio = lançada à mão.
 	ContratoID string `dynamodbav:"contratoId,omitempty"`
-	Versao     int64  `dynamodbav:"versao"`
+	// ContaBancariaID é o caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro, informado ao
+	// pagar; vazio = não informado (não mexe em saldo nenhum).
+	ContaBancariaID string `dynamodbav:"contaBancariaId,omitempty"`
+	Versao          int64  `dynamodbav:"versao"`
 
 	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
@@ -328,6 +331,7 @@ type respostaDoLancamento struct {
 	Parcelas           *int     `json:"parcelas"`
 	QuantidadeDeAnexos int64    `json:"quantidadeDeAnexos"`
 	ContratoID         *string  `json:"contratoId"`
+	ContaBancariaID    *string  `json:"contaBancariaId"`
 }
 
 func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
@@ -337,7 +341,7 @@ func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
 		CriadoEm: Instante(l.CriadoEm), Recorrente: l.projetada, ObraID: nulo(l.ObraID), ObraNome: nulo(l.ObraNome),
 		ContraparteID: nulo(l.ContraparteID), ContraparteNome: nulo(l.ContraparteNome),
 		ParcelamentoID: nulo(l.ParcelamentoID), QuantidadeDeAnexos: l.QuantidadeDeAnexos,
-		ContratoID: nulo(l.ContratoID),
+		ContratoID: nulo(l.ContratoID), ContaBancariaID: nulo(l.ContaBancariaID),
 	}
 	if l.projetada {
 		r.ID = l.RecorrenteID + "@" + l.DataVencimento
@@ -495,10 +499,12 @@ func (m *Modulo) editarLancamento(w http.ResponseWriter, r *http.Request) error 
 }
 
 type pedidoDePagamento struct {
-	DataPagamento Data `json:"dataPagamento"`
+	DataPagamento   Data    `json:"dataPagamento"`
+	ContaBancariaID *idJSON `json:"contaBancariaId"`
 }
 
-// pagarLancamento marca como PAGO; sem corpo ou sem data, pago hoje (no fuso de São Paulo).
+// pagarLancamento marca como PAGO; sem corpo ou sem data, pago hoje (no fuso de São Paulo). Com contaBancariaId, o
+// valor entra no saldo do caixa ou banco (receita) ou sai dele (despesa).
 func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -513,6 +519,12 @@ func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
 		data = m.hoje()
 	}
 	e := empresa(r)
+	conta := p.ContaBancariaID.texto()
+	if conta != "" {
+		if _, err := m.contaParaMovimento(r.Context(), e, conta); err != nil {
+			return err
+		}
+	}
 	l, err := m.alterarLancamento(r.Context(), e, id, func(atual Lancamento) (Lancamento, bool, error) {
 		switch atual.Situacao {
 		case Cancelado:
@@ -521,7 +533,7 @@ func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
 			return atual, false, regra("LANCAMENTO_JA_PAGO", "Lançamento já está pago.")
 		}
 		novo := atual
-		novo.Situacao, novo.DataPagamento = Pago, data.String()
+		novo.Situacao, novo.DataPagamento, novo.ContaBancariaID = Pago, data.String(), conta
 		return novo, true, nil
 	})
 	if err != nil {

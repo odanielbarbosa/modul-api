@@ -29,6 +29,7 @@ type filtro struct {
 	contraparte    string
 	categoria      string
 	contrato       string
+	contaBancaria  string
 }
 
 func (f filtro) aceitaObra(obra string) bool {
@@ -42,7 +43,8 @@ func (f filtro) aceita(l Lancamento) bool {
 	return (f.tipo == "" || l.Tipo == f.tipo) && (f.situacao == "" || l.Situacao == f.situacao) &&
 		f.aceitaObra(l.ObraID) && (f.contraparte == "" || l.ContraparteID == f.contraparte) &&
 		(f.categoria == "" || strings.EqualFold(f.categoria, l.Categoria)) &&
-		(f.contrato == "" || l.ContratoID == f.contrato)
+		(f.contrato == "" || l.ContratoID == f.contrato) &&
+		(f.contaBancaria == "" || l.ContaBancariaID == f.contaBancaria)
 }
 
 // lerFiltro lê os parâmetros na ordem em que o Java os confere.
@@ -50,7 +52,7 @@ func lerFiltro(q *consulta) (filtro, error) {
 	tipo, situacao := q.texto("tipo"), q.texto("situacao")
 	f := filtro{inicio: q.data("inicio", false), fim: q.data("fim", false), obra: q.uuid("obraId"),
 		contraparte: q.uuid("contraparteId"), categoria: strings.TrimSpace(q.texto("categoria")),
-		contrato: q.uuid("contratoId")}
+		contrato: q.uuid("contratoId"), contaBancaria: q.uuid("contaBancariaId")}
 	semObra := q.booleano("semObra")
 	if q.err != nil {
 		return f, q.err

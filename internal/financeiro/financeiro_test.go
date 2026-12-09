@@ -410,7 +410,7 @@ func TestLancamentoAvulso(t *testing.T) {
 		`"valor":1234.57,"descricao":"Aluguel","categoria":"Aluguel","situacao":"PENDENTE",` +
 		`"dataVencimento":"2026-12-15","dataPagamento":null,"criadoEm":"2026-12-07T12:00:00Z","recorrente":false,` +
 		`"versao":0,"obraId":null,"obraNome":null,"contraparteId":null,"contraparteNome":null,` +
-		`"parcelamentoId":null,"parcela":null,"parcelas":null,"quantidadeDeAnexos":0,"contratoId":null}`
+		`"parcelamentoId":null,"parcela":null,"parcelas":null,"quantidadeDeAnexos":0,"contratoId":null,"contaBancariaId":null}`
 	if corpo(rec) != esperado {
 		t.Fatalf("registrar:\n%s\n%s", rec.Body.String(), esperado)
 	}

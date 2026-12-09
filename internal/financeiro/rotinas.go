@@ -144,6 +144,13 @@ func (m *Modulo) conferirEmpresa(ctx context.Context, e tenant.EmpresaID) (int, 
 	for _, l := range lancs {
 		esperado.somar(l, 1)
 	}
+	transferencias, err := m.transferencias(ctx, e)
+	if err != nil {
+		return 0, err
+	}
+	for _, t := range transferencias {
+		esperado.somarTransferencia(t, 1)
+	}
 	itens, err := m.doTipo(ctx, e, "RESUMO#")
 	if err != nil {
 		return 0, err
@@ -215,6 +222,9 @@ func (m *Modulo) conferirEmpresa(ctx context.Context, e tenant.EmpresaID) (int, 
 func camposDoResumo(sk string) []string {
 	if strings.Contains(sk, "#CAT#") {
 		return []string{campoPago, campoPendente, campoQuantidade}
+	}
+	if strings.HasPrefix(sk, "RESUMO#CONTA#") {
+		return []string{campoEntradas, campoSaidas, campoQuantidade}
 	}
 	return []string{campoReceitasRecebidas, campoReceitasPendentes, campoDespesasPagas, campoDespesasPendentes,
 		campoQuantidade}
