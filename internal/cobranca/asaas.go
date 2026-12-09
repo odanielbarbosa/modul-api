@@ -52,6 +52,8 @@ type AssinaturaNova struct {
 
 // CheckoutNovo é o checkout recorrente de cartão.
 type CheckoutNovo struct {
+	// Pagador preenche a tela do checkout (nome, CPF/CNPJ e e-mail); o resto o pagador informa lá.
+	Pagador                                        ClienteNovo
 	Ciclo, Vencimento, Nome, Descricao, Referencia string
 	Valor                                          int64
 	URLDeSucesso, URLDeCancelamento                string
@@ -141,9 +143,10 @@ func (a *Asaas) PrimeiraCobranca(ctx context.Context, assinatura string) (Fatura
 	return primeira.cobranca(), nil
 }
 
-// CriarCheckout cria o checkout recorrente de cartão (vale por 60 minutos). Vai sem cliente: o Asaas exige do cliente
-// do checkout telefone e endereço completo, que não temos; sem ele, o pagador preenche os dados na tela do Asaas.
-// A assinatura que o checkout cria é ligada à empresa pelo id do checkout (o vínculo).
+// CriarCheckout cria o checkout recorrente de cartão (vale por 60 minutos). Não usa o cliente cadastrado (o Asaas
+// exige dele telefone e endereço completo, que não temos): manda os dados que temos em customerData, que só preenchem
+// a tela, e o pagador completa o resto lá. Se o Asaas recusar o customerData, cria sem ele (tela em branco). A
+// assinatura que o checkout cria é ligada à empresa pelo id do checkout (o vínculo).
 func (a *Asaas) CriarCheckout(ctx context.Context, n CheckoutNovo) (CheckoutCriado, error) {
 	nome := []rune(n.Nome)
 	if len(nome) > 30 {
@@ -162,8 +165,28 @@ func (a *Asaas) CriarCheckout(ctx context.Context, n CheckoutNovo) (CheckoutCria
 		ID   string `json:"id"`
 		Link string `json:"link"`
 	}
+	if dados := dadosDoPagador(n.Pagador); len(dados) > 0 {
+		corpo["customerData"] = dados
+		err := a.chamar(ctx, http.MethodPost, "/checkouts", corpo, &r)
+		if e, ok := erros.Como(err); !ok || e.Codigo != codigoRecusou {
+			return CheckoutCriado{ID: r.ID, Link: r.Link}, err
+		}
+		slog.WarnContext(ctx, "asaas recusou o checkout com os dados do pagador: crio sem eles")
+		delete(corpo, "customerData")
+	}
 	err := a.chamar(ctx, http.MethodPost, "/checkouts", corpo, &r)
 	return CheckoutCriado{ID: r.ID, Link: r.Link}, err
+}
+
+// dadosDoPagador é o customerData do checkout, só com o que está preenchido.
+func dadosDoPagador(p ClienteNovo) map[string]any {
+	dados := map[string]any{}
+	for campo, valor := range map[string]string{"name": p.Nome, "cpfCnpj": p.CpfCnpj, "email": p.Email} {
+		if valor != "" {
+			dados[campo] = valor
+		}
+	}
+	return dados
 }
 
 // BuscarAssinatura lê a assinatura (com o checkout que a criou).
