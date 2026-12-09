@@ -16,31 +16,31 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
-// A porta internal/financeiro/api (o GestaoFinanceiraApiImpl do Java): o que a Gestão de Contratos usa do
-// financeiro. As contas de um contrato ficam listadas no item CONTRATOLANC#<contrato> (os ids, em ordem de
-// lançamento), gravado na mesma transação que as contas; cada conta guarda o contratoId.
+// A porta internal/financeiro/api (o GestaoFinanceiraApiImpl do Java): o que os Contratos usa do
+// financeiro. As contas de um contrato ficam listadas no item CONTRATOCONTA#<contrato> (os ids, em ordem de
+// conta), gravado na mesma transação que as contas; cada conta guarda o contratoId.
 
 var _ api.Financeiro = (*Modulo)(nil)
 
-func skDoContrato(contrato string) string { return "CONTRATOLANC#" + contrato }
+func skDoContrato(contrato string) string { return "CONTRATOCONTA#" + contrato }
 
 // contasDoContrato guarda os ids das contas lançadas a partir de um contrato.
 type contasDoContrato struct {
 	IDs []string `dynamodbav:"ids"`
 }
 
-// NomeDaObra é o nome atual da obra da empresa; falso = não existe.
-func (m *Modulo) NomeDaObra(ctx context.Context, e tenant.EmpresaID, obraID string) (string, bool, error) {
-	o, ok, err := m.obra(ctx, e, obraID)
+// NomeDoCentroDeCusto é o nome atual do centro de custo da empresa; falso = não existe.
+func (m *Modulo) NomeDoCentroDeCusto(ctx context.Context, e tenant.EmpresaID, centroDeCustoID string) (string, bool, error) {
+	o, ok, err := m.centroDeCusto(ctx, e, centroDeCustoID)
 	return o.Nome, ok, err
 }
 
 // LancarParcelasDoContrato lança as parcelas como contas PENDENTES: com mais de uma, um parcelamento ("descrição
 // (k/N)", cancelável de uma vez); a parte vira o fornecedor ou cliente (achado pelo nome ou cadastrado agora); a
-// categoria pelo catálogo; a obra do contrato.
-func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaID, p api.ParcelasDoContrato) (api.LancamentosDoContrato, error) {
+// categoria pelo catálogo; o centro de custo do contrato.
+func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaID, p api.ParcelasDoContrato) (api.ContasDoContrato, error) {
 	if len(p.Parcelas) == 0 {
-		return m.LancamentosDoContrato(ctx, e, p.ContratoID)
+		return m.ContasDoContrato(ctx, e, p.ContratoID)
 	}
 	tipo := Despesa
 	if p.Receita {
@@ -48,14 +48,14 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 	}
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)
 	if err != nil {
-		return api.LancamentosDoContrato{}, err
+		return api.ContasDoContrato{}, err
 	}
-	var base Lancamento
-	if err := m.vincular(ctx, e, &base, p.ObraID, ""); err != nil {
-		return api.LancamentosDoContrato{}, err
+	var base Conta
+	if err := m.vincular(ctx, e, &base, p.CentroDeCustoID, ""); err != nil {
+		return api.ContasDoContrato{}, err
 	}
-	if base.ContraparteID, base.ContraparteNome, err = m.contraparteDaParte(ctx, e, p, tipo); err != nil {
-		return api.LancamentosDoContrato{}, err
+	if base.FornecedorOuClienteID, base.FornecedorOuClienteNome, err = m.fornecedorOuClienteDaParte(ctx, e, p, tipo); err != nil {
+		return api.ContasDoContrato{}, err
 	}
 	total := len(p.Parcelas)
 	parc := Parcelamento{}
@@ -64,7 +64,7 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 	}
 	agora := m.agora().UnixMilli()
 	descricao := strings.TrimSpace(p.Descricao)
-	contas := make([]Lancamento, total)
+	contas := make([]Conta, total)
 	for i, pp := range p.Parcelas {
 		l := base
 		l.ID, l.Tipo, l.Valor, l.Descricao = uuid.NewString(), tipo, Dinheiro(pp.Centavos), descricao
@@ -100,52 +100,52 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 			return nil
 		})
 		if err != nil {
-			return api.LancamentosDoContrato{}, err
+			return api.ContasDoContrato{}, err
 		}
 	}
-	return m.LancamentosDoContrato(ctx, e, p.ContratoID)
+	return m.ContasDoContrato(ctx, e, p.ContratoID)
 }
 
-// contraparteDaParte é o fornecedor ou cliente com o nome da parte (sem diferenciar maiúsculas) ou um cadastrado
-// agora (CLIENTE na receita, FORNECEDOR na despesa; o documento só se for um CPF ou CNPJ válido).
-func (m *Modulo) contraparteDaParte(ctx context.Context, e tenant.EmpresaID, p api.ParcelasDoContrato, tipo string) (string, string, error) {
+// fornecedorOuClienteDaParte é o fornecedor ou cliente com o nome da parte (sem diferenciar maiúsculas) ou um
+// cadastrado agora (CLIENTE na receita, FORNECEDOR na despesa; o documento só se for um CPF ou CNPJ válido).
+func (m *Modulo) fornecedorOuClienteDaParte(ctx context.Context, e tenant.EmpresaID, p api.ParcelasDoContrato, tipo string) (string, string, error) {
 	nome := strings.TrimSpace(p.ParteNome)
 	if nome == "" {
 		return "", "", nil
 	}
 	for range 3 {
-		if id, ok, err := m.contrapartePorNome(ctx, e, nome); err != nil || ok {
+		if id, ok, err := m.fornecedorOuClientePorNome(ctx, e, nome); err != nil || ok {
 			if err != nil {
 				return "", "", err
 			}
-			c, achou, err := m.contraparte(ctx, e, id)
+			c, achou, err := m.fornecedorOuCliente(ctx, e, id)
 			if err != nil || achou {
 				return c.ID, c.Nome, err
 			}
 		}
-		pedido := pedidoDeContraparte{Nome: nome, Tipo: Fornecedor}
+		pedido := pedidoDeFornecedorOuCliente{Nome: nome, Tipo: Fornecedor}
 		if tipo == Receita {
 			pedido.Tipo = Cliente
 		}
 		if d := somenteDigitos(p.ParteDocumento); cpfValido(d) || cnpjValido(d) {
 			pedido.Documento = &d
 		}
-		c := Contraparte{ID: uuid.NewString(), Ativa: true, CriadoEm: m.agora().UnixMilli()}
+		c := FornecedorOuCliente{ID: uuid.NewString(), Ativa: true, CriadoEm: m.agora().UnixMilli()}
 		if err := pedido.dados(&c); err != nil {
 			return "", "", err
 		}
-		item, err := m.item(e, skContraparte(c.ID), c, nil)
+		item, err := m.item(e, skFornecedorOuCliente(c.ID), c, nil)
 		if err != nil {
 			return "", "", err
 		}
-		unico, err := m.item(e, skNomeDaContraparte(c.Nome), nomeUnico{ID: c.ID}, nil)
+		unico, err := m.item(e, skNomeDoFornecedorOuCliente(c.Nome), nomeUnico{ID: c.ID}, nil)
 		if err != nil {
 			return "", "", err
 		}
 		t := m.novaTransacao()
 		t.gravar(item, naoExiste, nil)
 		t.gravar(unico, naoExiste, nil)
-		if err := m.auditar(ctx, t, e, entContraparte, c.ID, nil, camposDaContraparte(c)); err != nil {
+		if err := m.auditar(ctx, t, e, entFornecedorOuCliente, c.ID, nil, camposDoFornecedorOuCliente(c)); err != nil {
 			return "", "", err
 		}
 		err = m.executar(ctx, t)
@@ -154,11 +154,11 @@ func (m *Modulo) contraparteDaParte(ctx context.Context, e tenant.EmpresaID, p a
 		}
 		return c.ID, c.Nome, err
 	}
-	return "", "", erroContraparteJaExiste(nome)
+	return "", "", erroFornecedorOuClienteJaExiste(nome)
 }
 
 // contasLancadas lê as contas do contrato (todas as situações), em lote.
-func (m *Modulo) contasLancadas(ctx context.Context, e tenant.EmpresaID, contrato string) ([]Lancamento, error) {
+func (m *Modulo) contasLancadas(ctx context.Context, e tenant.EmpresaID, contrato string) ([]Conta, error) {
 	var lista contasDoContrato
 	ok, err := m.obter(ctx, e, skDoContrato(contrato), &lista)
 	if err != nil || !ok || len(lista.IDs) == 0 {
@@ -184,7 +184,7 @@ func (m *Modulo) contasLancadas(ctx context.Context, e tenant.EmpresaID, contrat
 	if err != nil {
 		return nil, err
 	}
-	var contas []Lancamento
+	var contas []Conta
 	return contas, attributevalue.UnmarshalListOfMaps(itens, &contas)
 }
 
@@ -207,13 +207,13 @@ func (m *Modulo) lerEmLote(ctx context.Context, chaves []map[string]types.Attrib
 	return itens, nil
 }
 
-// LancamentosDoContrato é o resumo das contas do contrato, sem as canceladas.
-func (m *Modulo) LancamentosDoContrato(ctx context.Context, e tenant.EmpresaID, contrato string) (api.LancamentosDoContrato, error) {
+// ContasDoContrato é o resumo das contas do contrato, sem as canceladas.
+func (m *Modulo) ContasDoContrato(ctx context.Context, e tenant.EmpresaID, contrato string) (api.ContasDoContrato, error) {
 	contas, err := m.contasLancadas(ctx, e, contrato)
 	if err != nil {
-		return api.LancamentosDoContrato{}, err
+		return api.ContasDoContrato{}, err
 	}
-	var r api.LancamentosDoContrato
+	var r api.ContasDoContrato
 	for _, c := range contas {
 		switch c.Situacao {
 		case Cancelado:
@@ -245,7 +245,7 @@ func (m *Modulo) CancelarContasDoContratoDepoisDe(ctx context.Context, e tenant.
 			continue
 		}
 		cancelou := false
-		_, err := m.alterarLancamento(ctx, e, c.ID, func(atual Lancamento) (Lancamento, bool, error) {
+		_, err := m.alterarConta(ctx, e, c.ID, func(atual Conta) (Conta, bool, error) {
 			if atual.Situacao != Pendente || atual.DataVencimento <= data {
 				return atual, false, nil
 			}

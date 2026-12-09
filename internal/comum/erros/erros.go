@@ -2,8 +2,8 @@
 // ProblemDetail (RFC 9457), idêntica à do backend em Java: o front decide pelo campo "codigo", nunca pelo texto.
 //
 //	{ "type": "about:blank", "title": "Violação de regra de negócio", "status": 422,
-//	  "detail": "Lançamento já está pago.", "instance": "/gestao-financeira/lancamentos/…/pagar",
-//	  "codigo": "GESTAO_FINANCEIRA.LANCAMENTO_JA_PAGO" }
+//	  "detail": "Conta já está pago.", "instance": "/financeiro/contas/…/pagar",
+//	  "codigo": "FINANCEIRO.CONTA_JA_PAGA" }
 package erros
 
 import (

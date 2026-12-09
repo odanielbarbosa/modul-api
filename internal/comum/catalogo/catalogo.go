@@ -37,10 +37,10 @@ type Recurso struct {
 	ConcedidoAoAdminDaEmpresa bool
 }
 
-// AcessoVisualizar é o acesso de leitura (ex.: GESTAO_FINANCEIRA_VISUALIZAR).
+// AcessoVisualizar é o acesso de leitura (ex.: FINANCEIRO_VISUALIZAR).
 func (r Recurso) AcessoVisualizar() string { return r.Codigo + "_" + Visualizar }
 
-// AcessoEditar é o acesso de escrita (ex.: GESTAO_FINANCEIRA_EDITAR).
+// AcessoEditar é o acesso de escrita (ex.: FINANCEIRO_EDITAR).
 func (r Recurso) AcessoEditar() string { return r.Codigo + "_" + Editar }
 
 // Modulo da plataforma.
@@ -66,32 +66,32 @@ var modulos = []Modulo{
 		Recursos: []Recurso{{"ATIVIDADE", "Atividade da empresa", 20, true}}},
 	{Codigo: "AUDITORIA", Nome: "Auditoria", Descricao: "Trilha de auditoria das mudanças em cada empresa.",
 		Tipo: Plataforma},
-	{Codigo: "COGNITIVO", Nome: "ModulAI Cognitivo",
+	{Codigo: "LIA", Nome: "Lia",
 		Descricao: "Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
-		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/cognitivo",
-		Recursos: []Recurso{{"COGNITIVO", "ModulAI Cognitivo", 40, true}}},
+		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/lia",
+		Recursos: []Recurso{{"LIA", "Lia", 40, true}}},
 	{Codigo: "CONTRATO_LICENCA", Nome: "Contratos e Licenças", Descricao: "Contratos e licenças de módulos por empresa.",
 		Tipo: Plataforma, Recursos: []Recurso{{"LICENCAS", "Licenças", 20, false}}},
-	{Codigo: "CONTRATOS", Nome: "Gestão de Contratos",
+	{Codigo: "CONTRATOS", Nome: "Contratos",
 		Descricao: "Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.",
-		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/gestao-contratos",
-		Recursos: []Recurso{{"CONTRATOS", "Gestão de Contratos", 30, true}}},
+		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/contratos",
+		Recursos: []Recurso{{"CONTRATOS", "Contratos", 30, true}}},
 	{Codigo: "EMPRESA", Nome: "Empresas", Descricao: "Cadastro das empresas (tenants) da plataforma.",
 		Tipo: Plataforma, Recursos: []Recurso{{"EMPRESAS", "Empresas", 10, false}, {"MINHA_EMPRESA", "Minha Empresa", 40, true}}},
-	{Codigo: "ESTOQUE", Nome: "Gestão de Estoque",
+	{Codigo: "ESTOQUE", Nome: "Estoque",
 		Descricao: "Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
-		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/gestao-estoque",
-		Recursos: []Recurso{{"ESTOQUE", "Gestão de Estoque", 60, true}}},
-	{Codigo: "GESTAO_FINANCEIRA", Nome: "Gestão Financeira",
+		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/estoque",
+		Recursos: []Recurso{{"ESTOQUE", "Estoque", 60, true}}},
+	{Codigo: "FINANCEIRO", Nome: "Financeiro",
 		Descricao: "Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
-		Tipo:      Negocio, Licenciavel: true, IncluidoNoContratoPadrao: true, PrefixoAPI: "/gestao-financeira",
-		Recursos: []Recurso{{"GESTAO_FINANCEIRA", "Gestão Financeira", 10, true}}},
+		Tipo:      Negocio, Licenciavel: true, IncluidoNoContratoPadrao: true, PrefixoAPI: "/financeiro",
+		Recursos: []Recurso{{"FINANCEIRO", "Financeiro", 10, true}}},
 	{Codigo: "IDENTIDADE_ACESSO", Nome: "Identidade e Acesso", Descricao: "Usuários, autenticação e acessos.",
 		Tipo: Plataforma, Recursos: []Recurso{{"USUARIOS", "Usuários", 30, true}}},
-	{Codigo: "LEADS", Nome: "Gestão de Clientes",
+	{Codigo: "COMERCIAL", Nome: "Comercial",
 		Descricao: "Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
-		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/rastreador-clientes",
-		Recursos: []Recurso{{"LEADS", "Gestão de Clientes", 50, true}}},
+		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/comercial",
+		Recursos: []Recurso{{"COMERCIAL", "Comercial", 50, true}}},
 	{Codigo: "OPERACAO", Nome: "Operação",
 		Descricao: "Console de Operação: erros, desempenho, segurança, backups e deploys da plataforma.",
 		Tipo:      Plataforma, PrefixoAPI: "/operacao",

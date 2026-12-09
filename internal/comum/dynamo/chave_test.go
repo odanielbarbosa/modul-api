@@ -14,7 +14,7 @@ func TestChaveDaEmpresa(t *testing.T) {
 	if got := DaEmpresa(e); got != "EMPRESA#11111111-2222-3333-4444-555555555555" {
 		t.Errorf("sem partes: %s", got)
 	}
-	if got := DaEmpresa(e, "LANC", "9"); got != "EMPRESA#11111111-2222-3333-4444-555555555555#LANC#9" {
+	if got := DaEmpresa(e, "CONTA", "9"); got != "EMPRESA#11111111-2222-3333-4444-555555555555#CONTA#9" {
 		t.Errorf("com partes: %s", got)
 	}
 }

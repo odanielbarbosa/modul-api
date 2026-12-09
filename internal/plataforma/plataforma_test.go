@@ -160,7 +160,7 @@ func TestSetup(t *testing.T) {
 		cabecalhos: map[string]string{"X-Setup-Token": tokenDeSetup}})
 	var resposta respostaDoSetup
 	_ = json.Unmarshal(ok.Body.Bytes(), &resposta)
-	if ok.Code != 201 || resposta.Email != "op@modul.com.br" || resposta.Modulos[0] != "GESTAO_FINANCEIRA" {
+	if ok.Code != 201 || resposta.Email != "op@modul.com.br" || resposta.Modulos[0] != "FINANCEIRO" {
 		t.Fatalf("setup: %d %s", ok.Code, ok.Body.String())
 	}
 	deNovo := a.chamar(pedido{metodo: "POST", caminho: "/setup", corpo: corpoDoSetup,
@@ -206,7 +206,7 @@ func TestLoginMeECatalogo(t *testing.T) {
 	cat := a.chamar(pedido{metodo: "GET", caminho: "/acessos/catalogo", token: tok.Token})
 	var lista []recursoDoCatalogo
 	_ = json.Unmarshal(cat.Body.Bytes(), &lista)
-	if cat.Code != 200 || len(lista) != 12 || lista[0].Recurso != "EMPRESAS" || lista[5].Recurso != "GESTAO_DO_NEGOCIO" || lista[6].Recurso != "GESTAO_FINANCEIRA" ||
+	if cat.Code != 200 || len(lista) != 12 || lista[0].Recurso != "EMPRESAS" || lista[5].Recurso != "GESTAO_DO_NEGOCIO" || lista[6].Recurso != "FINANCEIRO" ||
 		lista[0].Operacoes[1].Codigo != "EMPRESAS_EDITAR" {
 		t.Fatalf("catálogo: %d %s", cat.Code, cat.Body.String())
 	}
@@ -397,7 +397,7 @@ func TestConferenciaDoMembro(t *testing.T) {
 		Situacao: EmpresaAtiva}
 	hash, _ := a.m.senhas.codificar("senha-do-membro")
 	u := Usuario{ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: e.ID, Nome: "Membro", Email: "m@beta.com.br",
-		SenhaHash: hash, Acessos: []string{"GESTAO_FINANCEIRA_VISUALIZAR"}, Situacao: UsuarioAtivo, Versao: 3}
+		SenhaHash: hash, Acessos: []string{"FINANCEIRO_VISUALIZAR"}, Situacao: UsuarioAtivo, Versao: 3}
 	itens, _ := a.m.empresas.itensParaCriar(e, empresa)
 	doUsuario, _ := a.m.usuarios.itensParaCriar(u)
 	if _, err := a.m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, doUsuario...)}); err != nil {

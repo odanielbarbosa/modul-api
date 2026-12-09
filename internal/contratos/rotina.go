@@ -233,7 +233,7 @@ func destinatarios(c Contrato, responsaveis []string) []string {
 }
 
 func (m *Modulo) linkDoModulo() string {
-	return strings.TrimRight(m.cfg.URLDoApp, "/") + "/gestao-contratos"
+	return strings.TrimRight(m.cfg.URLDoApp, "/") + "/contratos"
 }
 
 func quandoEmDias(dias int) string {
@@ -257,7 +257,7 @@ func (m *Modulo) avisoDeVencimento(c Contrato, responsaveis []string, hoje Data)
 	}
 	corpo := "<p>O contrato nº " + strconv.FormatInt(c.Numero, 10) + " — <b>" + escapar(c.Titulo) + "</b>, com " +
 		escapar(c.ParteNome) + " — vence " + quando + " (" + c.fim().br() + ").</p>" + renovacao +
-		"<p><a href=\"" + m.linkDoModulo() + "\">Abrir a Gestão de Contratos</a></p>"
+		"<p><a href=\"" + m.linkDoModulo() + "\">Abrir os Contratos</a></p>"
 	return mensagensPara(destinatarios(c, responsaveis), assunto, corpo)
 }
 
@@ -287,7 +287,7 @@ func (m *Modulo) avisoDeReajuste(c Contrato, s sugestaoDeReajuste, responsaveis 
 		escapar(c.ParteNome) + " — tem reajuste anual " + previsto + quando + " (data-base " + s.dataBase.br() +
 		", índice " + indice + ").</p>" + percentual +
 		"<p>O Modul não aplica o reajuste sozinho: use \"Aplicar reajuste\" no contrato.</p>" +
-		"<p><a href=\"" + m.linkDoModulo() + "\">Abrir a Gestão de Contratos</a></p>"
+		"<p><a href=\"" + m.linkDoModulo() + "\">Abrir os Contratos</a></p>"
 	return mensagensPara(destinatarios(c, responsaveis), assunto, corpo)
 }
 

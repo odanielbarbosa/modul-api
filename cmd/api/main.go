@@ -19,7 +19,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/atividade"
 	"github.com/odanielbarbosa/modul-api/internal/auditoria"
 	"github.com/odanielbarbosa/modul-api/internal/cobranca"
-	"github.com/odanielbarbosa/modul-api/internal/cognitivo"
+	"github.com/odanielbarbosa/modul-api/internal/comercial"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
@@ -32,7 +32,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/estoque"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
-	"github.com/odanielbarbosa/modul-api/internal/leads"
+	"github.com/odanielbarbosa/modul-api/internal/lia"
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/operacao"
@@ -64,6 +64,9 @@ func rodar() error {
 		return err
 	}
 	slog.SetDefault(logs.Novo(os.Stdout, cfg.Dev(), cfg.Versao))
+	for _, aviso := range cfg.Avisos {
+		slog.Warn(aviso)
+	}
 
 	ctx, parar := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer parar()
@@ -122,44 +125,44 @@ func rodar() error {
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
 	modPlataforma.RegistrarLimpeza(financeiro.Tabela.Nome, modFinanceiro.LimparEmpresa)
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
-	modLeads := leads.Novo(leads.Deps{
+	modComercial := comercial.Novo(comercial.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma},
 		Auditoria: modAuditoria, Limites: deps.Limites,
-	}, leads.Config{
-		Fonte: cfg.FonteDosLeads, URLDaFonte: cfg.URLDaFonteDosLeads, ChamadasPorMinuto: cfg.ChamadasPorMinutoDosLeads,
-		BuscasPorDia: cfg.CotaDiariaDosLeads,
+	}, comercial.Config{
+		Fonte: cfg.FonteDoComercial, URLDaFonte: cfg.URLDaFonteDoComercial, ChamadasPorMinuto: cfg.ChamadasPorMinutoDoComercial,
+		BuscasPorDia: cfg.CotaDiariaDoComercial,
 	})
-	modulos = append(modulos, modLeads)
-	modPlataforma.RegistrarLimpeza(leads.Tabela.Nome, modLeads.LimparEmpresa)
+	modulos = append(modulos, modComercial)
+	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
 	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
-	cc := cfg.Cognitivo
-	interpretador, err := cognitivo.NovoInterpretador(cognitivo.ConfigDoProvedor{
+	cc := cfg.Lia
+	interpretador, err := lia.NovoInterpretador(lia.ConfigDoProvedor{
 		Provedor: cc.Provedor,
-		Gemini: cognitivo.ConfigGemini{Chave: cc.GeminiChave, Modelo: cc.GeminiModelo,
+		Gemini: lia.ConfigGemini{Chave: cc.GeminiChave, Modelo: cc.GeminiModelo,
 			ModeloReserva: cc.GeminiModeloReserva, URL: cc.GeminiURL, Tempo: 12 * time.Second},
-		DeepSeek: cognitivo.ConfigDeepSeek{Chave: cc.DeepSeekChave, Modelo: cc.DeepSeekModelo, URL: cc.DeepSeekURL,
+		DeepSeek: lia.ConfigDeepSeek{Chave: cc.DeepSeekChave, Modelo: cc.DeepSeekModelo, URL: cc.DeepSeekURL,
 			Tempo: 25 * time.Second},
 	})
 	if err != nil {
 		return err
 	}
-	modCognitivo := cognitivo.Novo(cognitivo.Deps{
+	modLia := lia.Novo(lia.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencasDaLia{modLicencas}, Empresas: empresasDaLia{modPlataforma},
 		Interpretador: interpretador,
-	}, cognitivo.Config{
+	}, lia.Config{
 		PedidosPorDia: cc.PedidosPorDia, PedidosDeAjudaPorDia: cc.PedidosDeAjudaPorDia, TamanhoMaximoDoTexto: 1000,
 		FranquiaPadraoPorMes: cc.FranquiaPadraoPorMes, PedidosGlobaisPorDia: cc.PedidosGlobaisPorDia,
-		Precos: cognitivo.Precos{EntradaPorMilhaoUSD: cc.PrecoEntradaUSD, SaidaPorMilhaoUSD: cc.PrecoSaidaUSD,
+		Precos: lia.Precos{EntradaPorMilhaoUSD: cc.PrecoEntradaUSD, SaidaPorMilhaoUSD: cc.PrecoSaidaUSD,
 			CotacaoDolar: cc.CotacaoDolar},
 	})
-	modPlataforma.RegistrarLimpeza(cognitivo.Tabela.Nome, modCognitivo.LimparEmpresa)
-	modulos = append(modulos, modCognitivo)
+	modPlataforma.RegistrarLimpeza(lia.Tabela.Nome, modLia.LimparEmpresa)
+	modulos = append(modulos, modLia)
 	modOperacao := operacao.Novo(operacao.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Limites: deps.Limites,
 		Plataforma: plataformaDoConsole{modPlataforma}, Licencas: licencasDaLia{modLicencas},
-		Assistente: assistenteDoConsole{modCognitivo},
+		Assistente: assistenteDoConsole{modLia},
 	}, operacao.Config{
 		Versao: cfg.Versao, TokenDeBackup: cfg.TokenDeBackup, URLDoConsole: cfg.URLDoConsole,
 		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole,
@@ -310,7 +313,7 @@ func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string)
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
 }
 
-// usuariosDosContratos dá à Gestão de Contratos o nome do autor de uma alteração e os destinatários dos avisos.
+// usuariosDosContratos dá aos Contratos o nome do autor de uma alteração e os destinatários dos avisos.
 type usuariosDosContratos struct{ p *plataforma.Modulo }
 
 func (a usuariosDosContratos) Nome(ctx context.Context, id string) (string, bool, error) {
@@ -333,7 +336,7 @@ func (a usuariosDosContratos) EmailsAtivosComAcesso(ctx context.Context, empresa
 	return emails, nil
 }
 
-// licencasDaLia: o que o cognitivo pergunta às licenças (módulo ligado, licença da empresa e os pedidos da Lia por mês
+// licencasDaLia: o que a Lia pergunta às licenças (módulo ligado, licença da empresa e os pedidos da Lia por mês
 // do plano).
 type licencasDaLia struct{ l *licencas.Modulo }
 
@@ -417,7 +420,7 @@ func deMs(v int64) time.Time {
 }
 
 // assistenteDoConsole dá ao Console o uso e os preços da Lia.
-type assistenteDoConsole struct{ c *cognitivo.Modulo }
+type assistenteDoConsole struct{ c *lia.Modulo }
 
 func (a assistenteDoConsole) UsoEntre(ctx context.Context, de, ate string) ([]operacao.UsoDoAssistente, error) {
 	lista, err := a.c.UsoEntre(ctx, de, ate)

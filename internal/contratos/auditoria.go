@@ -62,7 +62,7 @@ func (c Contrato) naTrilha() map[string]any {
 		"emailDeAviso": opcional(c.EmailDeAviso), "observacoes": opcional(c.Observacoes),
 		"encerradoEm": opcional(c.EncerradoEm), "motivoDoEncerramento": opcional(c.MotivoEncerramento),
 		"avisoEnviadoParaFim": opcional(c.AvisoEnviadoParaFim), "ultimoReajusteEm": opcional(c.UltimoReajusteEm),
-		"avisoReajusteEnviadoPara": opcional(c.AvisoDeReajusteEnviadoPara), "obraId": opcional(c.ObraID),
+		"avisoReajusteEnviadoPara": opcional(c.AvisoDeReajusteEnviadoPara), "centroDeCustoId": opcional(c.CentroDeCustoID),
 	}
 }
 

@@ -49,7 +49,7 @@ var png = []byte("\x89PNG\r\n\x1a\n" + "resto-da-imagem")
 func TestComprovantes(t *testing.T) {
 	a := montar(t, arquivostest.Cliente(t))
 	l := a.lancar(a.a, `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"c","dataVencimento":"2026-12-10"}`)
-	caminho := "/lancamentos/" + l.ID + "/comprovantes"
+	caminho := "/contas/" + l.ID + "/comprovantes"
 
 	rec := a.enviar(a.a, caminho, `C:\fotos\nota "fiscal".PNG`, png)
 	if rec.Code != 201 {
@@ -74,7 +74,7 @@ func TestComprovantes(t *testing.T) {
 	var lista []comID
 	a.ok(200, a.a, "GET", caminho, "", &lista)
 	var l2 lanc
-	a.ok(200, a.a, "POST", "/lancamentos/"+l.ID+"/pagar", "", &l2)
+	a.ok(200, a.a, "POST", "/contas/"+l.ID+"/pagar", "", &l2)
 	if len(lista) != 1 || lista[0].ID != id || l2.QuantidadeDeAnexos != 1 {
 		t.Fatalf("lista: %+v %+v", lista, l2)
 	}
@@ -87,11 +87,11 @@ func TestComprovantes(t *testing.T) {
 		t.Fatalf("baixar: %d %v", baixado.Code, baixado.Header())
 	}
 	// outra empresa não vê nem apaga
-	a.erro(404, "GESTAO_FINANCEIRA.LANCAMENTO_NAO_ENCONTRADO", a.b, "POST", caminho, "")
+	a.erro(404, "FINANCEIRO.CONTA_NAO_ENCONTRADA", a.b, "POST", caminho, "")
 	if rec := a.enviar(a.b, caminho, "a.png", png); rec.Code != 404 {
 		t.Fatalf("anexar na outra empresa: %d", rec.Code)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.b, "GET", caminho+"/"+id, "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.b, "GET", caminho+"/"+id, "")
 
 	for range 9 {
 		if rec := a.enviar(a.a, caminho, "x.png", png); rec.Code != 201 {
@@ -108,10 +108,10 @@ func TestComprovantes(t *testing.T) {
 	}
 	criou := a.trilha.uma(entAnexo, id, auditoriaapi.Criou)
 	exigirAlteracao(t, criou, "nomeArquivo", "<nil>", "nota fiscal.PNG")
-	exigirAlteracao(t, criou, "lancamentoId", "<nil>", l.ID)
+	exigirAlteracao(t, criou, "contaId", "<nil>", l.ID)
 	exigirAlteracao(t, a.trilha.uma(entAnexo, id, auditoriaapi.Excluiu), "tamanho", "23", "<nil>")
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, "")
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "DELETE", caminho+"/"+uuid.NewString(), "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.a, "DELETE", caminho+"/"+uuid.NewString(), "")
 	if rec := a.enviar(a.a, caminho, "x.png", png); rec.Code != 201 {
 		t.Fatalf("depois de excluir cabe mais um: %d", rec.Code)
 	}

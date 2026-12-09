@@ -445,7 +445,7 @@
         "tags" : [ "cobranca-assinatura-controller" ]
       }
     },
-    "/contratos" : {
+    "/contratos-de-licenca" : {
       "post" : {
         "operationId" : "criar_3",
         "parameters" : [ {

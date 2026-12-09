@@ -17,7 +17,7 @@ import (
 // categoriaPadrao das contas lançadas de um contrato.
 const categoriaPadrao = "Contratos"
 
-// maximoDeParcelas que um lançamento aceita.
+// maximoDeParcelas que uma conta aceita.
 const maximoDeParcelas = 120
 
 // valorDasContas é o BigDecimal da soma do financeiro: 0 sem contas (o COALESCE do Java), senão com 2 casas.
@@ -43,7 +43,7 @@ type respostaDasContas struct {
 	ProximoVencimento Data           `json:"proximoVencimento"`
 }
 
-func deContas(c financeiroapi.LancamentosDoContrato) respostaDasContas {
+func deContas(c financeiroapi.ContasDoContrato) respostaDasContas {
 	return respostaDasContas{
 		Quantidade: c.Quantidade, Pendentes: c.Pendentes,
 		ValorPendente: valorDasContas{c.ValorPendente, c.Pendentes}, Pagas: c.Pagas,
@@ -51,7 +51,7 @@ func deContas(c financeiroapi.LancamentosDoContrato) respostaDasContas {
 	}
 }
 
-// contas são as contas do contrato na Gestão Financeira (sem a licença dela: nenhuma).
+// contas são as contas do contrato no Financeiro (sem a licença dela: nenhuma).
 func (m *Modulo) contas(w http.ResponseWriter, r *http.Request) error {
 	c, err := m.contratoDoCaminho(r)
 	if err != nil {
@@ -62,16 +62,16 @@ func (m *Modulo) contas(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var contas financeiroapi.LancamentosDoContrato
+	var contas financeiroapi.ContasDoContrato
 	if ok {
-		if contas, err = m.financeiro.LancamentosDoContrato(ctx, e, c.ID); err != nil {
+		if contas, err = m.financeiro.ContasDoContrato(ctx, e, c.ID); err != nil {
 			return err
 		}
 	}
 	return web.JSON(w, http.StatusOK, deContas(contas))
 }
 
-type corpoDoLancamento struct {
+type corpoDaConta struct {
 	Tipo               *string `json:"tipo"`
 	PrimeiroVencimento Data    `json:"primeiroVencimento"`
 	Quantidade         *int    `json:"quantidade" validate:"omitempty,min=1,max=120" msg:"min,max:informe de 1 a 120 parcelas"`
@@ -86,7 +86,7 @@ func (m *Modulo) lancar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var corpo corpoDoLancamento
+	var corpo corpoDaConta
 	if err := lerCorpo(r, &corpo, true, nil); err != nil {
 		return err
 	}
@@ -119,7 +119,7 @@ func (m *Modulo) lancar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	atuais, err := m.financeiro.LancamentosDoContrato(ctx, e, c.ID)
+	atuais, err := m.financeiro.ContasDoContrato(ctx, e, c.ID)
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,7 @@ func (m *Modulo) lancar(w http.ResponseWriter, r *http.Request) error {
 	}
 	contas, err := m.financeiro.LancarParcelasDoContrato(ctx, e, financeiroapi.ParcelasDoContrato{
 		ContratoID: c.ID, Receita: receita, Descricao: "Contrato nº " + strconv.FormatInt(c.Numero, 10) + " — " + c.Titulo,
-		Categoria: categoria, ObraID: c.ObraID, ParteNome: c.ParteNome, ParteDocumento: c.ParteDocumento,
+		Categoria: categoria, CentroDeCustoID: c.CentroDeCustoID, ParteNome: c.ParteNome, ParteDocumento: c.ParteDocumento,
 		Parcelas: parcelas,
 	})
 	if err != nil {

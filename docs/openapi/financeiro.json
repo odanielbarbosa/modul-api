@@ -1,0 +1,2848 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/financeiro/avisos/meu" : {
+      "get" : {
+        "operationId" : "consultar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroAvisoDeVencimentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-aviso-de-vencimento-controller" ]
+      },
+      "put" : {
+        "operationId" : "definir",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroDefinirMeuAvisoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroAvisoDeVencimentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-aviso-de-vencimento-controller" ]
+      }
+    },
+    "/financeiro/categorias" : {
+      "get" : {
+        "operationId" : "listar_4",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroCategoriaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-categoria-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_2",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroCategoriaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-categoria-controller" ]
+      }
+    },
+    "/financeiro/categorias/{id}" : {
+      "delete" : {
+        "operationId" : "excluir_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-categoria-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroCategoriaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCategoriaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-categoria-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias" : {
+      "get" : {
+        "description" : "Caixa e bancos da empresa (todos, em ordem de nome), com o saldo atual de cada um.",
+        "operationId" : "listarContasBancarias",
+        "parameters" : [ {
+          "description" : "true = só as ativas.",
+          "in" : "query",
+          "name" : "ativas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroContaBancariaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-bancaria-controller" ]
+      },
+      "post" : {
+        "operationId" : "criarContaBancaria",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroContaBancariaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-bancaria-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}" : {
+      "delete" : {
+        "description" : "Só exclui sem movimentos; com movimentos, 409 FINANCEIRO.CONTA_BANCARIA_EM_USO (desative).",
+        "operationId" : "excluirContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-bancaria-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscarContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-bancaria-controller" ]
+      },
+      "put" : {
+        "operationId" : "editarContaBancaria",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroContaBancariaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaBancariaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-bancaria-controller" ]
+      }
+    },
+    "/financeiro/fornecedores-e-clientes" : {
+      "get" : {
+        "operationId" : "listar_3",
+        "parameters" : [ {
+          "description" : "Procura no nome e no CPF/CNPJ.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "CLIENTE ou FORNECEDOR (os AMBOS entram nos dois).",
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "true = só os ativos; false = só os inativos.",
+          "in" : "query",
+          "name" : "ativas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: nome, criadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "nome,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaFinanceiroFornecedorOuClienteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar_1",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      }
+    },
+    "/financeiro/fornecedores-e-clientes/{id}" : {
+      "delete" : {
+        "operationId" : "excluir_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroResumoDoFornecedorOuClienteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      }
+    },
+    "/financeiro/contas" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só as contas (e projeções) deste centro de custo. Não combina com semCentroDeCusto.",
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "true = só as contas sem centro de custo (gerais da empresa). Não combina com centroDeCustoId.",
+          "in" : "query",
+          "name" : "semCentroDeCusto",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Só os (e as projeções) deste fornecedor ou cliente.",
+          "in" : "query",
+          "name" : "fornecedorOuClienteId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Só os desta categoria (sem diferenciar maiúsculas).",
+          "in" : "query",
+          "name" : "categoria",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Só as contas lançadas a partir deste contrato (módulo Contratos).",
+          "in" : "query",
+          "name" : "contratoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Só as pagas neste caixa ou banco.",
+          "in" : "query",
+          "name" : "contaBancariaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: numero, dataVencimento, valor, descricao, categoria, tipo, situacao.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "dataVencimento,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaFinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      },
+      "post" : {
+        "operationId" : "registrar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRegistrarContaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas-recorrentes" : {
+      "post" : {
+        "operationId" : "registrar_1",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRegistrarContaRecorrenteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaRecorrenteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-recorrente-controller" ]
+      }
+    },
+    "/financeiro/contas-recorrentes/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaRecorrenteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-recorrente-controller" ]
+      }
+    },
+    "/financeiro/contas/exportar" : {
+      "get" : {
+        "operationId" : "exportar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "semCentroDeCusto",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fornecedorOuClienteId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "categoria",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "contratoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Exporta as contas em CSV",
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/fluxo-de-caixa" : {
+      "get" : {
+        "operationId" : "fluxoDeCaixa",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só as contas deste centro de custo.",
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroFluxoDeCaixaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/parcelado" : {
+      "post" : {
+        "operationId" : "parcelar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRegistrarParcelamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/parcelamentos/{parcelamentoId}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelarParcelamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "parcelamentoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/por-categoria" : {
+      "get" : {
+        "operationId" : "porCategoria",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Só as contas deste centro de custo.",
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroTotalPorCategoriaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}" : {
+      "put" : {
+        "operationId" : "editar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroEditarContaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}/pagar" : {
+      "post" : {
+        "operationId" : "pagar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroPagarContaCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{contaId}/comprovantes" : {
+      "get" : {
+        "operationId" : "listar_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroComprovanteResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-comprovante-controller" ]
+      },
+      "post" : {
+        "operationId" : "anexar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "PDF, JPG, PNG ou WebP (até 10 MB)"
+                  }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroComprovanteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-comprovante-controller" ]
+      }
+    },
+    "/financeiro/contas/{contaId}/comprovantes/{anexoId}" : {
+      "delete" : {
+        "operationId" : "excluir_3",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "anexoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-comprovante-controller" ]
+      },
+      "get" : {
+        "operationId" : "baixar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "anexoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/webp" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-comprovante-controller" ]
+      }
+    },
+    "/financeiro/centros-de-custo" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "description" : "Procura no nome e no cliente, sem diferenciar maiúsculas.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA; várias separadas por vírgula (CONCLUIDA,CANCELADA = os encerrados).",
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: nome, cliente, dataInicio, dataFim, situacao, criadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "nome,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaFinanceiroCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      },
+      "post" : {
+        "operationId" : "criar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroCriarCentroDeCustoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      }
+    },
+    "/financeiro/centros-de-custo/{id}" : {
+      "delete" : {
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroEditarCentroDeCustoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      }
+    },
+    "/financeiro/centros-de-custo/{id}/orcamento" : {
+      "get" : {
+        "description" : "Por categoria: o orçado, o pago, o pendente e o saldo; categorias com gasto fora do orçamento aparecem com orcada=false.",
+        "operationId" : "orcamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDoCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Orçado × realizado do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      },
+      "put" : {
+        "description" : "Substitui o orçamento inteiro (lista vazia apaga) e devolve o orçado × realizado.",
+        "operationId" : "definirOrcamento",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroDefinirOrcamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDoCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Define o orçamento do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      }
+    },
+    "/financeiro/centros-de-custo/{id}/resumo" : {
+      "get" : {
+        "description" : "Receitas recebidas e pendentes, despesas pagas e pendentes e o resultado das contas do centro de custo (sem as canceladas).",
+        "operationId" : "resumo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroResumoDoCentroDeCustoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resumo financeiro do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
+      }
+    },
+    "/financeiro/transferencias" : {
+      "get" : {
+        "description" : "Transferências entre caixa e bancos, da mais recente à mais antiga.",
+        "operationId" : "listarTransferencias",
+        "parameters" : [ {
+          "description" : "Só as que saem ou entram neste caixa ou banco.",
+          "in" : "query",
+          "name" : "contaBancariaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroTransferenciaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-transferencia-controller" ]
+      },
+      "post" : {
+        "description" : "Leva dinheiro de um caixa ou banco para outro; não é receita nem despesa. 422 TRANSFERENCIA_MESMA_CONTA, CONTA_BANCARIA_INATIVA; 404 CONTA_BANCARIA_NAO_ENCONTRADA.",
+        "operationId" : "registrarTransferencia",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroTransferenciaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroTransferenciaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-transferencia-controller" ]
+      }
+    },
+    "/financeiro/transferencias/{id}" : {
+      "delete" : {
+        "description" : "Desfaz a transferência nos saldos das duas contas.",
+        "operationId" : "excluirTransferencia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-transferencia-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "FinanceiroAvisoDeVencimentoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "diasDeAntecedencia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos dias antes do vencimento a conta entra no aviso.",
+            "example" : 3
+          },
+          "receberPorEmail" : {
+            "type" : "boolean",
+            "description" : "true = recebe por e-mail, uma vez por dia, as contas a vencer e as atrasadas."
+          }
+        }
+      },
+      "FinanceiroCategoriaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira a categoria das sugestões (as contas continuam com ela)."
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Material",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA, DESPESA ou vazio (serve para as duas).",
+            "example" : "DESPESA"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "FinanceiroCategoriaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false = fora das sugestões; as contas antigas continuam com ela."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "example" : "Material"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA, DESPESA ou nulo (serve para as duas)."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FinanceiroComprovanteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nomeArquivo" : {
+            "type" : "string"
+          },
+          "sha256" : {
+            "type" : "string"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipoConteudo" : {
+            "type" : "string",
+            "description" : "application/pdf, image/jpeg, image/png ou image/webp."
+          }
+        }
+      },
+      "FinanceiroContaBancariaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira das escolhas (só na edição)."
+          },
+          "banco" : {
+            "type" : "string",
+            "description" : "Nome do banco (opcional).",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Banco do Brasil",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "saldoInicial" : {
+            "type" : "number",
+            "description" : "Saldo no dia do cadastro (pode ser negativo; vazio = 0).",
+            "example" : 1500.5
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CAIXA, CONTA_CORRENTE (padrão), POUPANCA ou OUTRA.",
+            "example" : "CONTA_CORRENTE"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "FinanceiroContaBancariaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "banco" : {
+            "type" : "string"
+          },
+          "entradas" : {
+            "type" : "number",
+            "description" : "Contas recebidas nela e transferências que chegaram."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "movimentos" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Quantas contas pagas e transferências mexem no saldo."
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "saidas" : {
+            "type" : "number",
+            "description" : "Contas pagas por ela e transferências que saíram."
+          },
+          "saldoAtual" : {
+            "type" : "number",
+            "description" : "saldoInicial + entradas − saídas."
+          },
+          "saldoInicial" : {
+            "type" : "number"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "CAIXA", "CONTA_CORRENTE", "POUPANCA", "OUTRA" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "ativa", "entradas", "id", "movimentos", "nome", "saidas", "saldoAtual", "saldoInicial", "tipo", "versao" ]
+      },
+      "FinanceiroFornecedorOuClienteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean",
+            "description" : "false tira das sugestões (só na edição)."
+          },
+          "documento" : {
+            "type" : "string",
+            "description" : "CPF ou CNPJ (opcional; com ou sem pontuação)."
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "E-mail (opcional).",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome, único na empresa sem diferenciar maiúsculas.",
+            "example" : "Depósito São Jorge",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "observacoes" : {
+            "type" : "string",
+            "description" : "Observações (opcional): chave Pix, banco, contato.",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "telefone" : {
+            "type" : "string",
+            "description" : "Telefone ou WhatsApp (opcional).",
+            "maxLength" : 30,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CLIENTE, FORNECEDOR ou AMBOS (padrão).",
+            "example" : "FORNECEDOR"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão lida (só na edição)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "FinanceiroFornecedorOuClienteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "documento" : {
+            "type" : "string",
+            "description" : "CPF ou CNPJ, só os dígitos; nulo se não informado."
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "example" : "Depósito São Jorge"
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "CLIENTE, FORNECEDOR ou AMBOS."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FinanceiroCriarCentroDeCustoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é o centro de custo (opcional).",
+            "example" : "Prefeitura de Itu",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Fim (previsto ou real) do centro de custo (opcional); não pode ser antes do início."
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início do centro de custo (opcional)."
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço do centro de custo (opcional).",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome do centro de custo, único na empresa (sem diferenciar maiúsculas).",
+            "example" : "Reforma da Escola Municipal",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO (padrão), CONCLUIDA ou CANCELADA.",
+            "example" : "EM_ANDAMENTO"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA (padrão), ESCRITORIO, VEICULO ou OUTRO: como a empresa separa as contas. Só a OBRA usa cliente, valor contratado e datas.",
+            "example" : "OBRA"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pelo centro de custo (opcional, referência para o resultado).",
+            "example" : 150000.0,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "FinanceiroDefinirMeuAvisoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "diasDeAntecedencia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos dias antes do vencimento a conta entra no aviso (0 a 30; padrão 3).",
+            "example" : 3,
+            "maximum" : 30,
+            "minimum" : 0
+          },
+          "receberPorEmail" : {
+            "type" : "boolean",
+            "description" : "true = receber por e-mail, uma vez por dia, as contas a vencer e as atrasadas."
+          }
+        },
+        "required" : [ "receberPorEmail" ]
+      },
+      "FinanceiroDefinirOrcamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "description" : "Até 100 categorias, sem repetir.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroItem"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "itens" ]
+      },
+      "FinanceiroEditarContaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (ausente = sem). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo da conta (ausente = sem centro de custo, geral da empresa). Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
+      },
+      "FinanceiroEditarCentroDeCustoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é o centro de custo (opcional).",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Fim (previsto ou real) do centro de custo (opcional); não pode ser antes do início."
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Início do centro de custo (opcional)."
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço do centro de custo (opcional).",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome do centro de custo, único na empresa (sem diferenciar maiúsculas).",
+            "example" : "Reforma da Escola Municipal",
+            "maxLength" : 150,
+            "minLength" : 0
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA; ausente mantém a atual.",
+            "example" : "CONCLUIDA"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA, ESCRITORIO, VEICULO ou OUTRO; ausente mantém o atual.",
+            "example" : "ESCRITORIO"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pelo centro de custo (opcional).",
+            "minimum" : 0
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Versão que o cliente leu (lock otimista)."
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "FinanceiroFluxoDeCaixaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "saldo" : {
+            "type" : "number"
+          },
+          "totalDespesas" : {
+            "type" : "number"
+          },
+          "totalReceitas" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FinanceiroItem" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "example" : "Material",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "valor" : {
+            "type" : "number",
+            "example" : 45000.0,
+            "minimum" : 0
+          }
+        },
+        "required" : [ "categoria", "valor" ]
+      },
+      "FinanceiroContaRecorrenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "categoria" : {
+            "type" : "string"
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente da regra (herdado pelas ocorrências); nulo = sem."
+          },
+          "fornecedorOuClienteNome" : {
+            "type" : "string",
+            "description" : "Nome atual do fornecedor ou cliente; nulo sem ele."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataBase" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo da regra (herdada pelas ocorrências); nulo = geral da empresa."
+          },
+          "centroDeCustoNome" : {
+            "type" : "string",
+            "description" : "Nome atual do centro de custo; nulo sem centro de custo."
+          },
+          "periodicidade" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vigenciaFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigenciaInicio" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "FinanceiroContaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "contaBancariaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Caixa ou banco em que foi paga; nulo = não informado."
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente; nulo = não informado. Na projeção, o da regra."
+          },
+          "fornecedorOuClienteNome" : {
+            "type" : "string",
+            "description" : "Nome atual do fornecedor ou cliente; nulo sem ele.",
+            "example" : "Depósito São Jorge"
+          },
+          "contratoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Contrato (módulo Contratos) que gerou a conta; nulo = lançada à mão."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo da conta; nulo = geral da empresa (sem centro de custo). Na projeção, o centro de custo da regra."
+          },
+          "centroDeCustoNome" : {
+            "type" : "string",
+            "description" : "Nome atual do centro de custo; nulo sem centro de custo.",
+            "example" : "Reforma do Colégio Vila Nova"
+          },
+          "parcela" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Número da parcela (1, 2, 3...); nulo = não é parcela."
+          },
+          "parcelamentoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Parcelamento a que a parcela pertence; nulo = não é parcela."
+          },
+          "parcelas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantas parcelas tem o parcelamento; nulo = não é parcela."
+          },
+          "quantidadeDeAnexos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantos comprovantes estão anexados (0 na projeção)."
+          },
+          "recorrente" : {
+            "type" : "boolean"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FinanceiroLinha" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "estourou" : {
+            "type" : "boolean"
+          },
+          "orcada" : {
+            "type" : "boolean",
+            "description" : "false = gasto numa categoria que não estava no orçamento (orçado 0)."
+          },
+          "orcado" : {
+            "type" : "number"
+          },
+          "pago" : {
+            "type" : "number"
+          },
+          "pendente" : {
+            "type" : "number",
+            "description" : "A pagar (comprometido)."
+          },
+          "realizado" : {
+            "type" : "number"
+          },
+          "saldo" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FinanceiroCentroDeCustoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "type" : "string",
+            "description" : "Para quem é o centro de custo; nulo quando não informado."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dataInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Endereço do centro de custo; nulo quando não informado."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome do centro de custo, único na empresa.",
+            "example" : "Reforma do Colégio Vila Nova"
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA. Texto, não enum: pode ganhar valores.",
+            "example" : "EM_ANDAMENTO"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "OBRA, ESCRITORIO, VEICULO ou OUTRO. Texto, não enum: pode ganhar valores.",
+            "example" : "OBRA"
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Quanto o cliente vai pagar pelo centro de custo; nulo quando não informado."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FinanceiroOrcamentoDoCentroDeCustoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "linhas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroLinha"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "saldo" : {
+            "type" : "number",
+            "description" : "totalOrcado − totalRealizado; negativo = o centro de custo passou do orçamento."
+          },
+          "totalOrcado" : {
+            "type" : "number"
+          },
+          "totalPago" : {
+            "type" : "number"
+          },
+          "totalPendente" : {
+            "type" : "number"
+          },
+          "totalRealizado" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FinanceiroPagarContaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "contaBancariaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro (opcional). 404 CONTA_BANCARIA_NAO_ENCONTRADA; 422 CONTA_BANCARIA_INATIVA."
+          },
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "FinanceiroRegistrarContaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (opcional; ao efetivar um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo da conta (opcional; ausente = geral da empresa; ao efetivar a ocorrência de um recorrente, ausente = o centro de custo da regra). Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
+          },
+          "recorrenteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
+      },
+      "FinanceiroRegistrarContaRecorrenteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente da regra (opcional), herdado pelas ocorrências. De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
+          },
+          "dataBase" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo da regra (opcional): as ocorrências projetadas mostram e as efetivadas herdam. Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
+          },
+          "periodicidade" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0
+          },
+          "vigenciaFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigenciaInicio" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "categoria", "dataBase", "descricao", "periodicidade", "tipo", "valor", "vigenciaInicio" ]
+      },
+      "FinanceiroRegistrarParcelamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Fornecedor ou cliente (opcional)."
+          },
+          "descricao" : {
+            "type" : "string",
+            "description" : "Descrição; cada parcela ganha \" (k/N)\" no fim.",
+            "example" : "Cimento e areia",
+            "minLength" : 1
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo (opcional)."
+          },
+          "parcelas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantas parcelas (2 a 120).",
+            "example" : 3,
+            "maximum" : 120,
+            "minimum" : 2
+          },
+          "primeiroVencimento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vencimento da 1ª parcela; as outras vencem no mesmo dia dos meses seguintes."
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "O total (rateado sem perder centavo; a sobra vai para as primeiras) ou, com valorEhDaParcela, o de cada parcela.",
+            "example" : 3000.0,
+            "exclusiveMinimum" : 0
+          },
+          "valorEhDaParcela" : {
+            "type" : "boolean",
+            "description" : "true = valor é o de cada parcela; ausente/false = é o total."
+          }
+        },
+        "required" : [ "categoria", "descricao", "parcelas", "primeiroVencimento", "tipo", "valor" ]
+      },
+      "FinanceiroResumoDoFornecedorOuClienteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fornecedorOuCliente" : {
+            "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
+          },
+          "despesasPagas" : {
+            "type" : "number",
+            "description" : "Já pago a ele (despesas PAGO)."
+          },
+          "despesasPendentes" : {
+            "type" : "number",
+            "description" : "A pagar a ele (despesas PENDENTE)."
+          },
+          "quantidadeDeContas" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Contas com ele (sem as canceladas)."
+          },
+          "receitasPendentes" : {
+            "type" : "number",
+            "description" : "A receber dele (receitas PENDENTE)."
+          },
+          "receitasRecebidas" : {
+            "type" : "number",
+            "description" : "Já recebido dele (receitas PAGO)."
+          }
+        }
+      },
+      "FinanceiroResumoDoCentroDeCustoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "despesasPagas" : {
+            "type" : "number",
+            "description" : "Despesas já pagas (contas PAGO)."
+          },
+          "despesasPendentes" : {
+            "type" : "number",
+            "description" : "Despesas a pagar (contas PENDENTE)."
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidadeDeContas" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Contas do centro de custo que entram nas somas (sem as canceladas)."
+          },
+          "receitasPendentes" : {
+            "type" : "number",
+            "description" : "Receitas a receber (contas PENDENTE)."
+          },
+          "receitasRecebidas" : {
+            "type" : "number",
+            "description" : "Receitas já recebidas (contas PAGO)."
+          },
+          "resultado" : {
+            "type" : "number",
+            "description" : "totalReceitas − totalDespesas: lucro (positivo) ou prejuízo (negativo) previsto."
+          },
+          "resultadoRealizado" : {
+            "type" : "number",
+            "description" : "receitasRecebidas − despesasPagas: o resultado que já passou pelo caixa."
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA (como em FinanceiroCentroDeCustoResponse).",
+            "example" : "EM_ANDAMENTO"
+          },
+          "totalDespesas" : {
+            "type" : "number",
+            "description" : "Despesas do centro de custo: pagas + pendentes."
+          },
+          "totalReceitas" : {
+            "type" : "number",
+            "description" : "Receitas do centro de custo: recebidas + pendentes."
+          },
+          "valorContratado" : {
+            "type" : "number",
+            "description" : "Eco do valor contratado do centro de custo; nulo quando não informado."
+          }
+        }
+      },
+      "FinanceiroTotalPorCategoriaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "example" : "Material"
+          },
+          "pago" : {
+            "type" : "number",
+            "description" : "Já pago ou recebido."
+          },
+          "pendente" : {
+            "type" : "number",
+            "description" : "Pendente (inclui as ocorrências projetadas dos recorrentes)."
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA ou DESPESA."
+          },
+          "total" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FinanceiroTransferenciaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Dia da transferência (vazio = hoje)."
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "destinoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Para onde vai."
+          },
+          "origemId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "De onde sai."
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Maior que zero.",
+            "example" : 250.4
+          }
+        },
+        "required" : [ "destinoId", "origemId", "valor" ]
+      },
+      "FinanceiroTransferenciaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "destinoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "origemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "criadoEm", "data", "destinoId", "id", "origemId", "valor" ]
+      },
+      "PaginaFinanceiroFornecedorOuClienteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaFinanceiroContaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroContaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaFinanceiroCentroDeCustoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

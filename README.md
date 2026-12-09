@@ -30,7 +30,7 @@ a API, sem porta publicada; a API na rede do Caddy do Java). A imagem sai do CI 
 `ghcr.io/odanielbarbosa/modul-api:<sha>`. Segredos só em `/opt/modul-api/.env` (modelo em `deploy/.env.exemplo`).
 
 O passo a passo da virada (subir, ensaiar, trocar o Caddy, voltar atrás e o que ainda não existe no Go) está em
-[`docs/VIRADA.md`](docs/VIRADA.md); a cópia dos dados, em [`docs/VIRADA-DADOS.md`](docs/VIRADA-DADOS.md). Cada passo é
+[`docs/VIRADA.md`](docs/VIRADA.md). Cada passo é
 um script curto em `deploy/virada/`.
 
 O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a gestão (`operacao.`, front
@@ -58,6 +58,9 @@ antigo existir, o login pelo e-mail continua valendo.
 
 Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida
 ./export` com `DYNAMODB_ENDPOINT` apontando para o banco; na VPS o backup usa o `/exportar` da imagem.
+
+Migrar os dados para os nomes do produto (uma vez, com a API parada): `go run ./cmd/renomear --seco` e depois sem o
+`--seco`; na VPS, `deploy/renomear.sh` (passo a passo em `docs/NOMES.md`).
 
 ## Testes
 
@@ -92,21 +95,22 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_S3_CHAVE` / `MODUL_S3_SEGREDO` | — (cadeia padrão da AWS) | credenciais do serviço de arquivos |
 | `MODUL_APP_URL` | — | URL pública do front (link dos e-mails de aviso) |
 | `MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS` | 20 | prazo de cada requisição |
-| `MODUL_COGNITIVO_PROVEDOR` | gemini | provedor da Lia: `gemini` ou `deepseek` (a chave do escolhido liga o assistente) |
+| `MODUL_LIA_PROVEDOR` | gemini | provedor da Lia: `gemini` ou `deepseek` (a chave do escolhido liga o assistente) |
 | `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` | — | chaves dos provedores (só no `.env` da VPS; vazia = Lia desligada) |
-| `MODUL_COGNITIVO_MODELO` / `MODUL_COGNITIVO_MODELO_RESERVA` | gemini-flash-latest / gemini-flash-lite-latest | modelo do Gemini e o reserva (definida e vazia = sem reserva) |
-| `MODUL_COGNITIVO_GEMINI_URL` | https://generativelanguage.googleapis.com/v1beta | base da API do Gemini |
-| `MODUL_COGNITIVO_DEEPSEEK_MODELO` / `MODUL_COGNITIVO_DEEPSEEK_URL` | deepseek-chat / https://api.deepseek.com | modelo e base da DeepSeek |
-| `MODUL_COGNITIVO_COTA_DIARIA` / `MODUL_COGNITIVO_AJUDA_POR_DIA` | 200 / 20 | pedidos à Lia por dia e empresa, com e sem a licença |
-| `MODUL_COGNITIVO_TETO_DIARIO` | 3000 | pedidos à Lia por dia somando todas as empresas (0 = sem teto); estourou, 422 `COGNITIVO.TETO_DIARIO` até o dia virar |
-| `MODUL_COGNITIVO_FRANQUIA_PADRAO` | 150 | saldo da Lia por mês da empresa cujo plano não diz |
-| `MODUL_COGNITIVO_PRECO_ENTRADA_USD` / `MODUL_COGNITIVO_PRECO_SAIDA_USD` / `MODUL_COGNITIVO_COTACAO_DOLAR` | 0.30 / 2.50 / 5.40 | preço por milhão de tokens e cotação, para o custo estimado |
+| `MODUL_LIA_MODELO` / `MODUL_LIA_MODELO_RESERVA` | gemini-flash-latest / gemini-flash-lite-latest | modelo do Gemini e o reserva (definida e vazia = sem reserva) |
+| `MODUL_LIA_GEMINI_URL` | https://generativelanguage.googleapis.com/v1beta | base da API do Gemini |
+| `MODUL_LIA_DEEPSEEK_MODELO` / `MODUL_LIA_DEEPSEEK_URL` | deepseek-chat / https://api.deepseek.com | modelo e base da DeepSeek |
+| `MODUL_LIA_COTA_DIARIA` / `MODUL_LIA_AJUDA_POR_DIA` | 200 / 20 | pedidos à Lia por dia e empresa, com e sem a licença |
+| `MODUL_LIA_TETO_DIARIO` | 3000 | pedidos à Lia por dia somando todas as empresas (0 = sem teto); estourou, 422 `LIA.TETO_DIARIO` até o dia virar |
+| `MODUL_LIA_FRANQUIA_PADRAO` | 150 | saldo da Lia por mês da empresa cujo plano não diz |
+| `MODUL_LIA_PRECO_ENTRADA_USD` / `MODUL_LIA_PRECO_SAIDA_USD` / `MODUL_LIA_COTACAO_DOLAR` | 0.30 / 2.50 / 5.40 | preço por milhão de tokens e cotação, para o custo estimado |
 
 ## Estrutura
 
 ```
 cmd/api                 main: config, servidores, desligamento gracioso; "api saude" é o healthcheck
 cmd/exportar            exporta as tabelas em JSON (backup e ida para a AWS)
+cmd/renomear            migra os dados gravados para os nomes do produto (docs/NOMES.md)
 internal/app            monta dependências, cadeia de middlewares e os módulos
 internal/comum/...      fundação compartilhada (sem regra de negócio)
   auth                  JWT e o middleware de autenticação
@@ -117,6 +121,6 @@ internal/comum/...      fundação compartilhada (sem regra de negócio)
   tenant                EmpresaID (só nasce do token)
   catalogo              módulos e acessos (a matriz de permissões)
 internal/plataforma     usuários, empresas, sessão de login, setup e a conferência do token
-internal/cognitivo      a Lia (ModulAI Cognitivo): ajuda, propostas de ação, cota, saldo do mês e pacotes
+internal/lia            a Lia: ajuda, propostas de ação, cota, saldo do mês e pacotes
 internal/<modulo>       os próximos módulos
 ```

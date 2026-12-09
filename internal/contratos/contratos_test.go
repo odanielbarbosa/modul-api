@@ -72,12 +72,12 @@ func (u usuariosFalsos) EmailsAtivosComAcesso(_ context.Context, e tenant.Empres
 	return u.emails[e.String()], nil
 }
 
-// financeiroFalso é a porta da Gestão Financeira em memória.
+// financeiroFalso é a porta do Financeiro em memória.
 type financeiroFalso struct {
-	mu       sync.Mutex
-	obras    map[string]string // empresa|obra → nome
-	contas   map[string][]*contaFalsa
-	lancados []financeiroapi.ParcelasDoContrato
+	mu             sync.Mutex
+	centrosDeCusto map[string]string // empresa|centro de custo → nome
+	contas         map[string][]*contaFalsa
+	lancados       []financeiroapi.ParcelasDoContrato
 }
 
 type contaFalsa struct {
@@ -87,17 +87,17 @@ type contaFalsa struct {
 }
 
 func novoFinanceiro() *financeiroFalso {
-	return &financeiroFalso{obras: map[string]string{}, contas: map[string][]*contaFalsa{}}
+	return &financeiroFalso{centrosDeCusto: map[string]string{}, contas: map[string][]*contaFalsa{}}
 }
 
-func (f *financeiroFalso) NomeDaObra(_ context.Context, e tenant.EmpresaID, obra string) (string, bool, error) {
+func (f *financeiroFalso) NomeDoCentroDeCusto(_ context.Context, e tenant.EmpresaID, centroDeCusto string) (string, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	n, ok := f.obras[e.String()+"|"+obra]
+	n, ok := f.centrosDeCusto[e.String()+"|"+centroDeCusto]
 	return n, ok, nil
 }
 
-func (f *financeiroFalso) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaID, p financeiroapi.ParcelasDoContrato) (financeiroapi.LancamentosDoContrato, error) {
+func (f *financeiroFalso) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaID, p financeiroapi.ParcelasDoContrato) (financeiroapi.ContasDoContrato, error) {
 	f.mu.Lock()
 	f.lancados = append(f.lancados, p)
 	for _, parcela := range p.Parcelas {
@@ -105,13 +105,13 @@ func (f *financeiroFalso) LancarParcelasDoContrato(ctx context.Context, e tenant
 			&contaFalsa{parcela.Vencimento, parcela.Centavos, "PENDENTE"})
 	}
 	f.mu.Unlock()
-	return f.LancamentosDoContrato(ctx, e, p.ContratoID)
+	return f.ContasDoContrato(ctx, e, p.ContratoID)
 }
 
-func (f *financeiroFalso) LancamentosDoContrato(_ context.Context, e tenant.EmpresaID, contrato string) (financeiroapi.LancamentosDoContrato, error) {
+func (f *financeiroFalso) ContasDoContrato(_ context.Context, e tenant.EmpresaID, contrato string) (financeiroapi.ContasDoContrato, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var r financeiroapi.LancamentosDoContrato
+	var r financeiroapi.ContasDoContrato
 	for _, c := range f.contas[e.String()+"|"+contrato] {
 		switch c.situacao {
 		case "CANCELADO":
@@ -300,7 +300,7 @@ type contratoJSON struct {
 	UltimoReajusteEm     *string `json:"ultimoReajusteEm"`
 	ReajusteDisponivelEm *string `json:"reajusteDisponivelEm"`
 	EncerradoEm          *string `json:"encerradoEm"`
-	ObraID               *string `json:"obraId"`
+	CentroDeCustoID      *string `json:"centroDeCustoId"`
 }
 
 func (a *ambiente) criar(token, corpo string) contratoJSON {
@@ -338,11 +338,11 @@ func TestCriarEBuscar(t *testing.T) {
 		`"renovacaoAutomatica":true,"mesesDeRenovacao":12,"indiceDeReajuste":"IPCA","diasDeAviso":45,` +
 		`"emailDeAviso":"financeiro@empresa.com","observacoes":null,"situacao":"A_VENCER","encerradoEm":null,` +
 		`"motivoDoEncerramento":null,"criadoEm":"2026-12-07T12:00:00Z","versao":0,"proximoReajusteEm":"2027-01-10",` +
-		`"ultimoReajusteEm":null,"obraId":null,"reajusteDisponivelEm":"2026-11-11"}`
+		`"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":"2026-11-11"}`
 	if corpo(rec) != esperado {
 		t.Fatalf("criar:\n%s\nesperava\n%s", corpo(rec), esperado)
 	}
-	if rec.Header().Get("Location") != "/gestao-contratos/contratos/"+id {
+	if rec.Header().Get("Location") != "/contratos/"+id {
 		t.Fatalf("Location: %q", rec.Header().Get("Location"))
 	}
 	if got := corpo(a.ok(200, a.leitor, "GET", "/"+id, "", nil)); got != esperado {
@@ -356,7 +356,7 @@ func TestCriarEBuscar(t *testing.T) {
 		`"dataInicio":"2027-01-01","dataFim":null,"renovacaoAutomatica":false,"mesesDeRenovacao":null,` +
 		`"indiceDeReajuste":"NENHUM","diasDeAviso":30,"emailDeAviso":null,"observacoes":null,"situacao":"A_INICIAR",` +
 		`"encerradoEm":null,"motivoDoEncerramento":null,"criadoEm":"2026-12-07T12:00:00Z","versao":0,` +
-		`"proximoReajusteEm":null,"ultimoReajusteEm":null,"obraId":null,"reajusteDisponivelEm":null}`
+		`"proximoReajusteEm":null,"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":null}`
 	if corpo(rec) != esperado2 {
 		t.Fatalf("criar mínimo:\n%s", corpo(rec))
 	}
@@ -404,7 +404,7 @@ func TestValidacao(t *testing.T) {
 		}
 	}
 	malformado := "O corpo da requisição está malformado ou tem um valor inválido (ex.: uma data que não existe)."
-	for _, c := range []string{"", "{", `{"dataInicio":"2026-02-30"}`, `{"valor":"abc"}`, `{"obraId":"x"}`} {
+	for _, c := range []string{"", "{", `{"dataInicio":"2026-02-30"}`, `{"valor":"abc"}`, `{"centroDeCustoId":"x"}`} {
 		if p := a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "POST", "", c); p.Detail != malformado {
 			t.Errorf("%q: %q", c, p.Detail)
 		}
@@ -460,8 +460,8 @@ func TestIsolamentoEAcesso(t *testing.T) {
 		{"POST", "/" + c.ID + "/aditivos", `{"descricao":"x"}`},
 		{"GET", "/" + c.ID + "/alteracoes", ""},
 		{"GET", "/" + c.ID + "/anexos", ""},
-		{"GET", "/" + c.ID + "/lancamentos", ""},
-		{"POST", "/" + c.ID + "/lancamentos", ""},
+		{"GET", "/" + c.ID + "/contas", ""},
+		{"POST", "/" + c.ID + "/contas", ""},
 	} {
 		if p := a.erro(404, "CONTRATOS.CONTRATO_NAO_ENCONTRADO", a.b, r.metodo, r.caminho, r.corpo); p.Detail != nao {
 			t.Errorf("%s %s: %q", r.metodo, r.caminho, p.Detail)
@@ -506,26 +506,26 @@ func TestEditarEEncerrar(t *testing.T) {
 	a.erro(409, "COMUM.CONFLITO_DE_VERSAO", a.a, "PUT", "/"+c.ID, editado)
 	a.erro(404, "CONTRATOS.CONTRATO_NAO_ENCONTRADO", a.a, "PUT", "/"+uuid.NewString(), editado)
 
-	// obra: exige a Gestão Financeira e a obra da empresa
-	obra := uuid.NewString()
-	a.financeiro.obras[a.empresaA.String()+"|"+obra] = "Residencial Ipê"
-	comObra := func(id string) string { return strings.Replace(editado, `"versao":0`, `"obraId":"`+id+`"`, 1) }
-	if p := a.erro(404, "CONTRATOS.OBRA_NAO_ENCONTRADA", a.a, "PUT", "/"+c.ID, comObra(uuid.Nil.String())); p.Detail != "Obra (centro de custo) não encontrada: "+uuid.Nil.String() {
-		t.Fatalf("obra: %q", p.Detail)
+	// centro de custo: exige o Financeiro e o centro de custo da empresa
+	centroDeCusto := uuid.NewString()
+	a.financeiro.centrosDeCusto[a.empresaA.String()+"|"+centroDeCusto] = "Residencial Ipê"
+	comCentroDeCusto := func(id string) string { return strings.Replace(editado, `"versao":0`, `"centroDeCustoId":"`+id+`"`, 1) }
+	if p := a.erro(404, "CONTRATOS.CENTRO_DE_CUSTO_NAO_ENCONTRADO", a.a, "PUT", "/"+c.ID, comCentroDeCusto(uuid.Nil.String())); p.Detail != "Centro de custo não encontrado: "+uuid.Nil.String() {
+		t.Fatalf("centro de custo: %q", p.Detail)
 	}
-	a.erro(404, "CONTRATOS.OBRA_NAO_ENCONTRADA", a.b, "POST", "", comObra(obra)) // obra de outra empresa
-	a.ok(200, a.a, "PUT", "/"+c.ID, comObra(obra), &e)
-	if e.ObraID == nil || *e.ObraID != obra || e.Versao != 2 {
-		t.Fatalf("obra ligada: %+v", e)
+	a.erro(404, "CONTRATOS.CENTRO_DE_CUSTO_NAO_ENCONTRADO", a.b, "POST", "", comCentroDeCusto(centroDeCusto)) // centro de custo de outra empresa
+	a.ok(200, a.a, "PUT", "/"+c.ID, comCentroDeCusto(centroDeCusto), &e)
+	if e.CentroDeCustoID == nil || *e.CentroDeCustoID != centroDeCusto || e.Versao != 2 {
+		t.Fatalf("centro de custo ligado: %+v", e)
 	}
 	var pagina Pagina[contratoJSON]
-	a.ok(200, a.a, "GET", "?obraId="+obra, "", &pagina)
+	a.ok(200, a.a, "GET", "?centroDeCustoId="+centroDeCusto, "", &pagina)
 	if pagina.TotalItens != 1 {
-		t.Fatalf("filtro por obra: %d", pagina.TotalItens)
+		t.Fatalf("filtro por centro de custo: %d", pagina.TotalItens)
 	}
 	a.licencas.ligar(ModuloFinanceiro, false)
-	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Gestão Financeira.",
-		a.a, "PUT", "/"+c.ID, comObra(obra))
+	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a centros de custo e contas exige o módulo Financeiro.",
+		a.a, "PUT", "/"+c.ID, comCentroDeCusto(centroDeCusto))
 	a.licencas.ligar(ModuloFinanceiro, true)
 
 	// encerrar
@@ -539,7 +539,7 @@ func TestEditarEEncerrar(t *testing.T) {
 		e.ReajusteDisponivelEm != nil {
 		t.Fatalf("encerrado: %s", corpo(rec))
 	}
-	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "PUT", "/"+c.ID, comObra(obra))
+	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "PUT", "/"+c.ID, comCentroDeCusto(centroDeCusto))
 	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "POST", "/"+c.ID+"/encerrar", `{"data":"2026-12-07"}`)
 	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "POST", "/"+c.ID+"/renovar", `{"novaDataFim":"2030-01-01"}`)
 	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "POST", "/"+c.ID+"/aditivos", `{"descricao":"x"}`)
@@ -607,7 +607,7 @@ func TestListagem(t *testing.T) {
 	a.regra("CONTRATOS.DADOS_INVALIDOS", "Tipo inválido: x. Use CLIENTE, FORNECEDOR, PARCEIRO, OUTRO.", a.a, "GET", "?tipo=x", "")
 	a.erro(400, "COMUM.PARAMETRO_INVALIDO", a.a, "GET", "?ordenar=valor", "")
 	a.erro(400, "COMUM.PARAMETRO_INVALIDO", a.a, "GET", "?pagina=-1", "")
-	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "GET", "?obraId=x", "")
+	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "GET", "?centroDeCustoId=x", "")
 }
 
 func igual(a, b []int64) bool {

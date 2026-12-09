@@ -99,10 +99,10 @@ func montar(t *testing.T) *ambiente {
 		},
 		Contratado: contratadoFalso{a.a: {
 			Plano: &licencasapi.PlanoResumo{Codigo: "ESSENCIAL", Nome: "Essencial", LimiteDeUsuarios: &limite,
-				Modulos: []string{"GESTAO_FINANCEIRA"}},
-			Modulos: []licencasapi.ModuloLiberado{{Codigo: "GESTAO_FINANCEIRA", Nome: "Gestão Financeira", DoPlano: true,
+				Modulos: []string{"FINANCEIRO"}},
+			Modulos: []licencasapi.ModuloLiberado{{Codigo: "FINANCEIRO", Nome: "Financeiro", DoPlano: true,
 				LicencaVigente: true, ValidadeDaLicenca: "2027-01-31"}},
-			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "GESTAO_FINANCEIRA", Nome: "Gestão Financeira",
+			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "FINANCEIRO", Nome: "Financeiro",
 				Status: "ATIVA", Validade: "2027-01-31", Vigente: true}},
 		}},
 	})
@@ -147,7 +147,7 @@ func (a *ambiente) gravar(token string, e tenant.EmpresaID, quando time.Time, en
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	h.ServeHTTP(httptest.NewRecorder(), req)
-	a.trilha.gravar(auditoriaapi.DoRequest(ctx, e, quando, "gestaofinanceira", entidade, id, acao, alteracoes))
+	a.trilha.gravar(auditoriaapi.DoRequest(ctx, e, quando, "financeiro", entidade, id, acao, alteracoes))
 }
 
 // trilhaEmMemoria é a auditoria.Leitura para os testes da tela (o teste de arquitetura não deixa importar o módulo
@@ -215,21 +215,21 @@ func campo(m map[string]any, caminho ...any) any {
 func TestTrilhaComFiltrosEDetalhe(t *testing.T) {
 	a := montar(t)
 	agora := a.relogio.Agora()
-	a.gravar(a.tokA, a.a, agora.Add(-time.Hour), "lancamento", "L1", auditoriaapi.Criou,
+	a.gravar(a.tokA, a.a, agora.Add(-time.Hour), "conta", "L1", auditoriaapi.Criou,
 		auditoriaapi.Criacao(map[string]any{"descricao": "Venda", "valor": 10}))
-	a.gravar(a.tokA, a.a, agora.Add(-time.Minute), "lancamento", "L1", auditoriaapi.Alterou,
+	a.gravar(a.tokA, a.a, agora.Add(-time.Minute), "conta", "L1", auditoriaapi.Alterou,
 		auditoriaapi.Diferenca(map[string]any{"descricao": "Venda", "valor": 10}, map[string]any{"descricao": "Venda grande", "valor": 12}))
 	a.gravar("", a.a, agora.Add(-2*time.Hour), "usuario", "U1", auditoriaapi.Criou,
 		auditoriaapi.Criacao(map[string]any{"senhaHash": "senha-forte-123", "nome": "Ana"}))
 
-	st, corpo, _ := a.get(a.tokA, "/atividade/auditoria?entidade=lancamento&acao=alterou&de=2026-12-07&ate=2026-12-07")
+	st, corpo, _ := a.get(a.tokA, "/atividade/auditoria?entidade=conta&acao=alterou&de=2026-12-07&ate=2026-12-07")
 	if st != http.StatusOK || corpo["totalItens"] != 1.0 || corpo["totalPaginas"] != 1.0 || corpo["tamanho"] != 20.0 ||
 		corpo["pagina"] != 0.0 {
 		t.Fatalf("lista: %d %+v", st, corpo)
 	}
 	item := campo(corpo, "itens", 0).(map[string]any)
 	quem := item["quem"].(map[string]any)
-	if item["entidadeId"] != "L1" || item["acao"] != "ALTEROU" || item["modulo"] != "gestaofinanceira" ||
+	if item["entidadeId"] != "L1" || item["acao"] != "ALTEROU" || item["modulo"] != "financeiro" ||
 		quem["usuarioId"] != a.adminA.String() || quem["nome"] != "Ana Admin" || quem["email"] != "a***@a.com" ||
 		quem["operador"] != false {
 		t.Fatalf("item: %+v", item)
@@ -298,10 +298,10 @@ func TestTrilhaComFiltrosEDetalhe(t *testing.T) {
 func TestSoAPropriaEmpresaEOperadorEscolhe(t *testing.T) {
 	a := montar(t)
 	agora := a.relogio.Agora()
-	a.gravar(a.tokB, a.b, agora, "lancamento", "B1", auditoriaapi.Criou, map[string]auditoriaapi.Alteracao{"x": {Depois: 1}})
-	a.gravar(a.operador, a.b, agora.Add(time.Second), "licenca", "GESTAO_FINANCEIRA", auditoriaapi.Criou,
+	a.gravar(a.tokB, a.b, agora, "conta", "B1", auditoriaapi.Criou, map[string]auditoriaapi.Alteracao{"x": {Depois: 1}})
+	a.gravar(a.operador, a.b, agora.Add(time.Second), "licenca", "FINANCEIRO", auditoriaapi.Criou,
 		map[string]auditoriaapi.Alteracao{"status": {Depois: "ATIVA"}})
-	_, corpo, _ := a.get(a.tokB, "/atividade/auditoria?entidade=lancamento")
+	_, corpo, _ := a.get(a.tokB, "/atividade/auditoria?entidade=conta")
 	deB := campo(corpo, "itens", 0, "id").(string)
 
 	st, corpo, _ := a.get(a.tokA, "/atividade/auditoria?empresaId="+a.b.String())
@@ -330,7 +330,7 @@ func TestSoAPropriaEmpresaEOperadorEscolhe(t *testing.T) {
 		t.Fatalf("operador busca o de B: %d", st)
 	}
 
-	semAcesso := a.token(uuid.New(), a.a.UUID(), "GESTAO_FINANCEIRA_VISUALIZAR")
+	semAcesso := a.token(uuid.New(), a.a.UUID(), "FINANCEIRO_VISUALIZAR")
 	if st, _, _ = a.get(semAcesso, "/atividade/acessos"); st != http.StatusForbidden {
 		t.Fatalf("sem acesso: %d", st)
 	}
@@ -385,10 +385,10 @@ func TestUsoEPlano(t *testing.T) {
 	if st != http.StatusOK {
 		t.Fatalf("%d %s", st, texto)
 	}
-	esperado := `{"plano":{"codigo":"ESSENCIAL","nome":"Essencial","limiteDeUsuarios":5,"modulos":["GESTAO_FINANCEIRA"]},` +
-		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira",` +
-		`"doPlano":true,"licencaVigente":true,"validadeDaLicenca":"2027-01-31"}],"licencas":[{"modulo":"GESTAO_FINANCEIRA",` +
-		`"nome":"Gestão Financeira","status":"ATIVA","validade":"2027-01-31","vigente":true,"avulsa":false}]}`
+	esperado := `{"plano":{"codigo":"ESSENCIAL","nome":"Essencial","limiteDeUsuarios":5,"modulos":["FINANCEIRO"]},` +
+		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"FINANCEIRO","nome":"Financeiro",` +
+		`"doPlano":true,"licencaVigente":true,"validadeDaLicenca":"2027-01-31"}],"licencas":[{"modulo":"FINANCEIRO",` +
+		`"nome":"Financeiro","status":"ATIVA","validade":"2027-01-31","vigente":true,"avulsa":false}]}`
 	if strings.TrimSpace(texto) != esperado {
 		t.Fatalf("uso e plano:\n%s\nesperava\n%s", texto, esperado)
 	}
@@ -403,12 +403,12 @@ func TestErrosSemNadaTecnico(t *testing.T) {
 	a := montar(t)
 	a.operacao.erros[a.a] = []ErrosDoDia{
 		{Dia: "2026-12-05", Modulo: "", Quantidade: 2},
-		{Dia: "2026-12-07", Modulo: "GESTAO_FINANCEIRA", Quantidade: 1},
+		{Dia: "2026-12-07", Modulo: "FINANCEIRO", Quantidade: 1},
 		{Dia: "2026-12-07", Modulo: "XYZ", Quantidade: 4},
 	}
 	st, _, texto := a.get(a.tokA, "/atividade/erros?dias=3")
-	esperado := `[{"dia":"2026-12-07","modulo":"GESTAO_FINANCEIRA","nomeDoModulo":"Gestão Financeira","quantidade":1,` +
-		`"mensagem":"Instabilidade em Gestão Financeira"},{"dia":"2026-12-07","modulo":"XYZ","nomeDoModulo":"XYZ",` +
+	esperado := `[{"dia":"2026-12-07","modulo":"FINANCEIRO","nomeDoModulo":"Financeiro","quantidade":1,` +
+		`"mensagem":"Instabilidade em Financeiro"},{"dia":"2026-12-07","modulo":"XYZ","nomeDoModulo":"XYZ",` +
 		`"quantidade":4,"mensagem":"Instabilidade em XYZ"},{"dia":"2026-12-05","modulo":"","nomeDoModulo":null,` +
 		`"quantidade":2,"mensagem":"Instabilidade no sistema"}]`
 	if st != http.StatusOK || strings.TrimSpace(texto) != esperado {

@@ -20,74 +20,76 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// filtro da listagem (o LancamentoFiltro do Java); vazio = sem filtro.
+// filtro da listagem (o ContaFiltro do Java); vazio = sem filtro.
 type filtro struct {
-	tipo, situacao string
-	inicio, fim    Data
-	obra           string
-	semObra        bool
-	contraparte    string
-	categoria      string
-	contrato       string
+	tipo, situacao      string
+	inicio, fim         Data
+	centroDeCusto       string
+	semCentroDeCusto    bool
+	fornecedorOuCliente string
+	categoria           string
+	contrato            string
+	contaBancaria       string
 }
 
-func (f filtro) aceitaObra(obra string) bool {
-	if f.semObra {
-		return obra == ""
+func (f filtro) aceitaCentroDeCusto(centroDeCusto string) bool {
+	if f.semCentroDeCusto {
+		return centroDeCusto == ""
 	}
-	return f.obra == "" || f.obra == obra
+	return f.centroDeCusto == "" || f.centroDeCusto == centroDeCusto
 }
 
-func (f filtro) aceita(l Lancamento) bool {
+func (f filtro) aceita(l Conta) bool {
 	return (f.tipo == "" || l.Tipo == f.tipo) && (f.situacao == "" || l.Situacao == f.situacao) &&
-		f.aceitaObra(l.ObraID) && (f.contraparte == "" || l.ContraparteID == f.contraparte) &&
+		f.aceitaCentroDeCusto(l.CentroDeCustoID) && (f.fornecedorOuCliente == "" || l.FornecedorOuClienteID == f.fornecedorOuCliente) &&
 		(f.categoria == "" || strings.EqualFold(f.categoria, l.Categoria)) &&
-		(f.contrato == "" || l.ContratoID == f.contrato)
+		(f.contrato == "" || l.ContratoID == f.contrato) &&
+		(f.contaBancaria == "" || l.ContaBancariaID == f.contaBancaria)
 }
 
 // lerFiltro lê os parâmetros na ordem em que o Java os confere.
 func lerFiltro(q *consulta) (filtro, error) {
 	tipo, situacao := q.texto("tipo"), q.texto("situacao")
-	f := filtro{inicio: q.data("inicio", false), fim: q.data("fim", false), obra: q.uuid("obraId"),
-		contraparte: q.uuid("contraparteId"), categoria: strings.TrimSpace(q.texto("categoria")),
-		contrato: q.uuid("contratoId")}
-	semObra := q.booleano("semObra")
+	f := filtro{inicio: q.data("inicio", false), fim: q.data("fim", false), centroDeCusto: q.uuid("centroDeCustoId"),
+		fornecedorOuCliente: q.uuid("fornecedorOuClienteId"), categoria: strings.TrimSpace(q.texto("categoria")),
+		contrato: q.uuid("contratoId"), contaBancaria: q.uuid("contaBancariaId")}
+	semCentroDeCusto := q.booleano("semCentroDeCusto")
 	if q.err != nil {
 		return f, q.err
 	}
-	f.semObra = semObra != nil && *semObra
+	f.semCentroDeCusto = semCentroDeCusto != nil && *semCentroDeCusto
 	var err error
 	if strings.TrimSpace(tipo) != "" {
-		if f.tipo, err = tipoDeLancamento(tipo); err != nil {
+		if f.tipo, err = tipoDeConta(tipo); err != nil {
 			return f, err
 		}
 	}
 	if strings.TrimSpace(situacao) != "" {
-		if f.situacao, err = situacaoDoLancamento(situacao); err != nil {
+		if f.situacao, err = situacaoDaConta(situacao); err != nil {
 			return f, err
 		}
 	}
-	if f.obra != "" && f.semObra {
-		return f, dadosInvalidos("Filtre por obraId ou por semObra, não pelos dois.")
+	if f.centroDeCusto != "" && f.semCentroDeCusto {
+		return f, dadosInvalidos("Filtre por centroDeCustoId ou por semCentroDeCusto, não pelos dois.")
 	}
 	return f, nil
 }
 
-// faixa é a condição de SK dos lançamentos com vencimento entre as datas (vazias = sem limite).
+// faixa é a condição de SK das contas com vencimento entre as datas (vazias = sem limite).
 func faixa(inicio, fim Data) (de, ate string) {
-	de, ate = "LANC#", "LANC#~"
+	de, ate = "CONTA#", "CONTA#~"
 	if !inicio.Zero() {
-		de = "LANC#" + inicio.String()
+		de = "CONTA#" + inicio.String()
 	}
 	if !fim.Zero() {
-		ate = "LANC#" + fim.String() + "#~"
+		ate = "CONTA#" + fim.String() + "#~"
 	}
 	return de, ate
 }
 
-// lancamentosDoPeriodo lê os lançamentos com vencimento no período: pelo índice da obra ou da contraparte quando o
-// filtro tem uma delas, senão pela partição da empresa. Os outros filtros são aplicados aqui.
-func (m *Modulo) lancamentosDoPeriodo(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Lancamento, error) {
+// contasDoPeriodo lê as contas com vencimento no período: pelo índice do centro de custo ou do fornecedor ou cliente
+// quando o filtro tem uma delas, senão pela partição da empresa. Os outros filtros são aplicados aqui.
+func (m *Modulo) contasDoPeriodo(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Conta, error) {
 	if !f.inicio.Zero() && !f.fim.Zero() && f.inicio.Depois(f.fim) {
 		return nil, nil
 	}
@@ -102,10 +104,10 @@ func (m *Modulo) lancamentosDoPeriodo(ctx context.Context, e tenant.EmpresaID, f
 	indice := 0
 	pk := ""
 	switch {
-	case f.obra != "":
-		indice, pk = 1, pkPorObra(e, f.obra)
-	case f.contraparte != "":
-		indice, pk = 2, pkPorContraparte(e, f.contraparte)
+	case f.centroDeCusto != "":
+		indice, pk = 1, pkPorCentroDeCusto(e, f.centroDeCusto)
+	case f.fornecedorOuCliente != "":
+		indice, pk = 2, pkPorFornecedorOuCliente(e, f.fornecedorOuCliente)
 	}
 	if indice > 0 {
 		nome, a, b := dynamo.Indice(indice)
@@ -117,7 +119,7 @@ func (m *Modulo) lancamentosDoPeriodo(ctx context.Context, e tenant.EmpresaID, f
 	if err != nil {
 		return nil, err
 	}
-	var todos []Lancamento
+	var todos []Conta
 	if err := attributevalue.UnmarshalListOfMaps(itens, &todos); err != nil {
 		return nil, err
 	}
@@ -135,7 +137,7 @@ func horizonteDaProjecao(hoje Data) Data { return hoje.MaisMeses(24).UltimoDoMes
 
 // projetar é o ProjecaoDeRecorrentes do Java: as ocorrências das regras ativas do mês corrente até o fim pedido
 // (sem fim: um ano; nunca além do horizonte), menos as já lançadas. Só quando o filtro aceita PENDENTE.
-func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Lancamento, error) {
+func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]Conta, error) {
 	if f.situacao != "" && f.situacao != Pendente {
 		return nil, nil
 	}
@@ -167,7 +169,7 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 	if inicio.Depois(fim) {
 		return nil, nil
 	}
-	lancados, err := m.lancamentosDoPeriodo(ctx, e, filtro{inicio: inicio, fim: fim})
+	lancados, err := m.contasDoPeriodo(ctx, e, filtro{inicio: inicio, fim: fim})
 	if err != nil {
 		return nil, err
 	}
@@ -178,10 +180,10 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 		}
 	}
 	sort.Slice(ativas, func(i, j int) bool { return ativas[i].ID < ativas[j].ID })
-	var projetadas []Lancamento
+	var projetadas []Conta
 	for _, r := range ativas {
-		if (f.tipo != "" && r.Tipo != f.tipo) || !f.aceitaObra(r.ObraID) ||
-			(f.contraparte != "" && r.ContraparteID != f.contraparte) ||
+		if (f.tipo != "" && r.Tipo != f.tipo) || !f.aceitaCentroDeCusto(r.CentroDeCustoID) ||
+			(f.fornecedorOuCliente != "" && r.FornecedorOuClienteID != f.fornecedorOuCliente) ||
 			(f.categoria != "" && !strings.EqualFold(f.categoria, r.Categoria)) || f.contrato != "" {
 			continue
 		}
@@ -200,11 +202,11 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 			if efetivadas[chave] {
 				continue
 			}
-			projetadas = append(projetadas, Lancamento{
+			projetadas = append(projetadas, Conta{
 				ID: idSintetico(chave), Tipo: r.Tipo, Valor: r.Valor, Descricao: r.Descricao, CategoriaID: r.CategoriaID,
 				Categoria: r.Categoria, Situacao: Pendente, DataVencimento: data.String(), CriadoEm: r.CriadoEm,
-				RecorrenteID: r.ID, ObraID: r.ObraID, ObraNome: r.ObraNome, ContraparteID: r.ContraparteID,
-				ContraparteNome: r.ContraparteNome, projetada: true,
+				RecorrenteID: r.ID, CentroDeCustoID: r.CentroDeCustoID, CentroDeCustoNome: r.CentroDeCustoNome, FornecedorOuClienteID: r.FornecedorOuClienteID,
+				FornecedorOuClienteNome: r.FornecedorOuClienteNome, projetada: true,
 			})
 		}
 	}
@@ -241,7 +243,7 @@ func datasProjetadas(r Recorrente, inicio, fim Data) []Data {
 }
 
 // ordenar é o comparador do Java: o campo (na direção pedida) e o id, sempre crescente, no empate.
-func ordenar(lista []Lancamento, p Paginacao) {
+func ordenar(lista []Conta, p Paginacao) {
 	sort.SliceStable(lista, func(i, j int) bool {
 		a, b := lista[i], lista[j]
 		var c int
@@ -281,17 +283,17 @@ func ordenar(lista []Lancamento, p Paginacao) {
 
 const limiteDaMescla = 10_000
 
-var ordenaveisDosLancamentos = []string{"numero", "dataVencimento", "valor", "descricao", "categoria", "tipo", "situacao"}
+var ordenaveisDasContas = []string{"numero", "dataVencimento", "valor", "descricao", "categoria", "tipo", "situacao"}
 
-// listarLancamentos lista os lançamentos do filtro, com as ocorrências projetadas dos recorrentes misturadas na
+// listarContas lista as contas do filtro, com as ocorrências projetadas dos recorrentes misturadas na
 // ordem pedida. Mesmo contrato do Java (página e tamanho); por dentro, a Query percorre as páginas do DynamoDB.
-func (m *Modulo) listarLancamentos(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) listarContas(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	f, err := lerFiltro(q)
 	if err != nil {
 		return err
 	}
-	pag := q.paginacao(ordenaveisDosLancamentos, "dataVencimento,desc")
+	pag := q.paginacao(ordenaveisDasContas, "dataVencimento,desc")
 	if q.err != nil {
 		return q.err
 	}
@@ -305,32 +307,32 @@ func (m *Modulo) listarLancamentos(w http.ResponseWriter, r *http.Request) error
 		return dadosInvalidos("Com ocorrências de recorrentes no período, a listagem vai só até o item " +
 			strconv.Itoa(limiteDaMescla) + ". Estreite o período ou os filtros para ver os seguintes.")
 	}
-	reais, err := m.lancamentosDoPeriodo(ctx, e, f)
+	reais, err := m.contasDoPeriodo(ctx, e, f)
 	if err != nil {
 		return err
 	}
 	todos := slices.Concat(reais, projetadas)
 	ordenar(todos, pag)
 	pagina := paginar(todos, pag)
-	resposta := Pagina[respostaDoLancamento]{Itens: make([]respostaDoLancamento, 0, len(pagina.Itens)),
+	resposta := Pagina[respostaDaConta]{Itens: make([]respostaDaConta, 0, len(pagina.Itens)),
 		Pagina: pagina.Pagina, Tamanho: pagina.Tamanho, TotalItens: pagina.TotalItens, TotalPaginas: pagina.TotalPaginas}
 	for _, l := range pagina.Itens {
-		resposta.Itens = append(resposta.Itens, deLancamento(e, l))
+		resposta.Itens = append(resposta.Itens, deConta(e, l))
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }
 
 const limiteDaExportacao = 10_000
 
-// exportarLancamentos devolve o CSV (Excel em português: ";" e vírgula decimal) dos lançamentos do filtro, sem
+// exportarContas devolve o CSV (Excel em português: ";" e vírgula decimal) das contas do filtro, sem
 // as projeções, por vencimento.
-func (m *Modulo) exportarLancamentos(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) exportarContas(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	f, err := lerFiltro(q)
 	if err != nil {
 		return err
 	}
-	lista, err := m.lancamentosDoPeriodo(r.Context(), empresa(r), f)
+	lista, err := m.contasDoPeriodo(r.Context(), empresa(r), f)
 	if err != nil {
 		return err
 	}
@@ -340,7 +342,7 @@ func (m *Modulo) exportarLancamentos(w http.ResponseWriter, r *http.Request) err
 	}
 	ordenar(lista, Paginacao{Campo: "dataVencimento"})
 	w.Header().Set("Content-Type", "text/csv;charset=UTF-8")
-	w.Header().Set("Content-Disposition", `attachment; filename="lancamentos-`+m.hoje().String()+`.csv"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="contas-`+m.hoje().String()+`.csv"`)
 	w.WriteHeader(http.StatusOK)
 	_, err = w.Write([]byte(planilha(lista)))
 	return err
@@ -352,7 +354,7 @@ const bom = string(rune(0xFEFF))
 const cabecalhoDaPlanilha = "Número;Tipo;Situação;Vencimento;Pagamento;Descrição;Categoria;" +
 	"Fornecedor ou cliente;Centro de custo;Parcela;Valor;Comprovantes"
 
-func planilha(lista []Lancamento) string {
+func planilha(lista []Conta) string {
 	var b strings.Builder
 	b.WriteString(bom + cabecalhoDaPlanilha + "\r\n")
 	for _, l := range lista {
@@ -366,8 +368,8 @@ func planilha(lista []Lancamento) string {
 		}
 		campos := []string{
 			strconv.FormatInt(l.Numero, 10), tipo, situacaoNaPlanilha(l.Situacao), dataNaPlanilha(l.DataVencimento),
-			dataNaPlanilha(l.DataPagamento), celula(l.Descricao), celula(l.Categoria), celula(l.ContraparteNome),
-			celula(l.ObraNome), parcela, l.Valor.planilha(), strconv.FormatInt(l.QuantidadeDeAnexos, 10),
+			dataNaPlanilha(l.DataPagamento), celula(l.Descricao), celula(l.Categoria), celula(l.FornecedorOuClienteNome),
+			celula(l.CentroDeCustoNome), parcela, l.Valor.planilha(), strconv.FormatInt(l.QuantidadeDeAnexos, 10),
 		}
 		b.WriteString(strings.Join(campos, ";") + "\r\n")
 	}
@@ -415,14 +417,14 @@ type respostaDoFluxo struct {
 // leitura (o Java também): o período é livre e não há resumo mensal gravado.
 func (m *Modulo) fluxoDeCaixa(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
-	inicio, fim, obra := q.data("inicio", true), q.data("fim", true), q.uuid("obraId")
+	inicio, fim, centroDeCusto := q.data("inicio", true), q.data("fim", true), q.uuid("centroDeCustoId")
 	if q.err != nil {
 		return q.err
 	}
 	if anosEntre(inicio, fim) >= periodoMaximoEmAnos {
 		return dadosInvalidos("O período do fluxo de caixa pode ter no máximo " + strconv.Itoa(periodoMaximoEmAnos) + " anos.")
 	}
-	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, obra)
+	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, centroDeCusto)
 	if err != nil {
 		return err
 	}
@@ -438,13 +440,13 @@ func (m *Modulo) fluxoDeCaixa(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, resposta)
 }
 
-// doPeriodoComProjecoes são os lançamentos não cancelados do período e as ocorrências projetadas.
-func (m *Modulo) doPeriodoComProjecoes(ctx context.Context, e tenant.EmpresaID, inicio, fim Data, obra string) ([]Lancamento, error) {
-	f := filtro{inicio: inicio, fim: fim, obra: obra}
+// doPeriodoComProjecoes são as contas não canceladas do período e as ocorrências projetadas.
+func (m *Modulo) doPeriodoComProjecoes(ctx context.Context, e tenant.EmpresaID, inicio, fim Data, centroDeCusto string) ([]Conta, error) {
+	f := filtro{inicio: inicio, fim: fim, centroDeCusto: centroDeCusto}
 	if inicio.Depois(fim) {
 		return nil, nil
 	}
-	reais, err := m.lancamentosDoPeriodo(ctx, e, f)
+	reais, err := m.contasDoPeriodo(ctx, e, f)
 	if err != nil {
 		return nil, err
 	}
@@ -473,7 +475,7 @@ type respostaDoTotalPorCategoria struct {
 // porCategoria soma por categoria e tipo (pago e pendente, com as projeções), maior total primeiro.
 func (m *Modulo) porCategoria(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
-	inicio, fim, obra := q.data("inicio", true), q.data("fim", true), q.uuid("obraId")
+	inicio, fim, centroDeCusto := q.data("inicio", true), q.data("fim", true), q.uuid("centroDeCustoId")
 	if q.err != nil {
 		return q.err
 	}
@@ -483,7 +485,7 @@ func (m *Modulo) porCategoria(w http.ResponseWriter, r *http.Request) error {
 	if anosEntre(inicio, fim) >= periodoMaximoEmAnos {
 		return dadosInvalidos("O período pode ter no máximo " + strconv.Itoa(periodoMaximoEmAnos) + " anos.")
 	}
-	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, obra)
+	todos, err := m.doPeriodoComProjecoes(r.Context(), empresa(r), inicio, fim, centroDeCusto)
 	if err != nil {
 		return err
 	}

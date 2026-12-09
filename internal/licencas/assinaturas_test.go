@@ -14,7 +14,7 @@ import (
 // Preço do plano: reais com 2 casas, nulo = não vendido; só plano ativo com preço é vendido.
 func TestPrecoDoPlano(t *testing.T) {
 	a := montar(t)
-	vendido := a.criarPlano(`{"codigo":"PRO","nome":"Pro","modulos":["COGNITIVO"],"precoMensal":99.9,"precoAnual":"999.00"}`)
+	vendido := a.criarPlano(`{"codigo":"PRO","nome":"Pro","modulos":["LIA"],"precoMensal":99.9,"precoAnual":"999.00"}`)
 	if vendido.PrecoMensal == nil || *vendido.PrecoMensal != 9990 || vendido.PrecoAnual == nil || *vendido.PrecoAnual != 99900 {
 		t.Fatalf("preços: %+v", vendido)
 	}
@@ -36,7 +36,7 @@ func TestPrecoDoPlano(t *testing.T) {
 
 	// Editar sem preço tira o plano da venda.
 	a.exigir(a.chamar("PUT", "/planos/"+vendido.ID, a.operador,
-		`{"nome":"Pro","modulos":["COGNITIVO"],"ativo":true,"precoMensal":120}`), 200, "")
+		`{"nome":"Pro","modulos":["LIA"],"ativo":true,"precoMensal":120}`), 200, "")
 	planos, _ = a.m.PlanosAVenda(context.Background())
 	if len(planos) != 1 || *planos[0].PrecoMensal != 12000 || planos[0].PrecoAnual != nil {
 		t.Fatalf("depois de editar: %+v", planos)
@@ -48,13 +48,13 @@ func TestPlanoPago(t *testing.T) {
 	a := montar(t)
 	ctx := context.Background()
 	e := tenant.ParaOperador(a.empresaA)
-	pro := a.criarPlano(`{"codigo":"PRO","nome":"Pro","modulos":["COGNITIVO"],"precoMensal":99.9}`)
-	a.erro(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
+	pro := a.criarPlano(`{"codigo":"PRO","nome":"Pro","modulos":["LIA"],"precoMensal":99.9}`)
+	a.erro(a.chamar("GET", "/lia/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
 
 	if err := a.m.RenovarPlanoPago(ctx, e, pro.ID, "2026-12-10"); err != nil {
 		t.Fatal(err)
 	}
-	a.exigir(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 204, "")
+	a.exigir(a.chamar("GET", "/lia/acoes", a.membroA, ""), 204, "")
 	// Pagamento repetido ou mais curto não encurta.
 	if err := a.m.RenovarPlanoPago(ctx, e, pro.ID, "2026-12-08"); err != nil {
 		t.Fatal(err)
@@ -72,17 +72,17 @@ func TestPlanoPago(t *testing.T) {
 	a.relogio.Avancar(4 * 24 * time.Hour)
 	a.membroA = a.token(a.empresaA)
 	a.operador = a.token(uuid.Nil, "LICENCAS_VISUALIZAR", "LICENCAS_EDITAR")
-	a.erro(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
+	a.erro(a.chamar("GET", "/lia/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
 	if err := a.m.RenovarPlanoPago(ctx, e, pro.ID, "2027-01-17"); err != nil {
 		t.Fatal(err)
 	}
-	a.exigir(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 204, "")
+	a.exigir(a.chamar("GET", "/lia/acoes", a.membroA, ""), 204, "")
 
 	// Estorno: vence ontem.
 	if err := a.m.EncerrarPlanoPago(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	a.erro(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
+	a.erro(a.chamar("GET", "/lia/acoes", a.membroA, ""), 403, "COMUM.MODULO_NAO_LICENCIADO")
 	if s, _ := a.m.SituacaoDoPlano(ctx, e); s.ValidoAte != "2026-12-10" {
 		t.Fatalf("estorno: %+v", s)
 	}
@@ -98,5 +98,5 @@ func TestPlanoPago(t *testing.T) {
 	if s, _ := a.m.SituacaoDoPlano(ctx, e); s.ValidoAte != "" {
 		t.Fatalf("plano do operador ganhou prazo: %+v", s)
 	}
-	a.exigir(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 204, "")
+	a.exigir(a.chamar("GET", "/lia/acoes", a.membroA, ""), 204, "")
 }

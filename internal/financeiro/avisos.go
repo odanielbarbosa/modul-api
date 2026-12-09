@@ -126,7 +126,7 @@ func (m *Modulo) definirMeuAviso(w http.ResponseWriter, r *http.Request) error {
 // Rotina diária
 
 // EnviarAvisos é a rotina das 7h10: para cada aviso ligado que ainda não saiu hoje, manda as contas pendentes até
-// hoje + a antecedência (atrasadas inclusive) a quem ainda pode ver a Gestão Financeira. Devolve quantos e-mails.
+// hoje + a antecedência (atrasadas inclusive) a quem ainda pode ver o Financeiro. Devolve quantos e-mails.
 func (m *Modulo) EnviarAvisos(ctx context.Context) (int, error) {
 	itens, err := m.doIndice(ctx, 5, pkDasRotinas("AVISOS"), "", 0)
 	if err != nil {
@@ -213,7 +213,7 @@ func (m *Modulo) emailDoAviso(ctx context.Context, e tenant.EmpresaID, usuario s
 }
 
 // pendentesAte lê o índice das pendentes (GSI3), por vencimento e número.
-func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data, limite int32) ([]Lancamento, error) {
+func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data, limite int32) ([]Conta, error) {
 	nome, pk, sk := dynamo.Indice(3)
 	itens, err := m.consultar(ctx, &dynamodb.QueryInput{
 		IndexName:              aws.String(nome),
@@ -229,11 +229,11 @@ func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data,
 	if len(itens) > int(limite) {
 		itens = itens[:limite]
 	}
-	var lista []Lancamento
+	var lista []Conta
 	return lista, attributevalue.UnmarshalListOfMaps(itens, &lista)
 }
 
-func assuntoDoAviso(contas []Lancamento, hoje Data) string {
+func assuntoDoAviso(contas []Conta, hoje Data) string {
 	atrasadas := 0
 	for _, c := range contas {
 		if dataGravada(c.DataVencimento).Antes(hoje) {
@@ -262,7 +262,7 @@ func escapar(texto string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#39;").Replace(texto)
 }
 
-func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
+func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 	var b strings.Builder
 	b.WriteString(`<p>Estas contas estão pendentes no Modul:</p><table cellpadding="4" style="border-collapse:collapse">`)
 	b.WriteString(`<tr><th align="left">Vencimento</th><th align="left">Conta</th><th align="left">Tipo</th><th align="right">Valor</th></tr>`)
@@ -283,8 +283,8 @@ func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
 			b.WriteString(" <b>hoje</b>")
 		}
 		b.WriteString("</td><td>" + escapar(c.Descricao))
-		if c.ContraparteID != "" {
-			b.WriteString(" — " + escapar(c.ContraparteNome))
+		if c.FornecedorOuClienteID != "" {
+			b.WriteString(" — " + escapar(c.FornecedorOuClienteNome))
 		}
 		tipo := "A receber"
 		if despesa {
@@ -296,10 +296,10 @@ func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
 	if len(contas) > itensNoEmail {
 		b.WriteString("<p>E mais contas: veja todas no Modul.</p>")
 	}
-	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/gestao-financeira/contas"
+	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/financeiro/contas"
 	b.WriteString("<p>A pagar: <b>" + aPagar.reais() + "</b> · A receber: <b>" + aReceber.reais() + "</b></p>")
 	b.WriteString(`<p><a href="` + url + `">Abrir as contas</a></p>`)
 	b.WriteString(`<p style="color:#667085;font-size:12px">Você recebe este aviso porque ligou o aviso de ` +
-		"contas a vencer na Gestão Financeira. Para parar, desligue lá em Contas.</p>")
+		"contas a vencer no Financeiro. Para parar, desligue lá em Contas.</p>")
 	return b.String()
 }

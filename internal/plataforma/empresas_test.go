@@ -137,7 +137,7 @@ func TestProvisionarEAdministrador(t *testing.T) {
 	var r respostaDoProvisionamento
 	lerJSON(rec, &r)
 	if rec.Code != 201 || rec.Header().Get("Location") != "/empresas/"+r.EmpresaID || r.AdminEmail != "gil@gama.com" || r.AdminUsuario != "gil" ||
-		len(r.SenhaProvisoria) != 16 || strings.Join(r.Modulos, ",") != "GESTAO_FINANCEIRA" {
+		len(r.SenhaProvisoria) != 16 || strings.Join(r.Modulos, ",") != "FINANCEIRO" {
 		t.Fatalf("provisionar: %d %s", rec.Code, rec.Body.String())
 	}
 	if tok, _ := a.entrar("gil@gama.com", r.SenhaProvisoria); !tok.SenhaProvisoria {

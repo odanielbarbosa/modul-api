@@ -168,7 +168,7 @@ func TestMaterialELocalComOJSONDoJava(t *testing.T) {
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("criar material: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec.Header().Get("Location") != "/gestao-estoque/materiais/"+c.ID {
+	if rec.Header().Get("Location") != "/estoque/materiais/"+c.ID {
 		t.Fatalf("Location: %s", rec.Header().Get("Location"))
 	}
 	if got := a.ok(200, a.a, "GET", "/materiais/"+c.ID, "", nil); got != want {
@@ -320,7 +320,7 @@ func TestMovimentosESaldos(t *testing.T) {
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("entrada: %d %s", rec.Code, rec.Body.String())
 	}
-	if rec.Header().Get("Location") != "/gestao-estoque/movimentos/"+c.ID {
+	if rec.Header().Get("Location") != "/estoque/movimentos/"+c.ID {
 		t.Fatalf("Location: %s", rec.Header().Get("Location"))
 	}
 	entrada := c.ID

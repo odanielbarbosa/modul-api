@@ -126,7 +126,7 @@ func montar(t *testing.T, cfg Config) *ambiente {
 		sonda: &sondaFalsa{s: saude{app: statusUp, banco: statusUp, disco: statusUp, livre: ptr(int64(60 << 30)),
 			total: ptr(int64(100 << 30))}}}
 	m := Novo(Deps{Dynamo: c, Relogio: r, Fila: d.Fila, Travas: d.Travas, Limites: d.Limites,
-		Plataforma: a.plataforma, Licencas: licencasFalsas{a.empresa.String() + "/GESTAO_FINANCEIRA": true},
+		Plataforma: a.plataforma, Licencas: licencasFalsas{a.empresa.String() + "/FINANCEIRO": true},
 		Assistente: assistenteFalso{
 			{EmpresaID: a.empresa.String(), Dia: "2026-12-07", Pedidos: 3, TokensEntrada: 1_000_000, TokensSaida: 10_000},
 			{EmpresaID: "0f000000-0000-4000-8000-000000000000", Dia: "2026-12-01", Pedidos: 1, TokensEntrada: 5,
@@ -481,7 +481,7 @@ func TestEmpresasEAssistente(t *testing.T) {
 	}
 	rec := a.ok(200, a.operador, "GET", "/operacao/empresas?busca=11.444", "", nil)
 	contem(t, rec.Body.String(), `{"itens":[{"id":"`+a.empresa.String()+`","razaoSocial":"Padaria Bom Pão","situacao":"ATIVA",`+
-		`"usuariosAtivos":1,"usuarios":2,"modulosLicenciados":["GESTAO_FINANCEIRA"],"ultimoAcessoEm":"2026-12-07T12:00:00Z",`+
+		`"usuariosAtivos":1,"usuarios":2,"modulosLicenciados":["FINANCEIRO"],"ultimoAcessoEm":"2026-12-07T12:00:00Z",`+
 		`"semAdministrador":false}],"pagina":0,"tamanho":20,"totalItens":1,"totalPaginas":1}`)
 	rec = a.ok(200, a.operador, "GET", "/operacao/empresas?situacao=inativa", "", nil)
 	contem(t, rec.Body.String(), `"semAdministrador":true`, `"totalItens":1`)

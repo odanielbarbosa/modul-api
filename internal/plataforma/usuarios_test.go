@@ -46,11 +46,11 @@ func (a *ambiente) criarUsuarioPelaAPI(token, corpo string) respostaDoUsuario {
 func TestCriarEListarUsuarios(t *testing.T) {
 	a, _, ana, _ := duasEmpresas(t)
 	rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios", token: ana.Token,
-		corpo: `{"nome":"Bia","email":"Bia@Alfa.com","senha":"senha-da-bia","acessos":["gestao_financeira_editar"]}`})
+		corpo: `{"nome":"Bia","email":"Bia@Alfa.com","senha":"senha-da-bia","acessos":["financeiro_editar"]}`})
 	var bia respostaDoUsuario
 	lerJSON(rec, &bia)
 	if rec.Code != 201 || rec.Header().Get("Location") != "/usuarios/"+bia.ID || bia.Email != "bia@alfa.com" ||
-		strings.Join(bia.Acessos, ",") != "GESTAO_FINANCEIRA_EDITAR,GESTAO_FINANCEIRA_VISUALIZAR" ||
+		strings.Join(bia.Acessos, ",") != "FINANCEIRO_EDITAR,FINANCEIRO_VISUALIZAR" ||
 		bia.EmailConfirmado || bia.SenhaProvisoria || bia.Tipo != "MEMBRO" || *bia.EmpresaID != ana.EmpresaID {
 		t.Fatalf("criar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -126,11 +126,11 @@ func TestEditarInativarAtivarEResetar(t *testing.T) {
 		t.Fatalf("buscar: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token,
-		corpo: `{"nome":" Bia Souza ","acessos":["USUARIOS_EDITAR","LEADS_EDITAR"],"versao":0}`})
+		corpo: `{"nome":" Bia Souza ","acessos":["USUARIOS_EDITAR","COMERCIAL_EDITAR"],"versao":0}`})
 	var editada respostaDoUsuario
 	lerJSON(rec, &editada)
 	if rec.Code != 200 || editada.Nome != "Bia Souza" || editada.Versao != 1 ||
-		strings.Join(editada.Acessos, ",") != "LEADS_EDITAR,LEADS_VISUALIZAR,USUARIOS_EDITAR,USUARIOS_VISUALIZAR" {
+		strings.Join(editada.Acessos, ",") != "COMERCIAL_EDITAR,COMERCIAL_VISUALIZAR,USUARIOS_EDITAR,USUARIOS_VISUALIZAR" {
 		t.Fatalf("editar: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token,
@@ -153,7 +153,7 @@ func TestEditarInativarAtivarEResetar(t *testing.T) {
 	}
 	// nem reativa quem a Ana inativou e tem acesso que ela não tem (desfaria uma ação de quem está acima)
 	caio := a.criarUsuarioPelaAPI(ana.Token, `{"nome":"Caio","email":"caio@alfa.com","senha":"senha-do-caio",
-		"acessos":["GESTAO_FINANCEIRA_VISUALIZAR"]}`)
+		"acessos":["FINANCEIRO_VISUALIZAR"]}`)
 	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + caio.ID + "/inativar", token: ana.Token}); rec.Code != 200 {
 		t.Fatalf("inativar o Caio: %d %s", rec.Code, rec.Body.String())
 	}
@@ -162,7 +162,7 @@ func TestEditarInativarAtivarEResetar(t *testing.T) {
 		t.Fatalf("reativar acima da hierarquia: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios", token: tokBia.Token,
-		corpo: `{"nome":"X","email":"x@alfa.com","senha":"senha-do-x","acessos":["GESTAO_FINANCEIRA_VISUALIZAR"]}`}); rec.Code != 403 ||
+		corpo: `{"nome":"X","email":"x@alfa.com","senha":"senha-do-x","acessos":["FINANCEIRO_VISUALIZAR"]}`}); rec.Code != 403 ||
 		codigo(t, rec) != "IDENTIDADE_ACESSO.ACESSO_NAO_CONCEDIVEL" {
 		t.Fatalf("conceder: %d %s", rec.Code, rec.Body.String())
 	}

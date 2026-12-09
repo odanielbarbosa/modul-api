@@ -1,7 +1,7 @@
-// Package estoque é o módulo Gestão de Estoque (no Java: estoque, código ESTOQUE): materiais, locais (depósito, obra,
+// Package estoque é o módulo Estoque (no Java: estoque, código ESTOQUE): materiais, locais (depósito, obra,
 // loja, veículo) e o saldo de cada material em cada local, mudado só pelos movimentos (entrada, saída, transferência e
-// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. A v1 não tem ligação com a
-// Gestão Financeira (o custo unitário da entrada é só para consulta) nem rotina (o "abaixo do mínimo" é calculado na
+// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. A v1 não tem ligação com o
+// Financeiro (o custo unitário da entrada é só para consulta) nem rotina (o "abaixo do mínimo" é calculado na
 // leitura, como no Java).
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
@@ -75,7 +75,7 @@ type Deps struct {
 	Licencas Licencas
 }
 
-// Modulo Gestão de Estoque.
+// Modulo Estoque.
 type Modulo struct {
 	c        *dynamo.Cliente
 	tabela   string
@@ -98,7 +98,7 @@ func Novo(d Deps) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/gestao-estoque"
+const raiz = "/estoque"
 
 // Rotas do módulo. GET exige ESTOQUE_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
 // licença do módulo.

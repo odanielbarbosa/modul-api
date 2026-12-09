@@ -164,7 +164,7 @@
             "description" : "OK"
           }
         },
-        "summary" : "Gasto do ModulAI Cognitivo (pedidos, tokens e custo estimado) por empresa e por dia",
+        "summary" : "Gasto da Lia (pedidos, tokens e custo estimado) por empresa e por dia",
         "tags" : [ "operacao-assistente-controller" ]
       }
     },

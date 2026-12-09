@@ -2,6 +2,10 @@
 
 O passo a passo para trocar o `modul-backend` (Java/Postgres) por este backend. Cada item vira um commit ou um PR e só é marcado quando tem teste passando. O plano completo, com a modelagem e os riscos, está em `propostas/PLANO-GO-DYNAMODB.md`. As regras de modelagem estão em `docs/MODELAGEM.md`.
 
+> Registro da migração: rotas, códigos e chaves abaixo têm os nomes da época. Desde 09/12/2026 o código usa os nomes do
+> produto (Financeiro, Contratos, Estoque, Comercial, Lia; conta, centro de custo, fornecedor ou cliente): ver
+> `docs/NOMES.md` e, para as chaves, `docs/MODELAGEM.md` e os comentários de cada módulo.
+
 **Regra de ouro:** o front não muda. Mesma rota, mesmo JSON e mesmo `codigo` de erro. O gabarito são os snapshots `docs/openapi/*.json` (hoje neste repositório; vieram do `modul-backend`).
 
 **Ordem:** primeiro o login funcionando de ponta a ponta, depois o resto aos poucos. Até a virada (fase 6) o Java continua atendendo a produção.
@@ -180,7 +184,7 @@ Pendências da integração:
 2. ✅ **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário conferem `LimiteDeUsuarios` (ver a 1c).
 3. ✅ **Exclusão da empresa (1d)**: `licencas` e `financeiro` registram a limpeza da partição da empresa no main
    (`LimparEmpresa`); a do financeiro apaga também os comprovantes dela no S3 local.
-4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar`, `docs/VIRADA-DADOS.md`): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
+4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar` e `docs/VIRADA-DADOS.md`, removidos em 09/12/2026 depois da virada): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
    `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
    Licenças repetidas do mesmo módulo viram uma (`licencas.EscolherLicenca`: a vigente de validade mais longa).
 
@@ -340,7 +344,7 @@ Notas da 5:
 
 ## Fase 6: virada
 
-- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`; como
+- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`, removido em 09/12/2026; como
   rodar, o que fica de fora e como ler o relatório em `docs/VIRADA-DADOS.md`)
   - Lê o Postgres numa transação só de leitura (modo plataforma do RLS), monta os itens com
     `internal/<modulo>/migracao.go` (mesmas chaves, índices e resumos da API), grava com `Put` (rodar de novo não

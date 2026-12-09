@@ -1,7 +1,7 @@
-// Package contratos é o módulo Gestão de Contratos (no Java: contratos): contratos da empresa com clientes,
-// fornecedores e parceiros — vigência, renovação (à mão e automática), encerramento, reajuste anual com a sugestão
-// do índice acumulado (série do Banco Central), aditivos e o histórico, PDFs anexados, a ligação com a Gestão
-// Financeira (obra e contas das parcelas) e a rotina diária dos avisos de vencimento e de reajuste por e-mail.
+// Package contratos é o módulo Contratos (no Java: contratos): contratos da empresa com clientes, fornecedores e
+// parceiros — vigência, renovação (à mão e automática), encerramento, reajuste anual com a sugestão do índice acumulado
+// (série do Banco Central), aditivos e o histórico, PDFs anexados, a ligação com o Financeiro (centro de custo e
+// contas das parcelas) e a rotina diária dos avisos de vencimento e de reajuste por e-mail.
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
 //
@@ -42,8 +42,8 @@ import (
 // Codigo do módulo (licença e acessos).
 const Codigo = "CONTRATOS"
 
-// ModuloFinanceiro é o código da Gestão Financeira: obra e contas do contrato exigem a licença dela.
-const ModuloFinanceiro = "GESTAO_FINANCEIRA"
+// ModuloFinanceiro é o código do Financeiro: centro de custo e contas do contrato exigem a licença dele.
+const ModuloFinanceiro = "FINANCEIRO"
 
 // Acessos do recurso CONTRATOS.
 const (
@@ -57,8 +57,8 @@ var Tabela = dynamo.DefinicaoDeTabela{Nome: "contratos", Indices: 1}
 // pastaDosArquivos é a pasta do módulo no serviço de arquivos (a mesma do Java).
 const pastaDosArquivos = "contratos"
 
-// Licencas diz se a empresa tem licença vigente de um módulo (CONTRATOS nas rotas e na rotina; GESTAO_FINANCEIRA
-// para obra e contas). O main liga um adaptador de internal/licencas/api; sem ele, LiberaTudo.
+// Licencas diz se a empresa tem licença vigente de um módulo (CONTRATOS nas rotas e na rotina; FINANCEIRO
+// para centro de custo e contas). O main liga um adaptador de internal/licencas/api; sem ele, LiberaTudo.
 type Licencas interface {
 	Vigente(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error)
 }
@@ -98,7 +98,7 @@ type Deps struct {
 	Arquivos arquivos.Arquivos
 	Licencas Licencas
 	Usuarios Usuarios
-	// Financeiro é a porta da Gestão Financeira (internal/financeiro/api).
+	// Financeiro é a porta do Financeiro (internal/financeiro/api).
 	Financeiro financeiroapi.Financeiro
 	// Indices é a série dos índices de reajuste; nil = a do Banco Central da Config.
 	Indices SerieDeIndices
@@ -117,7 +117,7 @@ type Config struct {
 	URLDosIndices string
 }
 
-// Modulo Gestão de Contratos.
+// Modulo Contratos.
 type Modulo struct {
 	c          *dynamo.Cliente
 	tabela     string
@@ -131,7 +131,7 @@ type Modulo struct {
 	indices    SerieDeIndices
 	trilha     auditoriaapi.Trilha
 	cfg        Config
-	// locais serializa os lançamentos dentro desta cópia da API: a trava do Dynamo é por cópia (o dono é a cópia),
+	// locais serializa as contas dentro desta cópia da API: a trava do Dynamo é por cópia (o dono é a cópia),
 	// então duas requisições na mesma cópia passariam juntas por ela.
 	locais travasLocais
 }
@@ -160,7 +160,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/gestao-contratos/contratos"
+const raiz = "/contratos"
 
 // Rotas do módulo. GET exige CONTRATOS_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa
 // e licença do módulo.
@@ -190,8 +190,8 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/{contratoId}/anexos/{anexoId}", m.baixarAnexo)
 	r("DELETE", "/{contratoId}/anexos/{anexoId}", m.excluirAnexo)
 
-	r("GET", "/{contratoId}/lancamentos", m.contas)
-	r("POST", "/{contratoId}/lancamentos", m.lancar)
+	r("GET", "/{contratoId}/contas", m.contas)
+	r("POST", "/{contratoId}/contas", m.lancar)
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO, como o interceptor do Java.
@@ -226,7 +226,7 @@ func (m *Modulo) agora() time.Time { return m.relogio.Agora() }
 
 func (m *Modulo) hoje() Data { return hojeEm(m.relogio.Agora()) }
 
-// temFinanceiro diz se a empresa tem a Gestão Financeira (e se o main ligou a porta dela).
+// temFinanceiro diz se a empresa tem o Financeiro (e se o main ligou a porta dela).
 func (m *Modulo) temFinanceiro(ctx context.Context, e tenant.EmpresaID) (bool, error) {
 	if m.financeiro == nil {
 		return false, nil
@@ -241,28 +241,28 @@ func (m *Modulo) exigirFinanceiro(ctx context.Context, e tenant.EmpresaID) error
 		return err
 	}
 	if !ok {
-		return regra("FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Gestão Financeira.")
+		return regra("FINANCEIRO_INDISPONIVEL", "Ligar o contrato a centros de custo e contas exige o módulo Financeiro.")
 	}
 	return nil
 }
 
-// obraConferida é o FinanceiroDoContrato.obraConferida do Java: vazia = sem obra (nada a conferir); senão exige a
-// Gestão Financeira e a obra da empresa.
-func (m *Modulo) obraConferida(ctx context.Context, e tenant.EmpresaID, obra string) (string, error) {
-	if obra == "" {
+// centroDeCustoConferido é o FinanceiroDoContrato.centroDeCustoConferido do Java: vazia = sem centro de custo (nada a
+// conferir); senão exige a Financeiro e o centro de custo da empresa.
+func (m *Modulo) centroDeCustoConferido(ctx context.Context, e tenant.EmpresaID, centroDeCusto string) (string, error) {
+	if centroDeCusto == "" {
 		return "", nil
 	}
 	if err := m.exigirFinanceiro(ctx, e); err != nil {
 		return "", err
 	}
-	_, ok, err := m.financeiro.NomeDaObra(ctx, e, obra)
+	_, ok, err := m.financeiro.NomeDoCentroDeCusto(ctx, e, centroDeCusto)
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return "", naoEncontrado("OBRA_NAO_ENCONTRADA", "Obra (centro de custo) não encontrada: "+obra)
+		return "", naoEncontrado("CENTRO_DE_CUSTO_NAO_ENCONTRADO", "Centro de custo não encontrado: "+centroDeCusto)
 	}
-	return obra, nil
+	return centroDeCusto, nil
 }
 
 // ---------------------------------------------------------------------------------------------------------------

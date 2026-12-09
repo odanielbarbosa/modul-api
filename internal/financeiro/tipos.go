@@ -261,14 +261,14 @@ func (i Instante) MarshalJSON() ([]byte, error) { return []byte(`"` + instante(i
 // ---------------------------------------------------------------------------------------------------------------
 // Erros
 
-const prefixoDosCodigos = "GESTAO_FINANCEIRA."
+const prefixoDosCodigos = "FINANCEIRO."
 
-// regra é um 422 GESTAO_FINANCEIRA.<codigo>.
+// regra é um 422 FINANCEIRO.<codigo>.
 func regra(codigo, mensagem string) error {
 	return erros.Novo(erros.RegraDeNegocio, prefixoDosCodigos+codigo, mensagem)
 }
 
-// dadosInvalidos é o 422 GESTAO_FINANCEIRA.DADOS_INVALIDOS.
+// dadosInvalidos é o 422 FINANCEIRO.DADOS_INVALIDOS.
 func dadosInvalidos(mensagem string) error { return regra("DADOS_INVALIDOS", mensagem) }
 
 func naoEncontrado(codigo, mensagem string) error {
