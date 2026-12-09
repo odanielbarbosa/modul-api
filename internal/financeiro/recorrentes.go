@@ -20,26 +20,26 @@ const (
 	Anual  = "ANUAL"
 )
 
-// Recorrente é a regra de um lançamento que se repete (aluguel, salário). As ocorrências futuras aparecem na
-// listagem como projeção; pagar uma ocorrência é registrá-la (POST /lancamentos com recorrenteId).
+// Recorrente é a regra de uma conta que se repete (aluguel, salário). As ocorrências futuras aparecem na
+// listagem como projeção; pagar uma ocorrência é registrá-la (POST /contas com recorrenteId).
 type Recorrente struct {
-	ID              string   `dynamodbav:"id"`
-	Tipo            string   `dynamodbav:"tipo"`
-	Valor           Dinheiro `dynamodbav:"valor"`
-	Descricao       string   `dynamodbav:"descricao"`
-	CategoriaID     string   `dynamodbav:"categoriaId"`
-	Categoria       string   `dynamodbav:"categoria"`
-	Periodicidade   string   `dynamodbav:"periodicidade"`
-	DataBase        string   `dynamodbav:"dataBase"`
-	VigenciaInicio  string   `dynamodbav:"vigenciaInicio"`
-	VigenciaFim     string   `dynamodbav:"vigenciaFim,omitempty"`
-	Ativo           bool     `dynamodbav:"ativo"`
-	ObraID          string   `dynamodbav:"obraId,omitempty"`
-	ObraNome        string   `dynamodbav:"obraNome,omitempty"`
-	ContraparteID   string   `dynamodbav:"contraparteId,omitempty"`
-	ContraparteNome string   `dynamodbav:"contraparteNome,omitempty"`
-	CriadoEm        int64    `dynamodbav:"criadoEm"`
-	Versao          int64    `dynamodbav:"versao"`
+	ID                      string   `dynamodbav:"id"`
+	Tipo                    string   `dynamodbav:"tipo"`
+	Valor                   Dinheiro `dynamodbav:"valor"`
+	Descricao               string   `dynamodbav:"descricao"`
+	CategoriaID             string   `dynamodbav:"categoriaId"`
+	Categoria               string   `dynamodbav:"categoria"`
+	Periodicidade           string   `dynamodbav:"periodicidade"`
+	DataBase                string   `dynamodbav:"dataBase"`
+	VigenciaInicio          string   `dynamodbav:"vigenciaInicio"`
+	VigenciaFim             string   `dynamodbav:"vigenciaFim,omitempty"`
+	Ativo                   bool     `dynamodbav:"ativo"`
+	CentroDeCustoID         string   `dynamodbav:"centroDeCustoId,omitempty"`
+	CentroDeCustoNome       string   `dynamodbav:"centroDeCustoNome,omitempty"`
+	FornecedorOuClienteID   string   `dynamodbav:"fornecedorOuClienteId,omitempty"`
+	FornecedorOuClienteNome string   `dynamodbav:"fornecedorOuClienteNome,omitempty"`
+	CriadoEm                int64    `dynamodbav:"criadoEm"`
+	Versao                  int64    `dynamodbav:"versao"`
 }
 
 func skRecorrente(id string) string { return "RECORRENTE#" + id }
@@ -74,8 +74,9 @@ func (m *Modulo) recorrentes(ctx context.Context, e tenant.EmpresaID) ([]Recorre
 	return lista, attributevalue.UnmarshalListOfMaps(itens, &lista)
 }
 
-// gravarRecorrente grava a regra nos índices de obra, contraparte e categoria (é "uso" deles, como no Java), com a
-// trilha de auditoria. antes nil = regra nova; senão, a gravação exige que a regra ainda esteja na versão de antes.
+// gravarRecorrente grava a regra nos índices de centro de custo, fornecedor ou cliente e categoria (é "uso" deles, como
+// no Java), com a trilha de auditoria. antes nil = regra nova; senão, a gravação exige que a regra ainda esteja na
+// versão de antes.
 func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, antes *Recorrente, r Recorrente) error {
 	sk := skRecorrente(r.ID)
 	extras := map[string]string{}
@@ -83,11 +84,11 @@ func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, antes
 		_, a, b := dynamo.Indice(i)
 		extras[a], extras[b] = pk, sk
 	}
-	if r.ObraID != "" {
-		por(1, pkPorObra(e, r.ObraID))
+	if r.CentroDeCustoID != "" {
+		por(1, pkPorCentroDeCusto(e, r.CentroDeCustoID))
 	}
-	if r.ContraparteID != "" {
-		por(2, pkPorContraparte(e, r.ContraparteID))
+	if r.FornecedorOuClienteID != "" {
+		por(2, pkPorFornecedorOuCliente(e, r.FornecedorOuClienteID))
 	}
 	por(4, pkPorCategoria(e, r.CategoriaID))
 	item, err := m.item(e, sk, r, extras)
@@ -114,23 +115,23 @@ func (m *Modulo) gravarRecorrente(ctx context.Context, e tenant.EmpresaID, antes
 }
 
 type respostaDaRecorrente struct {
-	ID              string   `json:"id"`
-	EmpresaID       string   `json:"empresaId"`
-	Tipo            string   `json:"tipo"`
-	Valor           Dinheiro `json:"valor"`
-	Descricao       string   `json:"descricao"`
-	Categoria       string   `json:"categoria"`
-	Periodicidade   string   `json:"periodicidade"`
-	DataBase        Data     `json:"dataBase"`
-	VigenciaInicio  Data     `json:"vigenciaInicio"`
-	VigenciaFim     Data     `json:"vigenciaFim"`
-	Ativo           bool     `json:"ativo"`
-	CriadoEm        Instante `json:"criadoEm"`
-	Versao          int64    `json:"versao"`
-	ObraID          *string  `json:"obraId"`
-	ObraNome        *string  `json:"obraNome"`
-	ContraparteID   *string  `json:"contraparteId"`
-	ContraparteNome *string  `json:"contraparteNome"`
+	ID                      string   `json:"id"`
+	EmpresaID               string   `json:"empresaId"`
+	Tipo                    string   `json:"tipo"`
+	Valor                   Dinheiro `json:"valor"`
+	Descricao               string   `json:"descricao"`
+	Categoria               string   `json:"categoria"`
+	Periodicidade           string   `json:"periodicidade"`
+	DataBase                Data     `json:"dataBase"`
+	VigenciaInicio          Data     `json:"vigenciaInicio"`
+	VigenciaFim             Data     `json:"vigenciaFim"`
+	Ativo                   bool     `json:"ativo"`
+	CriadoEm                Instante `json:"criadoEm"`
+	Versao                  int64    `json:"versao"`
+	CentroDeCustoID         *string  `json:"centroDeCustoId"`
+	CentroDeCustoNome       *string  `json:"centroDeCustoNome"`
+	FornecedorOuClienteID   *string  `json:"fornecedorOuClienteId"`
+	FornecedorOuClienteNome *string  `json:"fornecedorOuClienteNome"`
 }
 
 func deRecorrente(e tenant.EmpresaID, r Recorrente) respostaDaRecorrente {
@@ -138,22 +139,22 @@ func deRecorrente(e tenant.EmpresaID, r Recorrente) respostaDaRecorrente {
 		ID: r.ID, EmpresaID: e.String(), Tipo: r.Tipo, Valor: r.Valor, Descricao: r.Descricao, Categoria: r.Categoria,
 		Periodicidade: r.Periodicidade, DataBase: dataGravada(r.DataBase), VigenciaInicio: dataGravada(r.VigenciaInicio),
 		VigenciaFim: dataGravada(r.VigenciaFim), Ativo: r.Ativo, CriadoEm: Instante(r.CriadoEm), Versao: r.Versao,
-		ObraID: nulo(r.ObraID), ObraNome: nulo(r.ObraNome), ContraparteID: nulo(r.ContraparteID),
-		ContraparteNome: nulo(r.ContraparteNome),
+		CentroDeCustoID: nulo(r.CentroDeCustoID), CentroDeCustoNome: nulo(r.CentroDeCustoNome), FornecedorOuClienteID: nulo(r.FornecedorOuClienteID),
+		FornecedorOuClienteNome: nulo(r.FornecedorOuClienteNome),
 	}
 }
 
 type pedidoDeRecorrente struct {
-	Tipo           string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
-	Valor          valorInformado `json:"valor"`
-	Descricao      string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
-	Categoria      string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
-	Periodicidade  string         `json:"periodicidade" validate:"naovazio" msg:"naovazio:periodicidade é obrigatória (MENSAL ou ANUAL)"`
-	DataBase       Data           `json:"dataBase"`
-	VigenciaInicio Data           `json:"vigenciaInicio"`
-	VigenciaFim    Data           `json:"vigenciaFim"`
-	ObraID         *idJSON        `json:"obraId"`
-	ContraparteID  *idJSON        `json:"contraparteId"`
+	Tipo                  string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
+	Valor                 valorInformado `json:"valor"`
+	Descricao             string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
+	Categoria             string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
+	Periodicidade         string         `json:"periodicidade" validate:"naovazio" msg:"naovazio:periodicidade é obrigatória (MENSAL ou ANUAL)"`
+	DataBase              Data           `json:"dataBase"`
+	VigenciaInicio        Data           `json:"vigenciaInicio"`
+	VigenciaFim           Data           `json:"vigenciaFim"`
+	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
 }
 
 func (p *pedidoDeRecorrente) camposManuais() []erros.CampoInvalido {
@@ -168,8 +169,8 @@ func (p *pedidoDeRecorrente) camposManuais() []erros.CampoInvalido {
 	return campos
 }
 
-// registrarRecorrente segue a ordem do Java: tipo, categoria (o catálogo cadastra), periodicidade, obra,
-// contraparte e o valor.
+// registrarRecorrente segue a ordem do Java: tipo, categoria (o catálogo cadastra), periodicidade, centro de custo,
+// fornecedor ou cliente e o valor.
 func (m *Modulo) registrarRecorrente(w http.ResponseWriter, r *http.Request) error {
 	var p pedidoDeRecorrente
 	if err := lerCorpo(r, &p, false, p.camposManuais); err != nil {
@@ -177,7 +178,7 @@ func (m *Modulo) registrarRecorrente(w http.ResponseWriter, r *http.Request) err
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	tipo, err := tipoDeLancamento(p.Tipo)
+	tipo, err := tipoDeConta(p.Tipo)
 	if err != nil {
 		return err
 	}
@@ -192,8 +193,8 @@ func (m *Modulo) registrarRecorrente(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	var vinculos Lancamento
-	if err := m.vincular(ctx, e, &vinculos, p.ObraID.texto(), p.ContraparteID.texto()); err != nil {
+	var vinculos Conta
+	if err := m.vincular(ctx, e, &vinculos, p.CentroDeCustoID.texto(), p.FornecedorOuClienteID.texto()); err != nil {
 		return err
 	}
 	if err := valorGrande(p.Valor); err != nil {
@@ -206,13 +207,13 @@ func (m *Modulo) registrarRecorrente(w http.ResponseWriter, r *http.Request) err
 		ID: uuid.NewString(), Tipo: tipo, Valor: p.Valor.centavos, Descricao: strings.TrimSpace(p.Descricao),
 		CategoriaID: c.ID, Categoria: c.Nome, Periodicidade: per, DataBase: p.DataBase.String(),
 		VigenciaInicio: p.VigenciaInicio.String(), VigenciaFim: p.VigenciaFim.String(), Ativo: true,
-		ObraID: vinculos.ObraID, ObraNome: vinculos.ObraNome, ContraparteID: vinculos.ContraparteID,
-		ContraparteNome: vinculos.ContraparteNome, CriadoEm: m.agora().UnixMilli(),
+		CentroDeCustoID: vinculos.CentroDeCustoID, CentroDeCustoNome: vinculos.CentroDeCustoNome, FornecedorOuClienteID: vinculos.FornecedorOuClienteID,
+		FornecedorOuClienteNome: vinculos.FornecedorOuClienteNome, CriadoEm: m.agora().UnixMilli(),
 	}
 	if err := m.gravarRecorrente(ctx, e, nil, regra); err != nil {
 		return err
 	}
-	w.Header().Set("Location", raiz+"/lancamentos-recorrentes/"+regra.ID)
+	w.Header().Set("Location", raiz+"/contas-recorrentes/"+regra.ID)
 	return web.JSON(w, http.StatusCreated, deRecorrente(e, regra))
 }
 

@@ -1,6 +1,6 @@
 // Package estoque é o módulo Estoque (no Java: estoque, código ESTOQUE): materiais, locais (depósito, obra,
 // loja, veículo) e o saldo de cada material em cada local, mudado só pelos movimentos (entrada, saída, transferência e
-// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. A v1 não tem ligação com a
+// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. A v1 não tem ligação com o
 // Financeiro (o custo unitário da entrada é só para consulta) nem rotina (o "abaixo do mínimo" é calculado na
 // leitura, como no Java).
 //

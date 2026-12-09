@@ -70,7 +70,7 @@ var (
 //
 // A checagem de acesso da tela (auth.ExigirAcesso) vem depois, por dentro:
 //
-//	rt.Handle("GET /financeiro/lancamentos",
+//	rt.Handle("GET /financeiro/contas",
 //		api.ExigirModulo(l, "FINANCEIRO")(auth.ExigirAcesso("FINANCEIRO_VISUALIZAR")(h)))
 func ExigirModulo(l Licencas, modulo string) web.Middleware {
 	return func(next http.Handler) http.Handler {

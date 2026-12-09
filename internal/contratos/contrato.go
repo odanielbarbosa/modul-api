@@ -119,7 +119,7 @@ type Contrato struct {
 	UltimoReajusteEm string `dynamodbav:"ultimoReajusteEm,omitempty"`
 	// AvisoDeReajusteEnviadoPara é a data-base para a qual o aviso de reajuste já saiu.
 	AvisoDeReajusteEnviadoPara string `dynamodbav:"avisoDeReajusteEnviadoPara,omitempty"`
-	ObraID                     string `dynamodbav:"obraId,omitempty"`
+	CentroDeCustoID            string `dynamodbav:"centroDeCustoId,omitempty"`
 	CriadoEm                   int64  `dynamodbav:"criadoEm"`
 	Versao                     int64  `dynamodbav:"versao"`
 }
@@ -640,7 +640,7 @@ type respostaDoContrato struct {
 	Versao               int64           `json:"versao"`
 	ProximoReajusteEm    Data            `json:"proximoReajusteEm"`
 	UltimoReajusteEm     Data            `json:"ultimoReajusteEm"`
-	ObraID               *string         `json:"obraId"`
+	CentroDeCustoID      *string         `json:"centroDeCustoId"`
 	ReajusteDisponivelEm Data            `json:"reajusteDisponivelEm"`
 }
 
@@ -660,7 +660,7 @@ func deContrato(c Contrato, hoje Data) respostaDoContrato {
 		EmailDeAviso: nulo(c.EmailDeAviso), Observacoes: nulo(c.Observacoes), Situacao: c.situacaoEm(hoje),
 		EncerradoEm: dataGravada(c.EncerradoEm), MotivoDoEncerramento: nulo(c.MotivoEncerramento),
 		CriadoEm: Instante(c.CriadoEm), Versao: c.Versao, ProximoReajusteEm: c.proximoReajusteEm(hoje),
-		UltimoReajusteEm: dataGravada(c.UltimoReajusteEm), ObraID: nulo(c.ObraID),
+		UltimoReajusteEm: dataGravada(c.UltimoReajusteEm), CentroDeCustoID: nulo(c.CentroDeCustoID),
 		ReajusteDisponivelEm: c.reajusteDisponivelEm(hoje),
 	}
 	if c.RenovacaoAutomatica {

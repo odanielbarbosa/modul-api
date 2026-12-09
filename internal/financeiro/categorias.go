@@ -15,7 +15,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// Tipos de lançamento.
+// Tipos de conta.
 const (
 	Receita = "RECEITA"
 	Despesa = "DESPESA"
@@ -23,7 +23,7 @@ const (
 
 const tamanhoMaximoDaCategoria = 100
 
-// Categoria do cadastro da empresa ("Material", "Mão de obra"). O lançamento guarda o id e uma cópia do nome; o
+// Categoria do cadastro da empresa ("Material", "Mão de obra"). A conta guarda o id e uma cópia do nome; o
 // nome é único sem diferenciar maiúsculas. Tipo vazio = serve para receita e despesa.
 type Categoria struct {
 	ID       string `dynamodbav:"id"`
@@ -37,8 +37,8 @@ type Categoria struct {
 func skCategoria(id string) string         { return "CATEGORIA#" + id }
 func skNomeDaCategoria(nome string) string { return "CATNOME#" + chaveDeNome(nome) }
 
-// tipoDeLancamento lê RECEITA ou DESPESA sem diferenciar maiúsculas.
-func tipoDeLancamento(texto string) (string, error) {
+// tipoDeConta lê RECEITA ou DESPESA sem diferenciar maiúsculas.
+func tipoDeConta(texto string) (string, error) {
 	if strings.TrimSpace(texto) == "" {
 		return "", dadosInvalidos("Tipo é obrigatório (RECEITA ou DESPESA).")
 	}
@@ -129,7 +129,7 @@ func (m *Modulo) gravarNovaCategoria(ctx context.Context, e tenant.EmpresaID, c 
 }
 
 // categoriaDaEmpresa é o CatalogoDeCategorias do Java: o nome digitado vira a categoria do cadastro ("material"
-// vira "Material" se ela existe); se não existe, entra no cadastro com o tipo do lançamento.
+// vira "Material" se ela existe); se não existe, entra no cadastro com o tipo da conta.
 func (m *Modulo) categoriaDaEmpresa(ctx context.Context, e tenant.EmpresaID, nome, tipo string) (Categoria, error) {
 	limpo, err := nomeDeCategoria(nome)
 	if err != nil {
@@ -180,7 +180,7 @@ func tipoOpcional(texto string) (string, error) {
 	if strings.TrimSpace(texto) == "" {
 		return "", nil
 	}
-	return tipoDeLancamento(texto)
+	return tipoDeConta(texto)
 }
 
 func (m *Modulo) listarCategorias(w http.ResponseWriter, r *http.Request) error {
@@ -227,11 +227,11 @@ func (m *Modulo) criarCategoria(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusCreated, deCategoria(c))
 }
 
-// Mensagens da fila: um nome mudou e as cópias nos lançamentos, regras e orçamentos precisam acompanhar.
+// Mensagens da fila: um nome mudou e as cópias nas contas, regras e orçamentos precisam acompanhar.
 const (
-	msgCategoriaRenomeada   = "FINANCEIRO.CATEGORIA_RENOMEADA"
-	msgObraRenomeada        = "FINANCEIRO.OBRA_RENOMEADA"
-	msgContraparteRenomeada = "FINANCEIRO.CONTRAPARTE_RENOMEADA"
+	msgCategoriaRenomeada           = "FINANCEIRO.CATEGORIA_RENOMEADA"
+	msgCentroDeCustoRenomeado       = "FINANCEIRO.CENTRO_DE_CUSTO_RENOMEADO"
+	msgFornecedorOuClienteRenomeado = "FINANCEIRO.FORNECEDOR_OU_CLIENTE_RENOMEADO"
 )
 
 // renomeado é o corpo das mensagens de renomear.
@@ -241,8 +241,8 @@ type renomeado struct {
 	Nome      string `json:"nome"`
 }
 
-// editarCategoria troca nome, tipo e se está ativa. Renomear vale para o histórico: a cópia do nome nos
-// lançamentos, regras e orçamentos é trocada pela fila (o Java troca na mesma transação).
+// editarCategoria troca nome, tipo e se está ativa. Renomear vale para o histórico: a cópia do nome nas
+// contas, regras e orçamentos é trocada pela fila (o Java troca na mesma transação).
 func (m *Modulo) editarCategoria(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -333,7 +333,7 @@ func (m *Modulo) conflitoDeVersaoOuNome(ctx context.Context, e tenant.EmpresaID,
 	return doNome
 }
 
-// excluirCategoria só exclui a que nenhum lançamento, regra recorrente ou orçamento usa.
+// excluirCategoria só exclui a que nenhuma conta, regra recorrente ou orçamento usa.
 func (m *Modulo) excluirCategoria(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {

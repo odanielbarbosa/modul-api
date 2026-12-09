@@ -57,7 +57,7 @@ func (a *ambiente) listar(e tenant.EmpresaID, f api.Filtro, pagina, tamanho int,
 }
 
 func registro(e tenant.EmpresaID, quando time.Time, entidade, id string, acao api.Acao, alt map[string]api.Alteracao) api.Registro {
-	return api.DoRequest(context.Background(), e, quando, "gestaofinanceira", entidade, id, acao, alt)
+	return api.DoRequest(context.Background(), e, quando, "financeiro", entidade, id, acao, alt)
 }
 
 func TestGravaLeEOrdenaPeloTempo(t *testing.T) {
@@ -65,13 +65,13 @@ func TestGravaLeEOrdenaPeloTempo(t *testing.T) {
 	e := tenant.DaRotina(uuid.New())
 	base := a.relogio.Agora()
 	a.gravar(
-		registro(e, base, "lancamento", "L1", api.Criou, api.Criacao(map[string]any{"descricao": "Venda", "valor": 10.5})),
-		registro(e, base.Add(time.Minute), "lancamento", "L1", api.Alterou,
+		registro(e, base, "conta", "L1", api.Criou, api.Criacao(map[string]any{"descricao": "Venda", "valor": 10.5})),
+		registro(e, base.Add(time.Minute), "conta", "L1", api.Alterou,
 			api.Diferenca(map[string]any{"descricao": "Venda", "valor": 10.5, "versao": 0},
 				map[string]any{"descricao": "Venda grande", "valor": 10.5, "versao": 1})),
 		registro(e, base.Add(2*time.Minute), "categoria", "C1", api.Excluiu, api.Exclusao(map[string]any{"nome": "Vendas"})),
 		// alteração sem mudança: não grava
-		registro(e, base.Add(3*time.Minute), "lancamento", "L1", api.Alterou, api.Diferenca(
+		registro(e, base.Add(3*time.Minute), "conta", "L1", api.Alterou, api.Diferenca(
 			map[string]any{"descricao": "x", "versao": 1}, map[string]any{"descricao": "x", "versao": 2})),
 	)
 	p := a.listar(e, api.Filtro{}, 0, 20, true)
@@ -118,8 +118,8 @@ func TestFiltros(t *testing.T) {
 		return api.DoRequest(ctx, e, quando, "m", entidade, "1", acao, alt)
 	}
 	ctxBia := contextoDe(t, bia, e.UUID())
-	a.gravar(reg(ctxAna, dia(1), "lancamento", api.Criou), reg(ctxAna, dia(3), "lancamento", api.Alterou),
-		reg(ctxBia, dia(5), "categoria", api.Criou), reg(ctxBia, dia(7), "lancamento", api.Excluiu))
+	a.gravar(reg(ctxAna, dia(1), "conta", api.Criou), reg(ctxAna, dia(3), "conta", api.Alterou),
+		reg(ctxBia, dia(5), "categoria", api.Criou), reg(ctxBia, dia(7), "conta", api.Excluiu))
 
 	casos := []struct {
 		nome  string
@@ -127,11 +127,11 @@ func TestFiltros(t *testing.T) {
 		total int64
 	}{
 		{"usuário", api.Filtro{UsuarioID: ana}, 2},
-		{"entidade", api.Filtro{Entidade: "lancamento"}, 3},
+		{"entidade", api.Filtro{Entidade: "conta"}, 3},
 		{"ação", api.Filtro{Acao: api.Criou}, 2},
 		{"de", api.Filtro{De: dia(3)}, 3},
 		{"até exclusivo", api.Filtro{Ate: dia(5)}, 2},
-		{"período e entidade", api.Filtro{De: dia(2), Ate: dia(8), Entidade: "lancamento"}, 2},
+		{"período e entidade", api.Filtro{De: dia(2), Ate: dia(8), Entidade: "conta"}, 2},
 		{"período invertido", api.Filtro{De: dia(8), Ate: dia(2)}, 0},
 	}
 	for _, c := range casos {
@@ -144,7 +144,7 @@ func TestFiltros(t *testing.T) {
 func TestIsolamentoEntreEmpresas(t *testing.T) {
 	a := montar(t)
 	ea, eb := tenant.DaRotina(uuid.New()), tenant.DaRotina(uuid.New())
-	a.gravar(registro(eb, a.relogio.Agora(), "lancamento", "B1", api.Criou, map[string]api.Alteracao{"x": {Depois: 1}}))
+	a.gravar(registro(eb, a.relogio.Agora(), "conta", "B1", api.Criou, map[string]api.Alteracao{"x": {Depois: 1}}))
 	pb := a.listar(eb, api.Filtro{}, 0, 20, true)
 	if pb.TotalItens != 1 {
 		t.Fatalf("B deve ver o seu: %+v", pb)
@@ -160,8 +160,8 @@ func TestIsolamentoEntreEmpresas(t *testing.T) {
 func TestRetencaoELimpeza(t *testing.T) {
 	a := montar(t)
 	e := tenant.DaRotina(uuid.New())
-	a.gravar(registro(e, a.relogio.Agora(), "lancamento", "L1", api.Criou, map[string]api.Alteracao{"x": {Depois: 1}}),
-		registro(e, a.relogio.Agora().Add(time.Hour), "lancamento", "L2", api.Criou, map[string]api.Alteracao{"x": {Depois: 2}}))
+	a.gravar(registro(e, a.relogio.Agora(), "conta", "L1", api.Criou, map[string]api.Alteracao{"x": {Depois: 1}}),
+		registro(e, a.relogio.Agora().Add(time.Hour), "conta", "L2", api.Criou, map[string]api.Alteracao{"x": {Depois: 2}}))
 	a.relogio.Avancar(Retencao + 30*time.Minute)
 	if p := a.listar(e, api.Filtro{}, 0, 20, true); p.TotalItens != 1 {
 		t.Fatalf("o vencido pelo TTL não aparece: %+v", p)

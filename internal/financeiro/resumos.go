@@ -12,22 +12,22 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// Os totais que as telas mostram ficam em itens de resumo, atualizados com ADD na mesma transação que grava o
-// lançamento (regra 4 da modelagem). A conferência noturna recalcula tudo a partir dos lançamentos e corrige
+// Os totais que as telas mostram ficam em itens de resumo, atualizados com ADD na mesma transação que grava a
+// conta (regra 4 da modelagem). A conferência noturna recalcula tudo a partir das contas e corrige
 // divergências.
 //
-//	RESUMO#OBRA#<obra>                   recebidas, pendentes, pagas e a pagar da obra (o "a obra deu lucro?")
-//	RESUMO#OBRA#<obra>#CAT#<categoria>   despesas da obra por categoria (o orçado × realizado)
-//	RESUMO#CONTRAPARTE#<id>              o que já foi pago/recebido e o que falta com o fornecedor ou cliente
-//	RESUMO#CONTA#<id>                    entradas e saídas de um caixa ou banco (contas_bancarias.go)
+//	RESUMO#CENTRO#<id>                   recebidas, pendentes, pagas e a pagar do centro de custo ("deu lucro?")
+//	RESUMO#CENTRO#<id>#CAT#<categoria>   despesas do centro de custo por categoria (o orçado × realizado)
+//	RESUMO#FORNECEDORCLIENTE#<id>        o que já foi pago/recebido e o que falta com o fornecedor ou cliente
+//	RESUMO#CONTABANCARIA#<id>            entradas e saídas de um caixa ou banco (contas_bancarias.go)
 //
-// Lançamento CANCELADO não entra; projeção de recorrente também não (ainda não é lançamento).
+// Conta CANCELADO não entra; projeção de recorrente também não (ainda não é conta).
 
-func skResumoDaObra(obra string) string { return "RESUMO#OBRA#" + obra }
-func skResumoDaObraPorCategoria(obra, categoria string) string {
-	return "RESUMO#OBRA#" + obra + "#CAT#" + categoria
+func skResumoDoCentroDeCusto(centroDeCusto string) string { return "RESUMO#CENTRO#" + centroDeCusto }
+func skResumoDoCentroDeCustoPorCategoria(centroDeCusto, categoria string) string {
+	return "RESUMO#CENTRO#" + centroDeCusto + "#CAT#" + categoria
 }
-func skResumoDaContraparte(id string) string { return "RESUMO#CONTRAPARTE#" + id }
+func skResumoDoFornecedorOuCliente(id string) string { return "RESUMO#FORNECEDORCLIENTE#" + id }
 
 // Campos dos resumos.
 const (
@@ -40,7 +40,7 @@ const (
 	campoPendente          = "pendente"
 )
 
-// Totais de uma obra ou contraparte (o TotaisDaObra do Java).
+// Totais de um centro de custo ou fornecedor ou cliente (o TotaisDoCentroDeCusto do Java).
 type Totais struct {
 	ReceitasRecebidas Dinheiro `dynamodbav:"receitasRecebidas"`
 	ReceitasPendentes Dinheiro `dynamodbav:"receitasPendentes"`
@@ -53,7 +53,7 @@ type Totais struct {
 func (t Totais) totalReceitas() Dinheiro { return t.ReceitasRecebidas + t.ReceitasPendentes }
 func (t Totais) totalDespesas() Dinheiro { return t.DespesasPagas + t.DespesasPendentes }
 
-// TotalDaCategoria são as despesas de uma obra numa categoria.
+// TotalDaCategoria são as despesas de um centro de custo numa categoria.
 type TotalDaCategoria struct {
 	CategoriaID string   `dynamodbav:"categoriaId"`
 	Pago        Dinheiro `dynamodbav:"pago"`
@@ -69,7 +69,7 @@ func (m *Modulo) totais(ctx context.Context, e tenant.EmpresaID, sk string) (Tot
 }
 
 // deltas acumula, por item de resumo, quanto cada campo muda numa operação. Um mesmo item não pode aparecer duas
-// vezes numa transação, então as mudanças (tirar o lançamento antigo, pôr o novo) somam aqui antes.
+// vezes numa transação, então as mudanças (tirar a conta antiga, pôr a nova) somam aqui antes.
 type deltas map[string]*delta
 
 type delta struct {
@@ -85,8 +85,8 @@ func (d deltas) em(sk string) *delta {
 	return d[sk]
 }
 
-// somar põe (sinal = 1) ou tira (sinal = -1) a contribuição do lançamento dos resumos.
-func (d deltas) somar(l Lancamento, sinal int64) {
+// somar põe (sinal = 1) ou tira (sinal = -1) a contribuição da conta dos resumos.
+func (d deltas) somar(l Conta, sinal int64) {
 	if l.Situacao == Cancelado {
 		return
 	}
@@ -101,12 +101,12 @@ func (d deltas) somar(l Lancamento, sinal int64) {
 	case l.Tipo == Despesa:
 		campo = campoDespesasPendentes
 	}
-	if l.ObraID != "" {
-		x := d.em(skResumoDaObra(l.ObraID))
+	if l.CentroDeCustoID != "" {
+		x := d.em(skResumoDoCentroDeCusto(l.CentroDeCustoID))
 		x.campos[campo] += valor
 		x.campos[campoQuantidade] += sinal
 		if l.Tipo == Despesa {
-			c := d.em(skResumoDaObraPorCategoria(l.ObraID, l.CategoriaID))
+			c := d.em(skResumoDoCentroDeCustoPorCategoria(l.CentroDeCustoID, l.CategoriaID))
 			c.fixos["categoriaId"] = l.CategoriaID
 			if pago {
 				c.campos[campoPago] += valor
@@ -116,14 +116,14 @@ func (d deltas) somar(l Lancamento, sinal int64) {
 			c.campos[campoQuantidade] += sinal
 		}
 	}
-	if l.ContraparteID != "" {
-		x := d.em(skResumoDaContraparte(l.ContraparteID))
+	if l.FornecedorOuClienteID != "" {
+		x := d.em(skResumoDoFornecedorOuCliente(l.FornecedorOuClienteID))
 		x.campos[campo] += valor
 		x.campos[campoQuantidade] += sinal
 	}
 	// a conta paga numa conta bancária entra no saldo dela (receita entra, despesa sai)
 	if pago && l.ContaBancariaID != "" {
-		x := d.em(skResumoDaConta(l.ContaBancariaID))
+		x := d.em(skResumoDaContaBancaria(l.ContaBancariaID))
 		if l.Tipo == Receita {
 			x.campos[campoEntradas] += valor
 		} else {
@@ -185,7 +185,7 @@ func (d deltas) aplicar(m *Modulo, e tenant.EmpresaID, t *transacao) {
 	}
 }
 
-// somarResumos junta as mudanças de um lançamento às da transação (aplicadas uma vez só, no executar).
+// somarResumos junta as mudanças de uma conta às da transação (aplicadas uma vez só, no executar).
 func (t *transacao) somarResumos(e tenant.EmpresaID, d deltas) {
 	if t.resumos == nil {
 		t.resumos = deltas{}

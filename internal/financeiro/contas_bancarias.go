@@ -17,18 +17,18 @@ import (
 )
 
 // Contas bancárias ("Caixa e bancos" na tela): onde o dinheiro da empresa está. O saldo atual é o saldo inicial mais
-// o que entrou e menos o que saiu, e o que entrou e saiu fica no item de resumo RESUMO#CONTA#<id>, somado na mesma
-// transação de cada movimento:
+// o que entrou e menos o que saiu, e o que entrou e saiu fica no item de resumo RESUMO#CONTABANCARIA#<id>, somado na
+// mesma transação de cada movimento:
 //
-//   - a conta a pagar ou a receber marcada como paga numa conta bancária (o lançamento guarda contaBancariaId);
+//   - a conta a pagar ou a receber marcada como paga numa conta bancária (a conta guarda contaBancariaId);
 //   - a transferência entre duas contas bancárias (TRANSF#<id>), que não é receita nem despesa.
 //
-//	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome minúsculo>   a conta e o nome único
-//	SK = RESUMO#CONTA#<id>                                         entradas, saídas e quantidade de movimentos
-//	SK = TRANSF#<id>                                                a transferência
+//	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome minúsculo>   a conta bancária e o nome único
+//	SK = RESUMO#CONTABANCARIA#<id>                                 entradas, saídas e quantidade de movimentos
+//	SK = TRANSF#<id>                                               a transferência
 //
-// O lançamento guarda só o id da conta (a lista de contas é pequena e o front já a tem): renomear não mexe nos
-// lançamentos.
+// A conta a pagar ou a receber guarda só o id da conta bancária (a lista de contas bancárias é pequena e o front já
+// a tem): renomear não mexe nas contas.
 
 // Tipos de conta bancária.
 const (
@@ -64,7 +64,7 @@ type Transferencia struct {
 
 func skContaBancaria(id string) string         { return "CONTABANCARIA#" + id }
 func skNomeDaContaBancaria(nome string) string { return "CONTABANCARIANOME#" + chaveDeNome(nome) }
-func skResumoDaConta(id string) string         { return "RESUMO#CONTA#" + id }
+func skResumoDaContaBancaria(id string) string { return "RESUMO#CONTABANCARIA#" + id }
 func skTransferencia(id string) string         { return "TRANSF#" + id }
 
 // Campos do resumo da conta bancária.
@@ -83,10 +83,10 @@ type SaldoDaConta struct {
 // somarTransferencia põe (sinal = 1) ou tira (sinal = -1) a transferência dos saldos das duas contas.
 func (d deltas) somarTransferencia(t Transferencia, sinal int64) {
 	valor := int64(t.Valor) * sinal
-	o := d.em(skResumoDaConta(t.OrigemID))
+	o := d.em(skResumoDaContaBancaria(t.OrigemID))
 	o.campos[campoSaidas] += valor
 	o.campos[campoQuantidade] += sinal
-	de := d.em(skResumoDaConta(t.DestinoID))
+	de := d.em(skResumoDaContaBancaria(t.DestinoID))
 	de.campos[campoEntradas] += valor
 	de.campos[campoQuantidade] += sinal
 }
@@ -130,7 +130,7 @@ func (m *Modulo) contaBancariaPorNome(ctx context.Context, e tenant.EmpresaID, n
 
 func (m *Modulo) saldoDaConta(ctx context.Context, e tenant.EmpresaID, id string) (SaldoDaConta, error) {
 	var s SaldoDaConta
-	_, err := m.obter(ctx, e, skResumoDaConta(id), &s)
+	_, err := m.obter(ctx, e, skResumoDaContaBancaria(id), &s)
 	return s, err
 }
 
@@ -229,7 +229,7 @@ func (m *Modulo) listarContasBancarias(w http.ResponseWriter, r *http.Request) e
 	if err := attributevalue.UnmarshalListOfMaps(itens, &contas); err != nil {
 		return err
 	}
-	saldos, err := m.doTipo(ctx, e, "RESUMO#CONTA#")
+	saldos, err := m.doTipo(ctx, e, "RESUMO#CONTABANCARIA#")
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func (m *Modulo) listarContasBancarias(w http.ResponseWriter, r *http.Request) e
 		if err := attributevalue.UnmarshalMap(item, &x); err != nil {
 			return err
 		}
-		porConta[strings.TrimPrefix(x.SK, "RESUMO#CONTA#")] = x.SaldoDaConta
+		porConta[strings.TrimPrefix(x.SK, "RESUMO#CONTABANCARIA#")] = x.SaldoDaConta
 	}
 	sort.SliceStable(contas, func(i, j int) bool {
 		if c := compararTexto(contas[i].Nome, contas[j].Nome); c != 0 {
@@ -414,7 +414,7 @@ func (m *Modulo) excluirContaBancaria(w http.ResponseWriter, r *http.Request) er
 	t.excluir(m.chave(e, skContaBancaria(id)), "")
 	t.excluir(m.chave(e, skNomeDaContaBancaria(c.Nome)), "")
 	// o resumo só some se continuar sem movimentos (um pagamento pode ter chegado no meio)
-	t.excluir(m.chave(e, skResumoDaConta(id)), "attribute_not_exists(PK) OR quantidade = :zero")
+	t.excluir(m.chave(e, skResumoDaContaBancaria(id)), "attribute_not_exists(PK) OR quantidade = :zero")
 	t.itens[len(t.itens)-1].Delete.ExpressionAttributeValues = map[string]types.AttributeValue{":zero": n(0)}
 	if err := m.auditar(ctx, t, e, entContaBancaria, id, camposDaContaBancaria(c), nil); err != nil {
 		return err

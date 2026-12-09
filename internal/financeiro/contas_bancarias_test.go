@@ -105,19 +105,19 @@ func TestPagarNumaContaBancariaMexeNoSaldo(t *testing.T) {
 	receita := a.lancar(a.a, `{"tipo":"RECEITA","valor":2000,"descricao":"Medição","categoria":"Medição","dataVencimento":"2026-12-10"}`)
 	sem := a.lancar(a.a, `{"tipo":"DESPESA","valor":5,"descricao":"Café","categoria":"Outros","dataVencimento":"2026-12-10"}`)
 
-	rec := a.ok(200, a.a, "POST", "/lancamentos/"+despesa.ID+"/pagar", `{"contaBancariaId":"`+banco.ID+`"}`, nil)
+	rec := a.ok(200, a.a, "POST", "/contas/"+despesa.ID+"/pagar", `{"contaBancariaId":"`+banco.ID+`"}`, nil)
 	if !strings.Contains(rec.Body.String(), `"contaBancariaId":"`+banco.ID+`"`) {
 		t.Fatalf("pagar: %s", rec.Body.String())
 	}
-	a.ok(200, a.a, "POST", "/lancamentos/"+receita.ID+"/pagar", `{"dataPagamento":"2026-12-06","contaBancariaId":"`+banco.ID+`"}`, nil)
-	a.ok(200, a.a, "POST", "/lancamentos/"+sem.ID+"/pagar", "", nil) // sem conta: não mexe em saldo
+	a.ok(200, a.a, "POST", "/contas/"+receita.ID+"/pagar", `{"dataPagamento":"2026-12-06","contaBancariaId":"`+banco.ID+`"}`, nil)
+	a.ok(200, a.a, "POST", "/contas/"+sem.ID+"/pagar", "", nil) // sem conta: não mexe em saldo
 
 	c := a.conta(a.a, banco.ID)
 	if c.Entradas != 2000 || c.Saidas != 300 || c.SaldoAtual != 2700 || c.Movimentos != 2 {
 		t.Fatalf("saldo: %+v", c)
 	}
 	// filtro da lista de contas pelo caixa ou banco
-	rec = a.ok(200, a.a, "GET", "/lancamentos?contaBancariaId="+banco.ID, "", nil)
+	rec = a.ok(200, a.a, "GET", "/contas?contaBancariaId="+banco.ID, "", nil)
 	if strings.Count(rec.Body.String(), `"contaBancariaId":"`+banco.ID+`"`) != 2 || strings.Contains(rec.Body.String(), "Café") {
 		t.Fatalf("filtro: %s", rec.Body.String())
 	}
@@ -127,12 +127,12 @@ func TestPagarNumaContaBancariaMexeNoSaldo(t *testing.T) {
 	// conta de outra empresa, inexistente ou inativa: recusa sem pagar
 	outro := a.lancar(a.a, `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"Outros","dataVencimento":"2026-12-10"}`)
 	daB := a.criarConta(a.b, `{"nome":"Banco B"}`)
-	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+daB.ID+`"}`)
+	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/contas/"+outro.ID+"/pagar", `{"contaBancariaId":"`+daB.ID+`"}`)
 	inativa := a.criarConta(a.a, `{"nome":"Velha"}`)
 	a.ok(200, a.a, "PUT", "/contas-bancarias/"+inativa.ID, `{"nome":"Velha","ativa":false,"versao":0}`, nil)
-	a.erro(422, "FINANCEIRO.CONTA_BANCARIA_INATIVA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+inativa.ID+`"}`)
-	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"x"}`)
-	rec = a.ok(200, a.a, "GET", "/lancamentos?situacao=PENDENTE", "", nil)
+	a.erro(422, "FINANCEIRO.CONTA_BANCARIA_INATIVA", a.a, "POST", "/contas/"+outro.ID+"/pagar", `{"contaBancariaId":"`+inativa.ID+`"}`)
+	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "POST", "/contas/"+outro.ID+"/pagar", `{"contaBancariaId":"x"}`)
+	rec = a.ok(200, a.a, "GET", "/contas?situacao=PENDENTE", "", nil)
 	if !strings.Contains(rec.Body.String(), outro.ID) {
 		t.Fatalf("a conta recusada continua pendente: %s", rec.Body.String())
 	}
@@ -195,7 +195,7 @@ func TestConferenciaDosSaldosDasContas(t *testing.T) {
 	banco := a.criarConta(a.a, `{"nome":"Banco","saldoInicial":100}`)
 	caixa := a.criarConta(a.a, `{"nome":"Caixa"}`)
 	l := a.lancar(a.a, `{"tipo":"DESPESA","valor":30,"descricao":"x","categoria":"c","dataVencimento":"2026-12-10"}`)
-	a.ok(200, a.a, "POST", "/lancamentos/"+l.ID+"/pagar", `{"contaBancariaId":"`+banco.ID+`"}`, nil)
+	a.ok(200, a.a, "POST", "/contas/"+l.ID+"/pagar", `{"contaBancariaId":"`+banco.ID+`"}`, nil)
 	a.ok(201, a.a, "POST", "/transferencias", `{"origemId":"`+banco.ID+`","destinoId":"`+caixa.ID+`","valor":20}`, nil)
 	ctx := context.Background()
 	if n, err := a.m.ConferirResumos(ctx); err != nil || n != 0 {
@@ -203,7 +203,7 @@ func TestConferenciaDosSaldosDasContas(t *testing.T) {
 	}
 	e := tenant.DaRotina(a.empresaA)
 	_, err := a.m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
-		TableName: aws.String(a.m.tabela), Key: a.m.chave(e, skResumoDaConta(banco.ID)),
+		TableName: aws.String(a.m.tabela), Key: a.m.chave(e, skResumoDaContaBancaria(banco.ID)),
 		UpdateExpression:          aws.String("SET saidas = :v"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":v": n(1)},
 	})

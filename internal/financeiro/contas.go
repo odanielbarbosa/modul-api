@@ -17,36 +17,36 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// Situações do lançamento.
+// Situações da conta.
 const (
 	Pendente  = "PENDENTE"
 	Pago      = "PAGO"
 	Cancelado = "CANCELADO"
 )
 
-// Lancamento é uma conta a pagar ou a receber. Guarda o id e uma cópia do nome da categoria, da obra e da
-// contraparte (a lista mostra os nomes sem buscar nada); renomear troca as cópias pela fila.
-type Lancamento struct {
-	ID                 string   `dynamodbav:"id"`
-	Numero             int64    `dynamodbav:"numero"`
-	Tipo               string   `dynamodbav:"tipo"`
-	Valor              Dinheiro `dynamodbav:"valor"`
-	Descricao          string   `dynamodbav:"descricao"`
-	CategoriaID        string   `dynamodbav:"categoriaId"`
-	Categoria          string   `dynamodbav:"categoria"`
-	Situacao           string   `dynamodbav:"situacao"`
-	DataVencimento     string   `dynamodbav:"dataVencimento"`
-	DataPagamento      string   `dynamodbav:"dataPagamento,omitempty"`
-	CriadoEm           int64    `dynamodbav:"criadoEm"`
-	RecorrenteID       string   `dynamodbav:"recorrenteId,omitempty"`
-	ObraID             string   `dynamodbav:"obraId,omitempty"`
-	ObraNome           string   `dynamodbav:"obraNome,omitempty"`
-	ContraparteID      string   `dynamodbav:"contraparteId,omitempty"`
-	ContraparteNome    string   `dynamodbav:"contraparteNome,omitempty"`
-	ParcelamentoID     string   `dynamodbav:"parcelamentoId,omitempty"`
-	Parcela            int      `dynamodbav:"parcela,omitempty"`
-	Parcelas           int      `dynamodbav:"parcelas,omitempty"`
-	QuantidadeDeAnexos int64    `dynamodbav:"quantidadeDeAnexos"`
+// Conta é uma conta a pagar ou a receber. Guarda o id e uma cópia do nome da categoria, do centro de custo e do
+// fornecedor ou cliente (a lista mostra os nomes sem buscar nada); renomear troca as cópias pela fila.
+type Conta struct {
+	ID                      string   `dynamodbav:"id"`
+	Numero                  int64    `dynamodbav:"numero"`
+	Tipo                    string   `dynamodbav:"tipo"`
+	Valor                   Dinheiro `dynamodbav:"valor"`
+	Descricao               string   `dynamodbav:"descricao"`
+	CategoriaID             string   `dynamodbav:"categoriaId"`
+	Categoria               string   `dynamodbav:"categoria"`
+	Situacao                string   `dynamodbav:"situacao"`
+	DataVencimento          string   `dynamodbav:"dataVencimento"`
+	DataPagamento           string   `dynamodbav:"dataPagamento,omitempty"`
+	CriadoEm                int64    `dynamodbav:"criadoEm"`
+	RecorrenteID            string   `dynamodbav:"recorrenteId,omitempty"`
+	CentroDeCustoID         string   `dynamodbav:"centroDeCustoId,omitempty"`
+	CentroDeCustoNome       string   `dynamodbav:"centroDeCustoNome,omitempty"`
+	FornecedorOuClienteID   string   `dynamodbav:"fornecedorOuClienteId,omitempty"`
+	FornecedorOuClienteNome string   `dynamodbav:"fornecedorOuClienteNome,omitempty"`
+	ParcelamentoID          string   `dynamodbav:"parcelamentoId,omitempty"`
+	Parcela                 int      `dynamodbav:"parcela,omitempty"`
+	Parcelas                int      `dynamodbav:"parcelas,omitempty"`
+	QuantidadeDeAnexos      int64    `dynamodbav:"quantidadeDeAnexos"`
 	// ContratoID é o contrato (Contratos) que gerou a conta; vazio = lançada à mão.
 	ContratoID string `dynamodbav:"contratoId,omitempty"`
 	// ContaBancariaID é o caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro, informado ao
@@ -58,24 +58,24 @@ type Lancamento struct {
 	projetada bool
 }
 
-func skLancamento(vencimento, id string) string { return "LANC#" + vencimento + "#" + id }
-func skPonteiro(id string) string               { return "LANCID#" + id }
-func skParcelamento(id string) string           { return "PARCELAMENTO#" + id }
+func skConta(vencimento, id string) string { return "CONTA#" + vencimento + "#" + id }
+func skPonteiro(id string) string          { return "CONTAID#" + id }
+func skParcelamento(id string) string      { return "PARCELAMENTO#" + id }
 
-const skSequencia = "SEQ#LANC"
+const skSequencia = "SEQ#CONTA"
 
 func pkPendentes(e tenant.EmpresaID) string { return dynamo.DaEmpresa(e, "PENDENTE") }
 
-// ponteiro diz onde está o lançamento (a SK tem o vencimento, que o front não manda).
+// ponteiro diz onde está a conta (a SK tem o vencimento, que o front não manda).
 type ponteiro struct {
 	Onde string `dynamodbav:"onde"`
 }
 
-func erroLancamentoNaoEncontrado(id string) error {
-	return naoEncontrado("LANCAMENTO_NAO_ENCONTRADO", "Lançamento não encontrado: "+id)
+func erroContaNaoEncontrada(id string) error {
+	return naoEncontrado("CONTA_NAO_ENCONTRADA", "Lançamento não encontrado: "+id)
 }
 
-func situacaoDoLancamento(texto string) (string, error) {
+func situacaoDaConta(texto string) (string, error) {
 	switch t := strings.ToUpper(strings.TrimSpace(texto)); t {
 	case Pendente, Pago, Cancelado:
 		return t, nil
@@ -109,30 +109,30 @@ func (i *idJSON) texto() string {
 // ---------------------------------------------------------------------------------------------------------------
 // Store
 
-func (m *Modulo) lancamento(ctx context.Context, e tenant.EmpresaID, id string) (Lancamento, bool, error) {
+func (m *Modulo) conta(ctx context.Context, e tenant.EmpresaID, id string) (Conta, bool, error) {
 	var p ponteiro
 	ok, err := m.obter(ctx, e, skPonteiro(id), &p)
 	if err != nil || !ok {
-		return Lancamento{}, false, err
+		return Conta{}, false, err
 	}
-	var l Lancamento
+	var l Conta
 	ok, err = m.obter(ctx, e, p.Onde, &l)
 	return l, ok, err
 }
 
-// indicesDoLancamento são os atributos dos GSIs: obra (1), contraparte (2), pendentes por vencimento (3, só os
-// PENDENTE) e categoria (4). Atributo vazio não é gravado (índice esparso).
-func indicesDoLancamento(e tenant.EmpresaID, sk string, l Lancamento) map[string]string {
+// indicesDaConta são os atributos dos GSIs: centro de custo (1), fornecedor ou cliente (2), pendentes por vencimento
+// (3, só os PENDENTE) e categoria (4). Atributo vazio não é gravado (índice esparso).
+func indicesDaConta(e tenant.EmpresaID, sk string, l Conta) map[string]string {
 	x := map[string]string{}
 	por := func(i int, pk, skDoIndice string) {
 		_, a, b := dynamo.Indice(i)
 		x[a], x[b] = pk, skDoIndice
 	}
-	if l.ObraID != "" {
-		por(1, pkPorObra(e, l.ObraID), sk)
+	if l.CentroDeCustoID != "" {
+		por(1, pkPorCentroDeCusto(e, l.CentroDeCustoID), sk)
 	}
-	if l.ContraparteID != "" {
-		por(2, pkPorContraparte(e, l.ContraparteID), sk)
+	if l.FornecedorOuClienteID != "" {
+		por(2, pkPorFornecedorOuCliente(e, l.FornecedorOuClienteID), sk)
 	}
 	if l.Situacao == Pendente {
 		por(3, pkPendentes(e), l.DataVencimento+"#"+fmt.Sprintf("%012d", l.Numero)+"#"+l.ID)
@@ -141,11 +141,12 @@ func indicesDoLancamento(e tenant.EmpresaID, sk string, l Lancamento) map[string
 	return x
 }
 
-// trocarLancamento põe na transação a gravação do lançamento (novo, ou o atual virando o novo), o ponteiro, os
-// totais dos resumos e o registro da trilha de auditoria (CRIOU ou ALTEROU). A condição sobre o atual inclui a quantidade de anexos, que muda sem subir a versão.
-func (m *Modulo) trocarLancamento(ctx context.Context, t *transacao, e tenant.EmpresaID, atual *Lancamento, novo Lancamento) error {
-	sk := skLancamento(novo.DataVencimento, novo.ID)
-	item, err := m.item(e, sk, novo, indicesDoLancamento(e, sk, novo))
+// trocarConta põe na transação a gravação da conta (nova, ou a atual virando a nova), o ponteiro, os totais dos resumos
+// e o registro da trilha de auditoria (CRIOU ou ALTEROU). A condição sobre o atual inclui a quantidade de anexos, que
+// muda sem subir a versão.
+func (m *Modulo) trocarConta(ctx context.Context, t *transacao, e tenant.EmpresaID, atual *Conta, novo Conta) error {
+	sk := skConta(novo.DataVencimento, novo.ID)
+	item, err := m.item(e, sk, novo, indicesDaConta(e, sk, novo))
 	if err != nil {
 		return err
 	}
@@ -161,7 +162,7 @@ func (m *Modulo) trocarLancamento(ctx context.Context, t *transacao, e tenant.Em
 		d.somar(*atual, -1)
 		cond := "versao = :versaoLida AND quantidadeDeAnexos = :anexosLidos"
 		valores := map[string]types.AttributeValue{":versaoLida": n(atual.Versao), ":anexosLidos": n(atual.QuantidadeDeAnexos)}
-		skAtual := skLancamento(atual.DataVencimento, atual.ID)
+		skAtual := skConta(atual.DataVencimento, atual.ID)
 		if skAtual == sk {
 			t.gravar(item, cond, valores)
 		} else {
@@ -178,9 +179,9 @@ func (m *Modulo) trocarLancamento(ctx context.Context, t *transacao, e tenant.Em
 	t.somarResumos(e, d)
 	var antes campos
 	if atual != nil {
-		antes = camposDoLancamento(*atual)
+		antes = camposDaConta(*atual)
 	}
-	return m.auditar(ctx, t, e, entLancamento, novo.ID, antes, camposDoLancamento(novo))
+	return m.auditar(ctx, t, e, entConta, novo.ID, antes, camposDaConta(novo))
 }
 
 type sequencia struct {
@@ -207,8 +208,8 @@ func (m *Modulo) numerar(ctx context.Context, e tenant.EmpresaID, t *transacao, 
 
 const tentativas = 5
 
-// gravarNovos grava lançamentos novos com números em sequência, tentando de novo se outro pegou o número.
-func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []Lancamento, extra func(*transacao) error) error {
+// gravarNovos grava contas novas com números em sequência, tentando de novo se outro pegou o número.
+func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []Conta, extra func(*transacao) error) error {
 	for tentativa := 1; ; tentativa++ {
 		t := m.novaTransacao()
 		primeiro, err := m.numerar(ctx, e, t, int64(len(novos)))
@@ -217,7 +218,7 @@ func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []La
 		}
 		for i := range novos {
 			novos[i].Numero = primeiro + int64(i)
-			if err := m.trocarLancamento(ctx, t, e, nil, novos[i]); err != nil {
+			if err := m.trocarConta(ctx, t, e, nil, novos[i]); err != nil {
 				return err
 			}
 		}
@@ -234,17 +235,17 @@ func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []La
 	}
 }
 
-// alterarLancamento lê, muda e grava um lançamento. Se outra gravação chegou no meio, lê de novo e reaplica a
+// alterarConta lê, muda e grava uma conta. Se outra gravação chegou no meio, lê de novo e reaplica a
 // mudança (que confere de novo a versão informada e a situação); sem gravar = devolve o lido.
-func (m *Modulo) alterarLancamento(ctx context.Context, e tenant.EmpresaID, id string,
-	mudar func(atual Lancamento) (Lancamento, bool, error)) (Lancamento, error) {
+func (m *Modulo) alterarConta(ctx context.Context, e tenant.EmpresaID, id string,
+	mudar func(atual Conta) (Conta, bool, error)) (Conta, error) {
 	for tentativa := 1; ; tentativa++ {
-		atual, ok, err := m.lancamento(ctx, e, id)
+		atual, ok, err := m.conta(ctx, e, id)
 		if err != nil {
-			return Lancamento{}, err
+			return Conta{}, err
 		}
 		if !ok {
-			return Lancamento{}, erroLancamentoNaoEncontrado(id)
+			return Conta{}, erroContaNaoEncontrada(id)
 		}
 		novo, gravar, err := mudar(atual)
 		if err != nil || !gravar {
@@ -252,15 +253,15 @@ func (m *Modulo) alterarLancamento(ctx context.Context, e tenant.EmpresaID, id s
 		}
 		novo.Versao = atual.Versao + 1
 		t := m.novaTransacao()
-		if err := m.trocarLancamento(ctx, t, e, &atual, novo); err != nil {
-			return Lancamento{}, err
+		if err := m.trocarConta(ctx, t, e, &atual, novo); err != nil {
+			return Conta{}, err
 		}
 		err = m.executar(ctx, t)
 		if dynamo.CondicaoFalhou(err) {
 			if tentativa < tentativas {
 				continue
 			}
-			return Lancamento{}, erros.VersaoDesatualizada
+			return Conta{}, erros.VersaoDesatualizada
 		}
 		return novo, err
 	}
@@ -269,28 +270,28 @@ func (m *Modulo) alterarLancamento(ctx context.Context, e tenant.EmpresaID, id s
 // ---------------------------------------------------------------------------------------------------------------
 // Vínculos
 
-// vinculos confere a obra e a contraparte informadas (404 se não são da empresa) e copia os nomes.
-func (m *Modulo) vincular(ctx context.Context, e tenant.EmpresaID, l *Lancamento, obraID, contraparteID string) error {
-	l.ObraID, l.ObraNome, l.ContraparteID, l.ContraparteNome = "", "", "", ""
-	if obraID != "" {
-		o, ok, err := m.obra(ctx, e, obraID)
+// vinculos confere o centro de custo e o fornecedor ou cliente informados (404 se não são da empresa) e copia os nomes.
+func (m *Modulo) vincular(ctx context.Context, e tenant.EmpresaID, l *Conta, centroDeCustoID, fornecedorOuClienteID string) error {
+	l.CentroDeCustoID, l.CentroDeCustoNome, l.FornecedorOuClienteID, l.FornecedorOuClienteNome = "", "", "", ""
+	if centroDeCustoID != "" {
+		o, ok, err := m.centroDeCusto(ctx, e, centroDeCustoID)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return erroObraNaoEncontrada(obraID)
+			return erroCentroDeCustoNaoEncontrado(centroDeCustoID)
 		}
-		l.ObraID, l.ObraNome = o.ID, o.Nome
+		l.CentroDeCustoID, l.CentroDeCustoNome = o.ID, o.Nome
 	}
-	if contraparteID != "" {
-		c, ok, err := m.contraparte(ctx, e, contraparteID)
+	if fornecedorOuClienteID != "" {
+		c, ok, err := m.fornecedorOuCliente(ctx, e, fornecedorOuClienteID)
 		if err != nil {
 			return err
 		}
 		if !ok {
-			return erroContraparteNaoEncontrada(contraparteID)
+			return erroFornecedorOuClienteNaoEncontrado(fornecedorOuClienteID)
 		}
-		l.ContraparteID, l.ContraparteNome = c.ID, c.Nome
+		l.FornecedorOuClienteID, l.FornecedorOuClienteNome = c.ID, c.Nome
 	}
 	return nil
 }
@@ -308,38 +309,38 @@ func valorPositivo(v valorInformado) error {
 // ---------------------------------------------------------------------------------------------------------------
 // HTTP
 
-type respostaDoLancamento struct {
-	ID                 string   `json:"id"`
-	Numero             *int64   `json:"numero"`
-	EmpresaID          string   `json:"empresaId"`
-	Tipo               string   `json:"tipo"`
-	Valor              Dinheiro `json:"valor"`
-	Descricao          string   `json:"descricao"`
-	Categoria          string   `json:"categoria"`
-	Situacao           string   `json:"situacao"`
-	DataVencimento     Data     `json:"dataVencimento"`
-	DataPagamento      Data     `json:"dataPagamento"`
-	CriadoEm           Instante `json:"criadoEm"`
-	Recorrente         bool     `json:"recorrente"`
-	Versao             *int64   `json:"versao"`
-	ObraID             *string  `json:"obraId"`
-	ObraNome           *string  `json:"obraNome"`
-	ContraparteID      *string  `json:"contraparteId"`
-	ContraparteNome    *string  `json:"contraparteNome"`
-	ParcelamentoID     *string  `json:"parcelamentoId"`
-	Parcela            *int     `json:"parcela"`
-	Parcelas           *int     `json:"parcelas"`
-	QuantidadeDeAnexos int64    `json:"quantidadeDeAnexos"`
-	ContratoID         *string  `json:"contratoId"`
-	ContaBancariaID    *string  `json:"contaBancariaId"`
+type respostaDaConta struct {
+	ID                      string   `json:"id"`
+	Numero                  *int64   `json:"numero"`
+	EmpresaID               string   `json:"empresaId"`
+	Tipo                    string   `json:"tipo"`
+	Valor                   Dinheiro `json:"valor"`
+	Descricao               string   `json:"descricao"`
+	Categoria               string   `json:"categoria"`
+	Situacao                string   `json:"situacao"`
+	DataVencimento          Data     `json:"dataVencimento"`
+	DataPagamento           Data     `json:"dataPagamento"`
+	CriadoEm                Instante `json:"criadoEm"`
+	Recorrente              bool     `json:"recorrente"`
+	Versao                  *int64   `json:"versao"`
+	CentroDeCustoID         *string  `json:"centroDeCustoId"`
+	CentroDeCustoNome       *string  `json:"centroDeCustoNome"`
+	FornecedorOuClienteID   *string  `json:"fornecedorOuClienteId"`
+	FornecedorOuClienteNome *string  `json:"fornecedorOuClienteNome"`
+	ParcelamentoID          *string  `json:"parcelamentoId"`
+	Parcela                 *int     `json:"parcela"`
+	Parcelas                *int     `json:"parcelas"`
+	QuantidadeDeAnexos      int64    `json:"quantidadeDeAnexos"`
+	ContratoID              *string  `json:"contratoId"`
+	ContaBancariaID         *string  `json:"contaBancariaId"`
 }
 
-func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
-	r := respostaDoLancamento{
+func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
+	r := respostaDaConta{
 		ID: l.ID, EmpresaID: e.String(), Tipo: l.Tipo, Valor: l.Valor, Descricao: l.Descricao, Categoria: l.Categoria,
 		Situacao: l.Situacao, DataVencimento: dataGravada(l.DataVencimento), DataPagamento: dataGravada(l.DataPagamento),
-		CriadoEm: Instante(l.CriadoEm), Recorrente: l.projetada, ObraID: nulo(l.ObraID), ObraNome: nulo(l.ObraNome),
-		ContraparteID: nulo(l.ContraparteID), ContraparteNome: nulo(l.ContraparteNome),
+		CriadoEm: Instante(l.CriadoEm), Recorrente: l.projetada, CentroDeCustoID: nulo(l.CentroDeCustoID), CentroDeCustoNome: nulo(l.CentroDeCustoNome),
+		FornecedorOuClienteID: nulo(l.FornecedorOuClienteID), FornecedorOuClienteNome: nulo(l.FornecedorOuClienteNome),
 		ParcelamentoID: nulo(l.ParcelamentoID), QuantidadeDeAnexos: l.QuantidadeDeAnexos,
 		ContratoID: nulo(l.ContratoID), ContaBancariaID: nulo(l.ContaBancariaID),
 	}
@@ -356,19 +357,19 @@ func deLancamento(e tenant.EmpresaID, l Lancamento) respostaDoLancamento {
 	return r
 }
 
-// pedidoDeLancamento é o RegistrarLancamentoCommand (as mensagens próprias dele).
-type pedidoDeLancamento struct {
-	Tipo           string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
-	Valor          valorInformado `json:"valor"`
-	Descricao      string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
-	Categoria      string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
-	DataVencimento Data           `json:"dataVencimento"`
-	RecorrenteID   *idJSON        `json:"recorrenteId"`
-	ObraID         *idJSON        `json:"obraId"`
-	ContraparteID  *idJSON        `json:"contraparteId"`
+// pedidoDeConta é o RegistrarContaCommand (as mensagens próprias dele).
+type pedidoDeConta struct {
+	Tipo                  string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
+	Valor                 valorInformado `json:"valor"`
+	Descricao             string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
+	Categoria             string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
+	DataVencimento        Data           `json:"dataVencimento"`
+	RecorrenteID          *idJSON        `json:"recorrenteId"`
+	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
 }
 
-func (p *pedidoDeLancamento) camposManuais() []erros.CampoInvalido {
+func (p *pedidoDeConta) camposManuais() []erros.CampoInvalido {
 	campos := regrasDoValor{campo: "valor", obrigatorio: true, positivo: true, msgNulo: "valor é obrigatório",
 		msgSinal: "valor deve ser maior que zero"}.conferir(p.Valor)
 	if p.DataVencimento.Zero() {
@@ -377,25 +378,25 @@ func (p *pedidoDeLancamento) camposManuais() []erros.CampoInvalido {
 	return campos
 }
 
-// registrarLancamento é o lançamento avulso, ou a efetivação de uma ocorrência de recorrente (recorrenteId; sem
-// obra e contraparte, herda as da regra).
-func (m *Modulo) registrarLancamento(w http.ResponseWriter, r *http.Request) error {
-	var p pedidoDeLancamento
+// registrarConta é a conta avulsa, ou a efetivação de uma ocorrência de recorrente (recorrenteId; sem
+// centro de custo e fornecedor ou cliente, herda as da regra).
+func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
+	var p pedidoDeConta
 	if err := lerCorpo(r, &p, false, p.camposManuais); err != nil {
 		return err
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	tipo, err := tipoDeLancamento(p.Tipo)
+	tipo, err := tipoDeConta(p.Tipo)
 	if err != nil {
 		return err
 	}
 	if _, err := nomeDeCategoria(p.Categoria); err != nil {
 		return err
 	}
-	l := Lancamento{ID: uuid.NewString(), Tipo: tipo, Valor: p.Valor.centavos, Descricao: strings.TrimSpace(p.Descricao),
+	l := Conta{ID: uuid.NewString(), Tipo: tipo, Valor: p.Valor.centavos, Descricao: strings.TrimSpace(p.Descricao),
 		Situacao: Pendente, DataVencimento: p.DataVencimento.String(), CriadoEm: m.agora().UnixMilli()}
-	if err := m.vincular(ctx, e, &l, p.ObraID.texto(), p.ContraparteID.texto()); err != nil {
+	if err := m.vincular(ctx, e, &l, p.CentroDeCustoID.texto(), p.FornecedorOuClienteID.texto()); err != nil {
 		return err
 	}
 	if id := p.RecorrenteID.texto(); id != "" {
@@ -407,11 +408,11 @@ func (m *Modulo) registrarLancamento(w http.ResponseWriter, r *http.Request) err
 			return erroRecorrenteNaoEncontrado(id)
 		}
 		l.RecorrenteID = id
-		if l.ObraID == "" {
-			l.ObraID, l.ObraNome = regra.ObraID, regra.ObraNome
+		if l.CentroDeCustoID == "" {
+			l.CentroDeCustoID, l.CentroDeCustoNome = regra.CentroDeCustoID, regra.CentroDeCustoNome
 		}
-		if l.ContraparteID == "" {
-			l.ContraparteID, l.ContraparteNome = regra.ContraparteID, regra.ContraparteNome
+		if l.FornecedorOuClienteID == "" {
+			l.FornecedorOuClienteID, l.FornecedorOuClienteNome = regra.FornecedorOuClienteID, regra.FornecedorOuClienteNome
 		}
 	}
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)
@@ -422,24 +423,24 @@ func (m *Modulo) registrarLancamento(w http.ResponseWriter, r *http.Request) err
 	if err := valorPositivo(p.Valor); err != nil {
 		return err
 	}
-	novos := []Lancamento{l}
+	novos := []Conta{l}
 	if err := m.gravarNovos(ctx, e, novos, nil); err != nil {
 		return err
 	}
-	w.Header().Set("Location", raiz+"/lancamentos/"+l.ID)
-	return web.JSON(w, http.StatusCreated, deLancamento(e, novos[0]))
+	w.Header().Set("Location", raiz+"/contas/"+l.ID)
+	return web.JSON(w, http.StatusCreated, deConta(e, novos[0]))
 }
 
-// pedidoDeEdicao é o EditarLancamentoCommand (sem mensagens próprias: as padrão do Bean Validation).
+// pedidoDeEdicao é o EditarContaCommand (sem mensagens próprias: as padrão do Bean Validation).
 type pedidoDeEdicao struct {
-	Tipo           string         `json:"tipo" validate:"naovazio"`
-	Valor          valorInformado `json:"valor"`
-	Descricao      string         `json:"descricao" validate:"naovazio"`
-	Categoria      string         `json:"categoria" validate:"naovazio"`
-	DataVencimento Data           `json:"dataVencimento"`
-	Versao         *int64         `json:"versao"`
-	ObraID         *idJSON        `json:"obraId"`
-	ContraparteID  *idJSON        `json:"contraparteId"`
+	Tipo                  string         `json:"tipo" validate:"naovazio"`
+	Valor                 valorInformado `json:"valor"`
+	Descricao             string         `json:"descricao" validate:"naovazio"`
+	Categoria             string         `json:"categoria" validate:"naovazio"`
+	DataVencimento        Data           `json:"dataVencimento"`
+	Versao                *int64         `json:"versao"`
+	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
 }
 
 func (p *pedidoDeEdicao) camposManuais() []erros.CampoInvalido {
@@ -451,7 +452,7 @@ func (p *pedidoDeEdicao) camposManuais() []erros.CampoInvalido {
 	return campos
 }
 
-func (m *Modulo) editarLancamento(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
@@ -462,11 +463,11 @@ func (m *Modulo) editarLancamento(w http.ResponseWriter, r *http.Request) error 
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	l, err := m.alterarLancamento(ctx, e, id, func(atual Lancamento) (Lancamento, bool, error) {
+	l, err := m.alterarConta(ctx, e, id, func(atual Conta) (Conta, bool, error) {
 		if err := exigirVersao(p.Versao, atual.Versao); err != nil {
 			return atual, false, err
 		}
-		tipo, err := tipoDeLancamento(p.Tipo)
+		tipo, err := tipoDeConta(p.Tipo)
 		if err != nil {
 			return atual, false, err
 		}
@@ -478,11 +479,11 @@ func (m *Modulo) editarLancamento(w http.ResponseWriter, r *http.Request) error 
 			return atual, false, err
 		}
 		novo := atual
-		if err := m.vincular(ctx, e, &novo, p.ObraID.texto(), p.ContraparteID.texto()); err != nil {
+		if err := m.vincular(ctx, e, &novo, p.CentroDeCustoID.texto(), p.FornecedorOuClienteID.texto()); err != nil {
 			return atual, false, err
 		}
 		if atual.Situacao != Pendente {
-			return atual, false, regra("LANCAMENTO_NAO_PENDENTE", "Só é possível editar um lançamento PENDENTE.")
+			return atual, false, regra("CONTA_NAO_PENDENTE", "Só é possível editar um lançamento PENDENTE.")
 		}
 		if err := valorPositivo(p.Valor); err != nil {
 			return atual, false, err
@@ -495,7 +496,7 @@ func (m *Modulo) editarLancamento(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deLancamento(e, l))
+	return web.JSON(w, http.StatusOK, deConta(e, l))
 }
 
 type pedidoDePagamento struct {
@@ -503,9 +504,9 @@ type pedidoDePagamento struct {
 	ContaBancariaID *idJSON `json:"contaBancariaId"`
 }
 
-// pagarLancamento marca como PAGO; sem corpo ou sem data, pago hoje (no fuso de São Paulo). Com contaBancariaId, o
+// pagarConta marca como PAGO; sem corpo ou sem data, pago hoje (no fuso de São Paulo). Com contaBancariaId, o
 // valor entra no saldo do caixa ou banco (receita) ou sai dele (despesa).
-func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
@@ -525,12 +526,12 @@ func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	l, err := m.alterarLancamento(r.Context(), e, id, func(atual Lancamento) (Lancamento, bool, error) {
+	l, err := m.alterarConta(r.Context(), e, id, func(atual Conta) (Conta, bool, error) {
 		switch atual.Situacao {
 		case Cancelado:
-			return atual, false, regra("LANCAMENTO_CANCELADO", "Não é possível pagar um lançamento cancelado.")
+			return atual, false, regra("CONTA_CANCELADA", "Não é possível pagar um lançamento cancelado.")
 		case Pago:
-			return atual, false, regra("LANCAMENTO_JA_PAGO", "Lançamento já está pago.")
+			return atual, false, regra("CONTA_JA_PAGA", "Lançamento já está pago.")
 		}
 		novo := atual
 		novo.Situacao, novo.DataPagamento, novo.ContaBancariaID = Pago, data.String(), conta
@@ -539,13 +540,13 @@ func (m *Modulo) pagarLancamento(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deLancamento(e, l))
+	return web.JSON(w, http.StatusOK, deConta(e, l))
 }
 
-func cancelar(atual Lancamento) (Lancamento, bool, error) {
+func cancelar(atual Conta) (Conta, bool, error) {
 	switch atual.Situacao {
 	case Pago:
-		return atual, false, regra("LANCAMENTO_JA_PAGO", "Não é possível cancelar um lançamento pago.")
+		return atual, false, regra("CONTA_JA_PAGA", "Não é possível cancelar um lançamento pago.")
 	case Cancelado:
 		return atual, false, nil
 	}
@@ -554,17 +555,17 @@ func cancelar(atual Lancamento) (Lancamento, bool, error) {
 	return novo, true, nil
 }
 
-func (m *Modulo) cancelarLancamento(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) cancelarConta(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
 	}
 	e := empresa(r)
-	l, err := m.alterarLancamento(r.Context(), e, id, cancelar)
+	l, err := m.alterarConta(r.Context(), e, id, cancelar)
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deLancamento(e, l))
+	return web.JSON(w, http.StatusOK, deConta(e, l))
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -577,15 +578,15 @@ type Parcelamento struct {
 }
 
 type pedidoDeParcelamento struct {
-	Tipo               string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
-	Valor              valorInformado `json:"valor"`
-	ValorEhDaParcela   *bool          `json:"valorEhDaParcela"`
-	Parcelas           *int           `json:"parcelas" validate:"required,min=2,max=120" msg:"required:parcelas é obrigatório|min,max:informe de 2 a 120 parcelas"`
-	PrimeiroVencimento Data           `json:"primeiroVencimento"`
-	Descricao          string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
-	Categoria          string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
-	ObraID             *idJSON        `json:"obraId"`
-	ContraparteID      *idJSON        `json:"contraparteId"`
+	Tipo                  string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
+	Valor                 valorInformado `json:"valor"`
+	ValorEhDaParcela      *bool          `json:"valorEhDaParcela"`
+	Parcelas              *int           `json:"parcelas" validate:"required,min=2,max=120" msg:"required:parcelas é obrigatório|min,max:informe de 2 a 120 parcelas"`
+	PrimeiroVencimento    Data           `json:"primeiroVencimento"`
+	Descricao             string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
+	Categoria             string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
+	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
 }
 
 func (p *pedidoDeParcelamento) camposManuais() []erros.CampoInvalido {
@@ -597,9 +598,9 @@ func (p *pedidoDeParcelamento) camposManuais() []erros.CampoInvalido {
 	return campos
 }
 
-// parcelasPorTransacao cabe no limite de 100 itens da transação: 3 por parcela (o lançamento, o ponteiro e o
-// registro da trilha de auditoria, que tem de ir na mesma transação da parcela) = 90, mais o contador, o
-// parcelamento, a lista do contrato (contratos.go) e até 3 resumos (obra, obra × categoria e contraparte: as
+// parcelasPorTransacao cabe no limite de 100 itens da transação: 3 por parcela (a conta, o ponteiro e o registro da
+// trilha de auditoria, que tem de ir na mesma transação da parcela) = 90, mais o contador, o parcelamento, a lista do
+// contrato (contratos.go) e até 3 resumos (centro de custo, centro de custo × categoria e fornecedor ou cliente: as
 // parcelas de um bloco têm os mesmos vínculos) = 96. Era 40 antes da trilha (2 por parcela).
 const parcelasPorTransacao = 30
 
@@ -626,15 +627,15 @@ func (m *Modulo) registrarParcelamento(w http.ResponseWriter, r *http.Request) e
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	tipo, err := tipoDeLancamento(p.Tipo)
+	tipo, err := tipoDeConta(p.Tipo)
 	if err != nil {
 		return err
 	}
 	if _, err := nomeDeCategoria(p.Categoria); err != nil {
 		return err
 	}
-	var vinculos Lancamento
-	if err := m.vincular(ctx, e, &vinculos, p.ObraID.texto(), p.ContraparteID.texto()); err != nil {
+	var vinculos Conta
+	if err := m.vincular(ctx, e, &vinculos, p.CentroDeCustoID.texto(), p.FornecedorOuClienteID.texto()); err != nil {
 		return err
 	}
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)
@@ -659,7 +660,7 @@ func (m *Modulo) registrarParcelamento(w http.ResponseWriter, r *http.Request) e
 	parc := Parcelamento{ID: uuid.NewString()}
 	agora := m.agora().UnixMilli()
 	base := strings.TrimSpace(p.Descricao)
-	parcelas := make([]Lancamento, total)
+	parcelas := make([]Conta, total)
 	for i := range parcelas {
 		l := vinculos
 		l.ID, l.Tipo, l.Valor = uuid.NewString(), tipo, valores[i]
@@ -684,9 +685,9 @@ func (m *Modulo) registrarParcelamento(w http.ResponseWriter, r *http.Request) e
 			return err
 		}
 	}
-	resposta := make([]respostaDoLancamento, 0, total)
+	resposta := make([]respostaDaConta, 0, total)
 	for _, l := range parcelas {
-		resposta = append(resposta, deLancamento(e, l))
+		resposta = append(resposta, deConta(e, l))
 	}
 	return web.JSON(w, http.StatusCreated, resposta)
 }
@@ -708,10 +709,10 @@ func (m *Modulo) cancelarParcelamento(w http.ResponseWriter, r *http.Request) er
 	if !ok || len(parc.IDs) == 0 {
 		return naoEncontrado("PARCELAMENTO_NAO_ENCONTRADO", "Parcelamento não encontrado: "+id)
 	}
-	resposta := []respostaDoLancamento{}
+	resposta := []respostaDaConta{}
 	for _, pid := range parc.IDs {
 		cancelou := false
-		l, err := m.alterarLancamento(ctx, e, pid, func(atual Lancamento) (Lancamento, bool, error) {
+		l, err := m.alterarConta(ctx, e, pid, func(atual Conta) (Conta, bool, error) {
 			if atual.Situacao != Pendente {
 				return atual, false, nil
 			}
@@ -723,7 +724,7 @@ func (m *Modulo) cancelarParcelamento(w http.ResponseWriter, r *http.Request) er
 			return err
 		}
 		if cancelou {
-			resposta = append(resposta, deLancamento(e, l))
+			resposta = append(resposta, deConta(e, l))
 		}
 	}
 	return web.JSON(w, http.StatusOK, resposta)

@@ -37,9 +37,9 @@
             "type" : "string"
           }
         }, {
-          "description" : "Só os contratos desta obra (centro de custo da Gestão Financeira).",
+          "description" : "Só os contratos deste centro de custo (do Financeiro).",
           "in" : "query",
-          "name" : "obraId",
+          "name" : "centroDeCustoId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -348,7 +348,7 @@
         "tags" : [ "contratos-anexo-controller" ]
       }
     },
-    "/contratos/{contratoId}/lancamentos" : {
+    "/contratos/{contratoId}/contas" : {
       "get" : {
         "operationId" : "consultar",
         "parameters" : [ {
@@ -375,7 +375,7 @@
         "tags" : [ "contratos-contas-do-contrato-controller" ]
       },
       "post" : {
-        "description" : "Uma conta pendente por parcela (a receber de cliente, a pagar a fornecedor), com a obra do contrato e a parte como fornecedor ou cliente.",
+        "description" : "Uma conta pendente por parcela (a receber de cliente, a pagar a fornecedor), com o centro de custo do contrato e a parte como fornecedor ou cliente.",
         "operationId" : "lancar",
         "parameters" : [ {
           "in" : "path",
@@ -830,10 +830,10 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra (centro de custo da Gestão Financeira) do contrato; nulo = sem obra."
+            "description" : "Centro de custo (do Financeiro) do contrato; nulo = sem centro de custo."
           },
           "observacoes" : {
             "type" : "string"
@@ -910,10 +910,10 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra (centro de custo da Gestão Financeira) do contrato (opcional; exige o módulo Gestão Financeira). De outra empresa ou inexistente → 404 CONTRATOS.OBRA_NAO_ENCONTRADA."
+            "description" : "Centro de custo (do Financeiro) do contrato (opcional; exige o módulo Financeiro). De outra empresa ou inexistente → 404 CONTRATOS.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "observacoes" : {
             "type" : "string",
@@ -974,10 +974,10 @@
             "type" : "integer",
             "format" : "int32"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra (centro de custo da Gestão Financeira) do contrato; ausente = sem obra. De outra empresa ou inexistente → 404 CONTRATOS.OBRA_NAO_ENCONTRADA."
+            "description" : "Centro de custo (do Financeiro) do contrato; ausente = sem centro de custo. De outra empresa ou inexistente → 404 CONTRATOS.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "observacoes" : {
             "type" : "string",

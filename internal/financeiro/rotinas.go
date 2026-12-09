@@ -24,11 +24,11 @@ import (
 
 func (m *Modulo) registrarTratadores(f *fila.Fila) {
 	f.Tratar(msgCategoriaRenomeada, m.renomear(4, pkPorCategoria, "categoria"))
-	f.Tratar(msgObraRenomeada, m.renomear(1, pkPorObra, "obraNome"))
-	f.Tratar(msgContraparteRenomeada, m.renomear(2, pkPorContraparte, "contraparteNome"))
+	f.Tratar(msgCentroDeCustoRenomeado, m.renomear(1, pkPorCentroDeCusto, "centroDeCustoNome"))
+	f.Tratar(msgFornecedorOuClienteRenomeado, m.renomear(2, pkPorFornecedorOuCliente, "fornecedorOuClienteNome"))
 }
 
-// renomear troca a cópia do nome em todo item que usa o cadastro (pelo índice dele): lançamentos e regras
+// renomear troca a cópia do nome em todo item que usa o cadastro (pelo índice dele): contas e regras
 // recorrentes; na categoria, também os orçamentos. Pode rodar mais de uma vez (só põe o nome atual).
 func (m *Modulo) renomear(indice int, pk func(tenant.EmpresaID, string) string, campo string) fila.Tratador {
 	return func(ctx context.Context, msg fila.Mensagem) error {
@@ -80,7 +80,7 @@ func (m *Modulo) renomear(indice int, pk func(tenant.EmpresaID, string) string, 
 			if !mudou {
 				continue
 			}
-			item, err := m.item(e, skOrcamento(o.ObraID), o, nil)
+			item, err := m.item(e, skOrcamento(o.CentroDeCustoID), o, nil)
 			if err != nil {
 				return err
 			}
@@ -101,7 +101,7 @@ func (m *Modulo) renomear(indice int, pk func(tenant.EmpresaID, string) string, 
 // ---------------------------------------------------------------------------------------------------------------
 // Conferência noturna dos resumos
 
-// ConferirResumos recalcula, empresa por empresa, os totais a partir dos lançamentos e corrige o item de resumo
+// ConferirResumos recalcula, empresa por empresa, os totais a partir das contas e corrige o item de resumo
 // que divergir. A correção é condicionada à versão lida: uma gravação no meio não é sobrescrita (fica para a
 // próxima noite). Devolve quantos itens corrigiu.
 func (m *Modulo) ConferirResumos(ctx context.Context) (int, error) {
@@ -136,7 +136,7 @@ func (m *Modulo) ConferirResumos(ctx context.Context) (int, error) {
 }
 
 func (m *Modulo) conferirEmpresa(ctx context.Context, e tenant.EmpresaID) (int, error) {
-	lancs, err := m.lancamentosDoPeriodo(ctx, e, filtro{})
+	lancs, err := m.contasDoPeriodo(ctx, e, filtro{})
 	if err != nil {
 		return 0, err
 	}
@@ -223,7 +223,7 @@ func camposDoResumo(sk string) []string {
 	if strings.Contains(sk, "#CAT#") {
 		return []string{campoPago, campoPendente, campoQuantidade}
 	}
-	if strings.HasPrefix(sk, "RESUMO#CONTA#") {
+	if strings.HasPrefix(sk, "RESUMO#CONTABANCARIA#") {
 		return []string{campoEntradas, campoSaidas, campoQuantidade}
 	}
 	return []string{campoReceitasRecebidas, campoReceitasPendentes, campoDespesasPagas, campoDespesasPendentes,

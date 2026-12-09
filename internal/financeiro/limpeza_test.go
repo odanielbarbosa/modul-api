@@ -27,7 +27,7 @@ func TestLimparEmpresa(t *testing.T) {
 	for nome, token := range map[string]string{"A": a.a, "B": b} {
 		l := a.lancar(token, corpo)
 		a.lancar(token, `{"tipo":"RECEITA","valor":5,"descricao":"y","categoria":"Venda","dataVencimento":"2026-12-11"}`)
-		rec := a.enviar(token, "/lancamentos/"+l.ID+"/comprovantes", "nota.png", png)
+		rec := a.enviar(token, "/contas/"+l.ID+"/comprovantes", "nota.png", png)
 		if rec.Code != 201 {
 			t.Fatalf("anexar: %d %s", rec.Code, rec.Body.String())
 		}

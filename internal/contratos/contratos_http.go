@@ -123,7 +123,7 @@ type corpoDoContrato struct {
 	EmailDeAviso        *string       `json:"emailDeAviso" validate:"omitempty,max=254" msg:"max:e-mail de aviso deve ter no máximo 254 caracteres"`
 	Observacoes         *string       `json:"observacoes" validate:"omitempty,max=2000" msg:"max:observações devem ter no máximo 2000 caracteres"`
 	Versao              *int64        `json:"versao"`
-	ObraID              idJSON        `json:"obraId"`
+	CentroDeCustoID     idJSON        `json:"centroDeCustoId"`
 }
 
 func (c *corpoDoContrato) manuais() []erros.CampoInvalido {
@@ -158,11 +158,11 @@ func (m *Modulo) criar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx, e := r.Context(), empresa(r)
-	obra, err := m.obraConferida(ctx, e, string(corpo.ObraID))
+	centroDeCusto, err := m.centroDeCustoConferido(ctx, e, string(corpo.CentroDeCustoID))
 	if err != nil {
 		return err
 	}
-	c := Contrato{ID: uuid.NewString(), CriadoEm: m.agora().UnixMilli(), ObraID: obra}
+	c := Contrato{ID: uuid.NewString(), CriadoEm: m.agora().UnixMilli(), CentroDeCustoID: centroDeCusto}
 	d.aplicar(&c)
 	if err := m.gravarNovo(ctx, e, &c); err != nil {
 		return err
@@ -235,7 +235,7 @@ func (m *Modulo) editar(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := antes
 	d.aplicar(&depois)
-	if depois.ObraID, err = m.obraConferida(ctx, e, string(corpo.ObraID)); err != nil {
+	if depois.CentroDeCustoID, err = m.centroDeCustoConferido(ctx, e, string(corpo.CentroDeCustoID)); err != nil {
 		return err
 	}
 	if err := m.salvar(ctx, e, antes, &depois, nil); err != nil {
@@ -366,7 +366,7 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 	}
 	ctx, e := r.Context(), empresa(r)
 	if m.financeiro != nil {
-		contas, err := m.financeiro.LancamentosDoContrato(ctx, e, id)
+		contas, err := m.financeiro.ContasDoContrato(ctx, e, id)
 		if err != nil {
 			return err
 		}
@@ -439,12 +439,12 @@ func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id str
 
 var ordenaveis = []string{"numero", "titulo", "parteNome", "dataFim", "criadoEm"}
 
-// listar filtra (busca no objeto e na parte, tipo, situação de hoje, obra), ordena e pagina. Lê a partição da
-// empresa toda: os contratos de uma empresa são poucos (centenas).
+// listar filtra (busca no objeto e na parte, tipo, situação de hoje, centro de custo), ordena e pagina. Lê a partição
+// da empresa toda: os contratos de uma empresa são poucos (centenas).
 func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	busca, tipo, situacao := q.texto("busca"), q.texto("tipo"), q.texto("situacao")
-	obra := q.uuid("obraId")
+	centroDeCusto := q.uuid("centroDeCustoId")
 	pag := q.paginacao(ordenaveis, "numero,desc")
 	if q.err != nil {
 		return q.err
@@ -470,7 +470,7 @@ func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 	for _, c := range todos {
 		if (busca == "" || strings.Contains(strings.ToLower(c.Titulo), busca) ||
 			strings.Contains(strings.ToLower(c.ParteNome), busca)) &&
-			(obra == "" || c.ObraID == obra) && (tipo == "" || c.Tipo == tipo) &&
+			(centroDeCusto == "" || c.CentroDeCustoID == centroDeCusto) && (tipo == "" || c.Tipo == tipo) &&
 			(situacao == "" || c.situacaoEm(hoje) == situacao) {
 			filtrados = append(filtrados, c)
 		}

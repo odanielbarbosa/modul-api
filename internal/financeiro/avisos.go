@@ -213,7 +213,7 @@ func (m *Modulo) emailDoAviso(ctx context.Context, e tenant.EmpresaID, usuario s
 }
 
 // pendentesAte lê o índice das pendentes (GSI3), por vencimento e número.
-func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data, limite int32) ([]Lancamento, error) {
+func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data, limite int32) ([]Conta, error) {
 	nome, pk, sk := dynamo.Indice(3)
 	itens, err := m.consultar(ctx, &dynamodb.QueryInput{
 		IndexName:              aws.String(nome),
@@ -229,11 +229,11 @@ func (m *Modulo) pendentesAte(ctx context.Context, e tenant.EmpresaID, ate Data,
 	if len(itens) > int(limite) {
 		itens = itens[:limite]
 	}
-	var lista []Lancamento
+	var lista []Conta
 	return lista, attributevalue.UnmarshalListOfMaps(itens, &lista)
 }
 
-func assuntoDoAviso(contas []Lancamento, hoje Data) string {
+func assuntoDoAviso(contas []Conta, hoje Data) string {
 	atrasadas := 0
 	for _, c := range contas {
 		if dataGravada(c.DataVencimento).Antes(hoje) {
@@ -262,7 +262,7 @@ func escapar(texto string) string {
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&#39;").Replace(texto)
 }
 
-func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
+func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 	var b strings.Builder
 	b.WriteString(`<p>Estas contas estão pendentes no Modul:</p><table cellpadding="4" style="border-collapse:collapse">`)
 	b.WriteString(`<tr><th align="left">Vencimento</th><th align="left">Conta</th><th align="left">Tipo</th><th align="right">Valor</th></tr>`)
@@ -283,8 +283,8 @@ func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
 			b.WriteString(" <b>hoje</b>")
 		}
 		b.WriteString("</td><td>" + escapar(c.Descricao))
-		if c.ContraparteID != "" {
-			b.WriteString(" — " + escapar(c.ContraparteNome))
+		if c.FornecedorOuClienteID != "" {
+			b.WriteString(" — " + escapar(c.FornecedorOuClienteNome))
 		}
 		tipo := "A receber"
 		if despesa {

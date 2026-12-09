@@ -24,8 +24,8 @@ var esquemaCriarContrato = json.RawMessage(`{"type":"object","properties":{` +
 	`"diasDeAviso":{"type":"integer","format":"int32","maximum":365,"minimum":0},` +
 	`"emailDeAviso":{"type":"string","maxLength":254,"minLength":0},` +
 	`"observacoes":{"type":"string","maxLength":2000,"minLength":0},` +
-	`"obraId":{"type":"string","format":"uuid","description":"Obra (centro de custo do Financeiro) do contrato ` +
-	`(opcional; exige o módulo Financeiro). De outra empresa ou inexistente → 404 CONTRATOS.OBRA_NAO_ENCONTRADA."}},` +
+	`"centroDeCustoId":{"type":"string","format":"uuid","description":"Centro de custo (do Financeiro) do contrato ` +
+	`(opcional; exige o módulo Financeiro). De outra empresa ou inexistente → 404 CONTRATOS.CENTRO_DE_CUSTO_NAO_ENCONTRADO."}},` +
 	`"required":["tipo","titulo","parte","dataInicio"]}`)
 
 var esquemaMovimentoPeloAssistente = json.RawMessage(`{"type":"object","properties":{` +
@@ -52,16 +52,16 @@ var esquemaCriarMaterial = json.RawMessage(`{"type":"object","properties":{` +
 	`"observacao":{"type":"string","maxLength":500,"minLength":0}},` +
 	`"required":["nome","unidade"]}`)
 
-var esquemaRegistrarLancamento = json.RawMessage(`{"type":"object","properties":{` +
+var esquemaRegistrarConta = json.RawMessage(`{"type":"object","properties":{` +
 	`"tipo":{"type":"string","minLength":1},` +
 	`"valor":{"type":"number","minimum":0},` +
 	`"descricao":{"type":"string","minLength":1},` +
 	`"categoria":{"type":"string","minLength":1},` +
 	`"dataVencimento":{"type":"string","format":"date"},` +
 	`"recorrenteId":{"type":"string","format":"uuid"},` +
-	`"obraId":{"type":"string","format":"uuid","description":"Obra do lançamento (opcional; ausente = geral da empresa; ` +
-	`ao efetivar a ocorrência de um recorrente, ausente = a obra da regra). Obra de outra empresa ou inexistente → 404 ` +
-	`FINANCEIRO.OBRA_NAO_ENCONTRADA."},` +
-	`"contraparteId":{"type":"string","format":"uuid","description":"Fornecedor ou cliente (opcional; ao efetivar um ` +
-	`recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.CONTRAPARTE_NAO_ENCONTRADA."}},` +
+	`"centroDeCustoId":{"type":"string","format":"uuid","description":"Centro de custo da conta (opcional; ausente = geral da empresa; ` +
+	`ao efetivar a ocorrência de um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 ` +
+	`FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."},` +
+	`"fornecedorOuClienteId":{"type":"string","format":"uuid","description":"Fornecedor ou cliente (opcional; ao efetivar um ` +
+	`recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."}},` +
 	`"required":["tipo","valor","descricao","categoria","dataVencimento"]}`)

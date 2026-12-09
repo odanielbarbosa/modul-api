@@ -14,7 +14,7 @@ var despesa = Acao{Codigo: "FIN.REGISTRAR", Modulo: "FIN", Acesso: "FIN_EDITAR",
 		`"required":["tipo","valor","dataVencimento"]}`)}
 
 var topicosDaProposta = []Topico{
-	{Codigo: "FIN.LANCAMENTOS", Titulo: "Lançamentos", Caminho: "/fin/lancamentos", Texto: "Clique em Novo."},
+	{Codigo: "FIN.CONTAS", Titulo: "Lançamentos", Caminho: "/fin/contas", Texto: "Clique em Novo."},
 	{Codigo: "PLAT.USUARIOS", Titulo: "Usuários", Caminho: "/usuarios", Restrito: true},
 	{Codigo: "PLAT.SENHA", Titulo: "Senha", Texto: "Esqueceu a senha?"},
 }
@@ -67,8 +67,8 @@ func TestAcaoQueOUsuarioNaoPodeUsarViraAjudaSemAcao(t *testing.T) {
 }
 
 func TestAjudaApontaSoTelaDoCatalogoQueOUsuarioPodeAbrir(t *testing.T) {
-	boa := propostaDe(resposta("AJUDA", "", "1. Abra Lançamentos.", "FIN.LANCAMENTOS"), repertorioAjuda)
-	if boa.Tipo != TipoAjuda || boa.Tela == nil || *boa.Tela != (Tela{"FIN.LANCAMENTOS", "Lançamentos", "/fin/lancamentos"}) {
+	boa := propostaDe(resposta("AJUDA", "", "1. Abra Lançamentos.", "FIN.CONTAS"), repertorioAjuda)
+	if boa.Tipo != TipoAjuda || boa.Tela == nil || *boa.Tela != (Tela{"FIN.CONTAS", "Lançamentos", "/fin/contas"}) {
 		t.Fatalf("%+v", boa)
 	}
 	for _, tela := range []string{"INVENTADA.TELA", "PLAT.USUARIOS", "PLAT.SENHA"} {
@@ -93,9 +93,9 @@ func TestAjudaPodeSerMaisLongaQueAMensagemDeAcao(t *testing.T) {
 }
 
 func TestPedidoDeAcaoSemALicencaRespondeComAMensagemDoBackendEATela(t *testing.T) {
-	p := propostaDe(resposta("ACAO_DA_LICENCA", "FIN.REGISTRAR", "texto do modelo", "FIN.LANCAMENTOS"), repertorioAjuda)
+	p := propostaDe(resposta("ACAO_DA_LICENCA", "FIN.REGISTRAR", "texto do modelo", "FIN.CONTAS"), repertorioAjuda)
 	if p.Tipo != TipoAcaoDaLicenca || !p.LicencaNecessaria || p.Acao != nil || len(p.Valores) != 0 ||
-		p.Tela.Caminho != "/fin/lancamentos" {
+		p.Tela.Caminho != "/fin/contas" {
 		t.Fatalf("%+v", p)
 	}
 	want := "Fazer isso pelo assistente faz parte da licença da Lia. Peça ao gestor da empresa para " +
@@ -114,7 +114,7 @@ func TestAcaoDaLicencaEscolhidaSemTipoTambemViraPedidoDaLicenca(t *testing.T) {
 
 func TestEmpresaComALicencaEUsuarioSemOAcessoEOrientadoAPedirOAcesso(t *testing.T) {
 	semAcesso := Repertorio{Licenciado: true, AcoesDaLicenca: []Acao{despesa}, Topicos: topicosDaProposta}
-	p := propostaDe(resposta("ACAO_DA_LICENCA", "FIN.REGISTRAR", "", "FIN.LANCAMENTOS"), semAcesso)
+	p := propostaDe(resposta("ACAO_DA_LICENCA", "FIN.REGISTRAR", "", "FIN.CONTAS"), semAcesso)
 	want := "Fazer isso pelo assistente exige o acesso à Lia. Peça ao administrador da empresa para " +
 		"liberar; enquanto isso, você pode fazer pela tela Lançamentos."
 	if p.Tipo != TipoAcaoDaLicenca || p.LicencaNecessaria || p.Mensagem != want {
@@ -138,7 +138,7 @@ func TestNoModoAjudaOModeloNaoConsegueProporAcao(t *testing.T) {
 }
 
 func TestForaDoEscopoTemMensagemFixaETipoDesconhecidoViraAjuda(t *testing.T) {
-	fora := propostaDe(resposta(" fora_do_escopo ", "", "Uma receita de bolo...", "FIN.LANCAMENTOS"), repertorioAjuda)
+	fora := propostaDe(resposta(" fora_do_escopo ", "", "Uma receita de bolo...", "FIN.CONTAS"), repertorioAjuda)
 	if fora.Tipo != TipoForaDoEscopo || fora.Mensagem != foraDoEscopoMensagem || fora.Tela != nil {
 		t.Fatalf("%+v", fora)
 	}

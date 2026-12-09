@@ -83,25 +83,25 @@ func TestAtividadeMostraATrilhaGravadaPelosModulos(t *testing.T) {
 	tokenA, _ := cadastrar("11444777000161", "ana@alfa.com.br")
 	tokenB, _ := cadastrar("11222333000181", "bia@beta.com.br")
 
-	st, lanc := chamar(http.MethodPost, "/financeiro/lancamentos", tokenA,
+	st, lanc := chamar(http.MethodPost, "/financeiro/contas", tokenA,
 		`{"tipo":"RECEITA","valor":10,"descricao":"Venda","categoria":"Vendas","dataVencimento":"2026-12-07"}`)
 	if st != http.StatusCreated {
 		t.Fatalf("lançamento: %d %+v", st, lanc)
 	}
 	id := lanc["id"].(string)
-	if st, m := chamar(http.MethodPut, "/financeiro/lancamentos/"+id, tokenA,
+	if st, m := chamar(http.MethodPut, "/financeiro/contas/"+id, tokenA,
 		`{"tipo":"RECEITA","valor":12,"descricao":"Venda grande","categoria":"Vendas","dataVencimento":"2026-12-07","versao":0}`); st != http.StatusOK {
 		t.Fatalf("editar: %d %+v", st, m)
 	}
 
-	st, lista := chamar(http.MethodGet, "/atividade/auditoria?entidade=lancamento&acao=alterou&de=2026-12-07&ate=2026-12-07",
+	st, lista := chamar(http.MethodGet, "/atividade/auditoria?entidade=conta&acao=alterou&de=2026-12-07&ate=2026-12-07",
 		tokenA, "")
 	if st != http.StatusOK || lista["totalItens"] != 1.0 {
 		t.Fatalf("trilha: %d %+v", st, lista)
 	}
 	item := lista["itens"].([]any)[0].(map[string]any)
 	quem := item["quem"].(map[string]any)
-	if item["entidadeId"] != id || item["modulo"] != "gestaofinanceira" || quem["nome"] != "Ana Gestora" ||
+	if item["entidadeId"] != id || item["modulo"] != "financeiro" || quem["nome"] != "Ana Gestora" ||
 		quem["email"] != "a***@alfa.com.br" || quem["operador"] != false {
 		t.Fatalf("item: %+v", item)
 	}
@@ -116,7 +116,7 @@ func TestAtividadeMostraATrilhaGravadaPelosModulos(t *testing.T) {
 		t.Fatalf("usuário do cadastro: %+v", m)
 	}
 	// a outra empresa não vê a conta de A, nem pelo id
-	if _, m := chamar(http.MethodGet, "/atividade/auditoria?entidade=lancamento", tokenB, ""); m["totalItens"] != 0.0 {
+	if _, m := chamar(http.MethodGet, "/atividade/auditoria?entidade=conta", tokenB, ""); m["totalItens"] != 0.0 {
 		t.Fatalf("B viu a trilha de A: %+v", m)
 	}
 	if st, m := chamar(http.MethodGet, "/atividade/auditoria/"+item["id"].(string), tokenB, ""); st != http.StatusNotFound ||

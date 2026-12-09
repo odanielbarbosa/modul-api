@@ -15,16 +15,16 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// Tipos de contraparte.
+// Tipos de fornecedor ou cliente.
 const (
 	Cliente    = "CLIENTE"
 	Fornecedor = "FORNECEDOR"
 	Ambos      = "AMBOS"
 )
 
-// Contraparte é um fornecedor ou cliente da empresa: a outra parte de um lançamento. Nome único na empresa, sem
+// FornecedorOuCliente é um fornecedor ou cliente da empresa: a outra parte de uma conta. Nome único na empresa, sem
 // diferenciar maiúsculas; inativa some das sugestões.
-type Contraparte struct {
+type FornecedorOuCliente struct {
 	ID          string `dynamodbav:"id"`
 	Nome        string `dynamodbav:"nome"`
 	Tipo        string `dynamodbav:"tipo"`
@@ -37,18 +37,20 @@ type Contraparte struct {
 	Versao      int64  `dynamodbav:"versao"`
 }
 
-func skContraparte(id string) string         { return "CONTRAPARTE#" + id }
-func skNomeDaContraparte(nome string) string { return "CONTRAPARTENOME#" + chaveDeNome(nome) }
-
-func erroContraparteNaoEncontrada(id string) error {
-	return naoEncontrado("CONTRAPARTE_NAO_ENCONTRADA", "Fornecedor ou cliente não encontrado: "+id)
+func skFornecedorOuCliente(id string) string { return "FORNECEDORCLIENTE#" + id }
+func skNomeDoFornecedorOuCliente(nome string) string {
+	return "FORNECEDORCLIENTENOME#" + chaveDeNome(nome)
 }
 
-func erroContraparteJaExiste(nome string) error {
-	return conflito("CONTRAPARTE_JA_EXISTE", "Já existe um fornecedor ou cliente com o nome "+nome+".")
+func erroFornecedorOuClienteNaoEncontrado(id string) error {
+	return naoEncontrado("FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO", "Fornecedor ou cliente não encontrado: "+id)
 }
 
-func tipoDeContraparte(texto string) (string, error) {
+func erroFornecedorOuClienteJaExiste(nome string) error {
+	return conflito("FORNECEDOR_OU_CLIENTE_JA_EXISTE", "Já existe um fornecedor ou cliente com o nome "+nome+".")
+}
+
+func tipoDeFornecedorOuCliente(texto string) (string, error) {
 	if strings.TrimSpace(texto) == "" {
 		return Ambos, nil
 	}
@@ -61,8 +63,8 @@ func tipoDeContraparte(texto string) (string, error) {
 
 var formatoDeEmail = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
-// pedidoDeContraparte é o ContraparteCommand do Java.
-type pedidoDeContraparte struct {
+// pedidoDeFornecedorOuCliente é o FornecedorOuClienteCommand do Java.
+type pedidoDeFornecedorOuCliente struct {
 	Nome        string  `json:"nome" validate:"naovazio,max=150" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 150 caracteres"`
 	Tipo        string  `json:"tipo"`
 	Documento   *string `json:"documento"`
@@ -73,9 +75,9 @@ type pedidoDeContraparte struct {
 	Versao      *int64  `json:"versao"`
 }
 
-// dados confere e normaliza os campos (o DadosDaContraparte do Java).
-func (p pedidoDeContraparte) dados(c *Contraparte) error {
-	tipo, err := tipoDeContraparte(p.Tipo)
+// dados confere e normaliza os campos (o DadosDoFornecedorOuCliente do Java).
+func (p pedidoDeFornecedorOuCliente) dados(c *FornecedorOuCliente) error {
+	tipo, err := tipoDeFornecedorOuCliente(p.Tipo)
 	if err != nil {
 		return err
 	}
@@ -111,22 +113,22 @@ func (p pedidoDeContraparte) dados(c *Contraparte) error {
 // ---------------------------------------------------------------------------------------------------------------
 // Store
 
-func (m *Modulo) contraparte(ctx context.Context, e tenant.EmpresaID, id string) (Contraparte, bool, error) {
-	var c Contraparte
-	ok, err := m.obter(ctx, e, skContraparte(id), &c)
+func (m *Modulo) fornecedorOuCliente(ctx context.Context, e tenant.EmpresaID, id string) (FornecedorOuCliente, bool, error) {
+	var c FornecedorOuCliente
+	ok, err := m.obter(ctx, e, skFornecedorOuCliente(id), &c)
 	return c, ok, err
 }
 
-func (m *Modulo) contrapartePorNome(ctx context.Context, e tenant.EmpresaID, nome string) (string, bool, error) {
+func (m *Modulo) fornecedorOuClientePorNome(ctx context.Context, e tenant.EmpresaID, nome string) (string, bool, error) {
 	var u nomeUnico
-	ok, err := m.obter(ctx, e, skNomeDaContraparte(nome), &u)
+	ok, err := m.obter(ctx, e, skNomeDoFornecedorOuCliente(nome), &u)
 	return u.ID, ok, err
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // HTTP
 
-type respostaDaContraparte struct {
+type respostaDoFornecedorOuCliente struct {
 	ID          string  `json:"id"`
 	Nome        string  `json:"nome"`
 	Tipo        string  `json:"tipo"`
@@ -145,14 +147,14 @@ func nulo(s string) *string {
 	return &s
 }
 
-func deContraparte(c Contraparte) respostaDaContraparte {
-	return respostaDaContraparte{
+func deFornecedorOuCliente(c FornecedorOuCliente) respostaDoFornecedorOuCliente {
+	return respostaDoFornecedorOuCliente{
 		ID: c.ID, Nome: c.Nome, Tipo: c.Tipo, Documento: nulo(c.Documento), Telefone: nulo(c.Telefone),
 		Email: nulo(c.Email), Observacoes: nulo(c.Observacoes), Ativa: c.Ativa, Versao: c.Versao,
 	}
 }
 
-func (m *Modulo) listarContrapartes(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) listarFornecedoresOuClientes(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	busca := strings.TrimSpace(q.texto("busca"))
 	tipoTexto := q.texto("tipo")
@@ -164,15 +166,15 @@ func (m *Modulo) listarContrapartes(w http.ResponseWriter, r *http.Request) erro
 	tipo := ""
 	if strings.TrimSpace(tipoTexto) != "" {
 		var err error
-		if tipo, err = tipoDeContraparte(tipoTexto); err != nil {
+		if tipo, err = tipoDeFornecedorOuCliente(tipoTexto); err != nil {
 			return err
 		}
 	}
-	itens, err := m.doTipo(r.Context(), empresa(r), "CONTRAPARTE#")
+	itens, err := m.doTipo(r.Context(), empresa(r), "FORNECEDORCLIENTE#")
 	if err != nil {
 		return err
 	}
-	var todas []Contraparte
+	var todas []FornecedorOuCliente
 	if err := attributevalue.UnmarshalListOfMaps(itens, &todas); err != nil {
 		return err
 	}
@@ -208,10 +210,10 @@ func (m *Modulo) listarContrapartes(w http.ResponseWriter, r *http.Request) erro
 		return c < 0
 	})
 	pagina := paginar(filtradas, pag)
-	resposta := Pagina[respostaDaContraparte]{Itens: make([]respostaDaContraparte, 0, len(pagina.Itens)),
+	resposta := Pagina[respostaDoFornecedorOuCliente]{Itens: make([]respostaDoFornecedorOuCliente, 0, len(pagina.Itens)),
 		Pagina: pagina.Pagina, Tamanho: pagina.Tamanho, TotalItens: pagina.TotalItens, TotalPaginas: pagina.TotalPaginas}
 	for _, c := range pagina.Itens {
-		resposta.Itens = append(resposta.Itens, deContraparte(c))
+		resposta.Itens = append(resposta.Itens, deFornecedorOuCliente(c))
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }
@@ -226,98 +228,98 @@ func compararInteiros(a, b int64) int {
 	return 0
 }
 
-type respostaDoResumoDaContraparte struct {
-	Contraparte             respostaDaContraparte `json:"contraparte"`
-	ReceitasRecebidas       Dinheiro              `json:"receitasRecebidas"`
-	ReceitasPendentes       Dinheiro              `json:"receitasPendentes"`
-	DespesasPagas           Dinheiro              `json:"despesasPagas"`
-	DespesasPendentes       Dinheiro              `json:"despesasPendentes"`
-	QuantidadeDeLancamentos int64                 `json:"quantidadeDeLancamentos"`
+type respostaDoResumoDoFornecedorOuCliente struct {
+	FornecedorOuCliente respostaDoFornecedorOuCliente `json:"fornecedorOuCliente"`
+	ReceitasRecebidas   Dinheiro                      `json:"receitasRecebidas"`
+	ReceitasPendentes   Dinheiro                      `json:"receitasPendentes"`
+	DespesasPagas       Dinheiro                      `json:"despesasPagas"`
+	DespesasPendentes   Dinheiro                      `json:"despesasPendentes"`
+	QuantidadeDeContas  int64                         `json:"quantidadeDeContas"`
 }
 
-// buscarContraparte devolve o fornecedor ou cliente com o que já foi pago e recebido e o que está pendente com ele
-// (lido do item de resumo, mantido na gravação de cada lançamento).
-func (m *Modulo) buscarContraparte(w http.ResponseWriter, r *http.Request) error {
+// buscarFornecedorOuCliente devolve o fornecedor ou cliente com o que já foi pago e recebido e o que está pendente com
+// ele (lido do item de resumo, mantido na gravação de cada conta).
+func (m *Modulo) buscarFornecedorOuCliente(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
 	}
 	e := empresa(r)
-	c, ok, err := m.contraparte(r.Context(), e, id)
+	c, ok, err := m.fornecedorOuCliente(r.Context(), e, id)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return erroContraparteNaoEncontrada(id)
+		return erroFornecedorOuClienteNaoEncontrado(id)
 	}
-	t, err := m.totais(r.Context(), e, skResumoDaContraparte(id))
+	t, err := m.totais(r.Context(), e, skResumoDoFornecedorOuCliente(id))
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, respostaDoResumoDaContraparte{
-		Contraparte: deContraparte(c), ReceitasRecebidas: t.ReceitasRecebidas, ReceitasPendentes: t.ReceitasPendentes,
-		DespesasPagas: t.DespesasPagas, DespesasPendentes: t.DespesasPendentes, QuantidadeDeLancamentos: t.Quantidade,
+	return web.JSON(w, http.StatusOK, respostaDoResumoDoFornecedorOuCliente{
+		FornecedorOuCliente: deFornecedorOuCliente(c), ReceitasRecebidas: t.ReceitasRecebidas, ReceitasPendentes: t.ReceitasPendentes,
+		DespesasPagas: t.DespesasPagas, DespesasPendentes: t.DespesasPendentes, QuantidadeDeContas: t.Quantidade,
 	})
 }
 
-func (m *Modulo) criarContraparte(w http.ResponseWriter, r *http.Request) error {
-	var p pedidoDeContraparte
+func (m *Modulo) criarFornecedorOuCliente(w http.ResponseWriter, r *http.Request) error {
+	var p pedidoDeFornecedorOuCliente
 	if err := web.LerJSON(r, &p); err != nil {
 		return err
 	}
-	c := Contraparte{ID: uuid.NewString(), Ativa: true, CriadoEm: m.agora().UnixMilli()}
+	c := FornecedorOuCliente{ID: uuid.NewString(), Ativa: true, CriadoEm: m.agora().UnixMilli()}
 	if err := p.dados(&c); err != nil {
 		return err
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, existe, err := m.contrapartePorNome(ctx, e, c.Nome); err != nil || existe {
+	if _, existe, err := m.fornecedorOuClientePorNome(ctx, e, c.Nome); err != nil || existe {
 		if err != nil {
 			return err
 		}
-		return erroContraparteJaExiste(c.Nome)
+		return erroFornecedorOuClienteJaExiste(c.Nome)
 	}
-	item, err := m.item(e, skContraparte(c.ID), c, nil)
+	item, err := m.item(e, skFornecedorOuCliente(c.ID), c, nil)
 	if err != nil {
 		return err
 	}
-	nome, err := m.item(e, skNomeDaContraparte(c.Nome), nomeUnico{ID: c.ID}, nil)
+	nome, err := m.item(e, skNomeDoFornecedorOuCliente(c.Nome), nomeUnico{ID: c.ID}, nil)
 	if err != nil {
 		return err
 	}
 	t := m.novaTransacao()
 	t.gravar(item, naoExiste, nil)
 	t.gravar(nome, naoExiste, nil)
-	if err := m.auditar(ctx, t, e, entContraparte, c.ID, nil, camposDaContraparte(c)); err != nil {
+	if err := m.auditar(ctx, t, e, entFornecedorOuCliente, c.ID, nil, camposDoFornecedorOuCliente(c)); err != nil {
 		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
-			return erroContraparteJaExiste(c.Nome)
+			return erroFornecedorOuClienteJaExiste(c.Nome)
 		}
 		return err
 	}
-	w.Header().Set("Location", raiz+"/contrapartes/"+c.ID)
-	return web.JSON(w, http.StatusCreated, deContraparte(c))
+	w.Header().Set("Location", raiz+"/fornecedores-e-clientes/"+c.ID)
+	return web.JSON(w, http.StatusCreated, deFornecedorOuCliente(c))
 }
 
-func (m *Modulo) editarContraparte(w http.ResponseWriter, r *http.Request) error {
+func (m *Modulo) editarFornecedorOuCliente(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
 	}
-	var p pedidoDeContraparte
+	var p pedidoDeFornecedorOuCliente
 	if err := web.LerJSON(r, &p); err != nil {
 		return err
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	atual, ok, err := m.contraparte(ctx, e, id)
+	atual, ok, err := m.fornecedorOuCliente(ctx, e, id)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return erroContraparteNaoEncontrada(id)
+		return erroFornecedorOuClienteNaoEncontrado(id)
 	}
 	if err := exigirVersao(p.Versao, atual.Versao); err != nil {
 		return err
@@ -330,14 +332,14 @@ func (m *Modulo) editarContraparte(w http.ResponseWriter, r *http.Request) error
 		nova.Ativa = *p.Ativa
 	}
 	trocouChave := chaveDeNome(nova.Nome) != chaveDeNome(atual.Nome)
-	if outra, existe, err := m.contrapartePorNome(ctx, e, nova.Nome); err != nil || (existe && outra != id) {
+	if outra, existe, err := m.fornecedorOuClientePorNome(ctx, e, nova.Nome); err != nil || (existe && outra != id) {
 		if err != nil {
 			return err
 		}
-		return erroContraparteJaExiste(nova.Nome)
+		return erroFornecedorOuClienteJaExiste(nova.Nome)
 	}
 	nova.Versao++
-	item, err := m.item(e, skContraparte(id), nova, nil)
+	item, err := m.item(e, skFornecedorOuCliente(id), nova, nil)
 	if err != nil {
 		return err
 	}
@@ -345,58 +347,58 @@ func (m *Modulo) editarContraparte(w http.ResponseWriter, r *http.Request) error
 	cond, valores := versaoIgual(atual.Versao)
 	t.gravar(item, cond, valores)
 	if trocouChave {
-		t.excluir(m.chave(e, skNomeDaContraparte(atual.Nome)), "")
-		nome, err := m.item(e, skNomeDaContraparte(nova.Nome), nomeUnico{ID: id}, nil)
+		t.excluir(m.chave(e, skNomeDoFornecedorOuCliente(atual.Nome)), "")
+		nome, err := m.item(e, skNomeDoFornecedorOuCliente(nova.Nome), nomeUnico{ID: id}, nil)
 		if err != nil {
 			return err
 		}
 		t.gravar(nome, naoExiste, nil)
 	}
-	if err := m.auditar(ctx, t, e, entContraparte, id, camposDaContraparte(atual), camposDaContraparte(nova)); err != nil {
+	if err := m.auditar(ctx, t, e, entFornecedorOuCliente, id, camposDoFornecedorOuCliente(atual), camposDoFornecedorOuCliente(nova)); err != nil {
 		return err
 	}
 	if nova.Nome != atual.Nome {
-		if err := t.mensagem(m.fila, msgContraparteRenomeada, renomeado{EmpresaID: e.String(), ID: id, Nome: nova.Nome}); err != nil {
+		if err := t.mensagem(m.fila, msgFornecedorOuClienteRenomeado, renomeado{EmpresaID: e.String(), ID: id, Nome: nova.Nome}); err != nil {
 			return err
 		}
 	}
 	if err := m.executar(ctx, t); err != nil {
 		if dynamo.CondicaoFalhou(err) {
-			return m.conflitoDeVersaoOuNome(ctx, e, skContraparte(id), atual.Versao, erroContraparteJaExiste(nova.Nome))
+			return m.conflitoDeVersaoOuNome(ctx, e, skFornecedorOuCliente(id), atual.Versao, erroFornecedorOuClienteJaExiste(nova.Nome))
 		}
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deContraparte(nova))
+	return web.JSON(w, http.StatusOK, deFornecedorOuCliente(nova))
 }
 
-// excluirContraparte só exclui quem não tem lançamentos nem regras recorrentes.
-func (m *Modulo) excluirContraparte(w http.ResponseWriter, r *http.Request) error {
+// excluirFornecedorOuCliente só exclui quem não tem contas nem regras recorrentes.
+func (m *Modulo) excluirFornecedorOuCliente(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
 		return err
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	c, ok, err := m.contraparte(ctx, e, id)
+	c, ok, err := m.fornecedorOuCliente(ctx, e, id)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return erroContraparteNaoEncontrada(id)
+		return erroFornecedorOuClienteNaoEncontrado(id)
 	}
-	usos, err := m.doIndice(ctx, 2, pkPorContraparte(e, id), "", 1)
+	usos, err := m.doIndice(ctx, 2, pkPorFornecedorOuCliente(e, id), "", 1)
 	if err != nil {
 		return err
 	}
 	if len(usos) > 0 {
-		return conflito("CONTRAPARTE_EM_USO", "O fornecedor ou cliente tem lançamentos e não pode ser excluído. "+
+		return conflito("FORNECEDOR_OU_CLIENTE_EM_USO", "O fornecedor ou cliente tem lançamentos e não pode ser excluído. "+
 			"Para tirá-lo das sugestões, desative-o.")
 	}
 	t := m.novaTransacao()
-	t.excluir(m.chave(e, skContraparte(id)), "")
-	t.excluir(m.chave(e, skNomeDaContraparte(c.Nome)), "")
-	t.excluir(m.chave(e, skResumoDaContraparte(id)), "")
-	if err := m.auditar(ctx, t, e, entContraparte, id, camposDaContraparte(c), nil); err != nil {
+	t.excluir(m.chave(e, skFornecedorOuCliente(id)), "")
+	t.excluir(m.chave(e, skNomeDoFornecedorOuCliente(c.Nome)), "")
+	t.excluir(m.chave(e, skResumoDoFornecedorOuCliente(id)), "")
+	if err := m.auditar(ctx, t, e, entFornecedorOuCliente, id, camposDoFornecedorOuCliente(c), nil); err != nil {
 		return err
 	}
 	if err := m.executar(ctx, t); err != nil {
@@ -406,8 +408,8 @@ func (m *Modulo) excluirContraparte(w http.ResponseWriter, r *http.Request) erro
 	return nil
 }
 
-func pkPorContraparte(e tenant.EmpresaID, id string) string {
-	return dynamo.DaEmpresa(e, "CONTRAPARTE", id)
+func pkPorFornecedorOuCliente(e tenant.EmpresaID, id string) string {
+	return dynamo.DaEmpresa(e, "FORNECEDORCLIENTE", id)
 }
 
 // ---------------------------------------------------------------------------------------------------------------

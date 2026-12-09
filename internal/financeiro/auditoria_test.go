@@ -129,12 +129,12 @@ func exigirAlteracao(t *testing.T, r auditoriaapi.Registro, campo, antes, depois
 	}
 }
 
-func TestTrilhaDoLancamento(t *testing.T) {
+func TestTrilhaDaConta(t *testing.T) {
 	a := montar(t, nil)
 	l := a.lancar(a.a, `{"tipo":"DESPESA","valor":"10.5","descricao":"Cimento","categoria":"Material","dataVencimento":"2026-12-10"}`)
 
-	criou := a.trilha.uma(entLancamento, l.ID, auditoriaapi.Criou)
-	if criou.Modulo != "gestaofinanceira" || criou.UsuarioID != a.usuarioA || criou.Operador ||
+	criou := a.trilha.uma(entConta, l.ID, auditoriaapi.Criou)
+	if criou.Modulo != "financeiro" || criou.UsuarioID != a.usuarioA || criou.Operador ||
 		criou.Empresa != tenant.DaRotina(a.empresaA) {
 		t.Fatalf("criou: %+v", criou)
 	}
@@ -142,7 +142,7 @@ func TestTrilhaDoLancamento(t *testing.T) {
 	exigirAlteracao(t, criou, "valor", "<nil>", "10.50")
 	exigirAlteracao(t, criou, "dataVencimento", "<nil>", "2026-12-10")
 	exigirAlteracao(t, criou, "situacao", "<nil>", Pendente)
-	for _, fora := range []string{"id", "versao", "criadoEm", "categoriaId", "dataPagamento", "obraId", "quantidadeDeAnexos"} {
+	for _, fora := range []string{"id", "versao", "criadoEm", "categoriaId", "dataPagamento", "centroDeCustoId", "quantidadeDeAnexos"} {
 		if _, ok := criou.Alteracoes[fora]; ok {
 			t.Fatalf("criou com %s: %+v", fora, criou.Alteracoes)
 		}
@@ -150,24 +150,24 @@ func TestTrilhaDoLancamento(t *testing.T) {
 	// a categoria nova do catálogo também entra na trilha
 	a.trilha.uma(entCategoria, "", auditoriaapi.Criou)
 
-	a.ok(200, a.a, "PUT", "/lancamentos/"+l.ID, `{"tipo":"DESPESA","valor":10.5,"descricao":"Cimento CP-II",`+
+	a.ok(200, a.a, "PUT", "/contas/"+l.ID, `{"tipo":"DESPESA","valor":10.5,"descricao":"Cimento CP-II",`+
 		`"categoria":"Material","dataVencimento":"2026-12-10","versao":0}`, nil)
-	alterou := a.trilha.uma(entLancamento, l.ID, auditoriaapi.Alterou)
+	alterou := a.trilha.uma(entConta, l.ID, auditoriaapi.Alterou)
 	if alterou.UsuarioID != a.usuarioA || len(alterou.Alteracoes) != 1 {
 		t.Fatalf("alterou: %+v", alterou)
 	}
 	exigirAlteracao(t, alterou, "descricao", "Cimento", "Cimento CP-II")
 
 	// editar sem mudar nada não grava
-	a.ok(200, a.a, "PUT", "/lancamentos/"+l.ID, `{"tipo":"DESPESA","valor":10.5,"descricao":"Cimento CP-II",`+
+	a.ok(200, a.a, "PUT", "/contas/"+l.ID, `{"tipo":"DESPESA","valor":10.5,"descricao":"Cimento CP-II",`+
 		`"categoria":"Material","dataVencimento":"2026-12-10","versao":1}`, nil)
-	if n := len(a.trilha.de(entLancamento, l.ID)); n != 2 {
+	if n := len(a.trilha.de(entConta, l.ID)); n != 2 {
 		t.Fatalf("edição sem mudança gravou: %d", n)
 	}
 
-	a.ok(200, a.a, "POST", "/lancamentos/"+l.ID+"/pagar", `{"dataPagamento":"2026-12-05"}`, nil)
+	a.ok(200, a.a, "POST", "/contas/"+l.ID+"/pagar", `{"dataPagamento":"2026-12-05"}`, nil)
 	var pagou auditoriaapi.Registro
-	for _, r := range a.trilha.de(entLancamento, l.ID) {
+	for _, r := range a.trilha.de(entConta, l.ID) {
 		if _, ok := r.Alteracoes["dataPagamento"]; ok {
 			pagou = r
 		}
@@ -176,8 +176,8 @@ func TestTrilhaDoLancamento(t *testing.T) {
 	exigirAlteracao(t, pagou, "dataPagamento", "<nil>", "2026-12-05")
 
 	// erro de regra (já pago) não grava nada
-	a.erro(422, "FINANCEIRO.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+l.ID+"/cancelar", "")
-	if n := len(a.trilha.de(entLancamento, l.ID)); n != 3 {
+	a.erro(422, "FINANCEIRO.CONTA_JA_PAGA", a.a, "POST", "/contas/"+l.ID+"/cancelar", "")
+	if n := len(a.trilha.de(entConta, l.ID)); n != 3 {
 		t.Fatalf("registros do lançamento: %d", n)
 	}
 }
@@ -186,11 +186,11 @@ func TestTrilhaDasExclusoes(t *testing.T) {
 	a := montar(t, nil)
 	var cat, cp comID
 	a.ok(201, a.a, "POST", "/categorias", `{"nome":"Transporte","tipo":"DESPESA"}`, &cat)
-	a.ok(201, a.a, "POST", "/contrapartes", `{"nome":"Fornecedor X","tipo":"FORNECEDOR","email":"contato@x.com.br"}`, &cp)
-	obra := a.criarObra(a.a, "Obra Sul")
+	a.ok(201, a.a, "POST", "/fornecedores-e-clientes", `{"nome":"Fornecedor X","tipo":"FORNECEDOR","email":"contato@x.com.br"}`, &cp)
+	centroDeCusto := a.criarCentroDeCusto(a.a, "Obra Sul")
 	a.ok(204, a.a, "DELETE", "/categorias/"+cat.ID, "", nil)
-	a.ok(204, a.a, "DELETE", "/contrapartes/"+cp.ID, "", nil)
-	a.ok(204, a.a, "DELETE", "/obras/"+obra, "", nil)
+	a.ok(204, a.a, "DELETE", "/fornecedores-e-clientes/"+cp.ID, "", nil)
+	a.ok(204, a.a, "DELETE", "/centros-de-custo/"+centroDeCusto, "", nil)
 
 	excluiu := a.trilha.uma(entCategoria, cat.ID, auditoriaapi.Excluiu)
 	exigirAlteracao(t, excluiu, "nome", "Transporte", "<nil>")
@@ -200,9 +200,9 @@ func TestTrilhaDasExclusoes(t *testing.T) {
 		t.Fatalf("usuário: %+v", excluiu)
 	}
 	// e-mail sai mascarado (lista central de campos sensíveis)
-	exigirAlteracao(t, a.trilha.uma(entContraparte, cp.ID, auditoriaapi.Criou), "email", "<nil>", "c***@x.com.br")
-	exigirAlteracao(t, a.trilha.uma(entContraparte, cp.ID, auditoriaapi.Excluiu), "nome", "Fornecedor X", "<nil>")
-	exigirAlteracao(t, a.trilha.uma(entObra, obra, auditoriaapi.Excluiu), "nome", "Obra Sul", "<nil>")
+	exigirAlteracao(t, a.trilha.uma(entFornecedorOuCliente, cp.ID, auditoriaapi.Criou), "email", "<nil>", "c***@x.com.br")
+	exigirAlteracao(t, a.trilha.uma(entFornecedorOuCliente, cp.ID, auditoriaapi.Excluiu), "nome", "Fornecedor X", "<nil>")
+	exigirAlteracao(t, a.trilha.uma(entCentroDeCusto, centroDeCusto, auditoriaapi.Excluiu), "nome", "Obra Sul", "<nil>")
 }
 
 func TestTrilhaNaoGravaSemATransacao(t *testing.T) {
@@ -225,53 +225,54 @@ func TestTrilhaNaoGravaSemATransacao(t *testing.T) {
 
 	// trilha falhando falha a operação, e nada é gravado
 	a.trilha.falhar = errors.New("trilha fora do ar")
-	if rec := a.chamar(a.a, "POST", "/obras", `{"nome":"Obra Norte"}`); rec.Code != 500 {
+	if rec := a.chamar(a.a, "POST", "/centros-de-custo", `{"nome":"Obra Norte"}`); rec.Code != 500 {
 		t.Fatalf("esperava 500, veio %d %s", rec.Code, rec.Body.String())
 	}
 	a.trilha.falhar = nil
-	rec := a.ok(200, a.a, "GET", "/obras", "", nil)
+	rec := a.ok(200, a.a, "GET", "/centros-de-custo", "", nil)
 	if strings.Contains(rec.Body.String(), "Obra Norte") {
-		t.Fatalf("obra gravada sem trilha: %s", rec.Body.String())
+		t.Fatalf("centro de custo gravado sem trilha: %s", rec.Body.String())
 	}
 }
 
 func TestTrilhaDoParceladoEmBlocos(t *testing.T) {
 	a := montar(t, nil)
-	obra := a.criarObra(a.a, "Obra")
+	centroDeCusto := a.criarCentroDeCusto(a.a, "Obra")
 	var cp comID
-	a.ok(201, a.a, "POST", "/contrapartes", `{"nome":"Banco","tipo":"FORNECEDOR"}`, &cp)
+	a.ok(201, a.a, "POST", "/fornecedores-e-clientes", `{"nome":"Banco","tipo":"FORNECEDOR"}`, &cp)
 	var parcelas []lanc
-	// 3 blocos (30 + 30 + 5), cada um com obra, obra × categoria e contraparte nos resumos: cabe nos 100 itens
-	a.ok(201, a.a, "POST", "/lancamentos/parcelado", `{"tipo":"DESPESA","valor":650,"parcelas":65,`+
-		`"primeiroVencimento":"2027-01-10","descricao":"Máquina","categoria":"Equipamento","obraId":"`+obra+
-		`","contraparteId":"`+cp.ID+`"}`, &parcelas)
+	// 3 blocos (30 + 30 + 5), cada um com centro de custo, centro de custo × categoria e fornecedor ou cliente nos
+	// resumos: cabe nos 100 itens
+	a.ok(201, a.a, "POST", "/contas/parcelado", `{"tipo":"DESPESA","valor":650,"parcelas":65,`+
+		`"primeiroVencimento":"2027-01-10","descricao":"Máquina","categoria":"Equipamento","centroDeCustoId":"`+centroDeCusto+
+		`","fornecedorOuClienteId":"`+cp.ID+`"}`, &parcelas)
 	if len(parcelas) != 65 {
 		t.Fatalf("parcelas: %d", len(parcelas))
 	}
-	criados := a.trilha.de(entLancamento, "")
+	criados := a.trilha.de(entConta, "")
 	if len(criados) != 65 {
 		t.Fatalf("registros das parcelas: %d", len(criados))
 	}
-	ultima := a.trilha.uma(entLancamento, parcelas[64].ID, auditoriaapi.Criou)
+	ultima := a.trilha.uma(entConta, parcelas[64].ID, auditoriaapi.Criou)
 	exigirAlteracao(t, ultima, "parcela", "<nil>", "65")
 	exigirAlteracao(t, ultima, "parcelas", "<nil>", "65")
-	exigirAlteracao(t, ultima, "obraNome", "<nil>", "Obra")
-	exigirAlteracao(t, ultima, "contraparteNome", "<nil>", "Banco")
+	exigirAlteracao(t, ultima, "centroDeCustoNome", "<nil>", "Obra")
+	exigirAlteracao(t, ultima, "fornecedorOuClienteNome", "<nil>", "Banco")
 
 	var canceladas []lanc
-	a.ok(200, a.a, "POST", "/lancamentos/parcelamentos/"+*parcelas[0].ParcelamentoID+"/cancelar", "", &canceladas)
-	cancelou := a.trilha.uma(entLancamento, parcelas[3].ID, auditoriaapi.Alterou)
+	a.ok(200, a.a, "POST", "/contas/parcelamentos/"+*parcelas[0].ParcelamentoID+"/cancelar", "", &canceladas)
+	cancelou := a.trilha.uma(entConta, parcelas[3].ID, auditoriaapi.Alterou)
 	exigirAlteracao(t, cancelou, "situacao", Pendente, Cancelado)
 }
 
 func TestTrilhaDoOrcamentoRecorrenteAnexoEAviso(t *testing.T) {
 	a := montar(t, nil)
-	obra := a.criarObra(a.a, "Obra")
-	a.ok(200, a.a, "PUT", "/obras/"+obra+"/orcamento", `{"itens":[{"categoria":"Material","valor":100},{"categoria":"Frete","valor":5}]}`, nil)
+	centroDeCusto := a.criarCentroDeCusto(a.a, "Obra")
+	a.ok(200, a.a, "PUT", "/centros-de-custo/"+centroDeCusto+"/orcamento", `{"itens":[{"categoria":"Material","valor":100},{"categoria":"Frete","valor":5}]}`, nil)
 	if n := len(a.trilha.de(entOrcamento, "")); n != 2 {
 		t.Fatalf("orçamento criado: %d", n)
 	}
-	a.ok(200, a.a, "PUT", "/obras/"+obra+"/orcamento", `{"itens":[{"categoria":"Material","valor":120}]}`, nil)
+	a.ok(200, a.a, "PUT", "/centros-de-custo/"+centroDeCusto+"/orcamento", `{"itens":[{"categoria":"Material","valor":120}]}`, nil)
 	var alterou, excluiu int
 	for _, r := range a.trilha.de(entOrcamento, "") {
 		switch r.Acao {
@@ -288,9 +289,9 @@ func TestTrilhaDoOrcamentoRecorrenteAnexoEAviso(t *testing.T) {
 	}
 
 	var regra comID
-	a.ok(201, a.a, "POST", "/lancamentos-recorrentes", `{"tipo":"DESPESA","valor":1,"descricao":"Internet","categoria":"x",`+
+	a.ok(201, a.a, "POST", "/contas-recorrentes", `{"tipo":"DESPESA","valor":1,"descricao":"Internet","categoria":"x",`+
 		`"periodicidade":"MENSAL","dataBase":"2026-01-10","vigenciaInicio":"2026-01-01"}`, &regra)
-	a.ok(200, a.a, "POST", "/lancamentos-recorrentes/"+regra.ID+"/cancelar", "", nil)
+	a.ok(200, a.a, "POST", "/contas-recorrentes/"+regra.ID+"/cancelar", "", nil)
 	exigirAlteracao(t, a.trilha.uma(entRecorrente, regra.ID, auditoriaapi.Criou), "periodicidade", "<nil>", "MENSAL")
 	exigirAlteracao(t, a.trilha.uma(entRecorrente, regra.ID, auditoriaapi.Alterou), "ativo", "true", "false")
 
@@ -309,8 +310,8 @@ func TestTrilhaDoOrcamentoRecorrenteAnexoEAviso(t *testing.T) {
 	}
 }
 
-// TestTrilhaDoOrcamentoCabeNaTransacao: 100 linhas novas de uma vez dão 97 registros por linha e um da obra com o
-// resto, para a transação (conferência + orçamento + trilha) não passar de 100 itens.
+// TestTrilhaDoOrcamentoCabeNaTransacao: 100 linhas novas de uma vez dão 97 registros por linha e um do centro de custo
+// com o resto, para a transação (conferência + orçamento + trilha) não passar de 100 itens.
 func TestTrilhaDoOrcamentoCabeNaTransacao(t *testing.T) {
 	m := &Modulo{relogio: relogio.NovoFixo(time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC))}
 	e := tenant.DaRotina(uuid.New())
@@ -318,13 +319,13 @@ func TestTrilhaDoOrcamentoCabeNaTransacao(t *testing.T) {
 	for i := range 100 {
 		itens = append(itens, ItemDoOrcamento{CategoriaID: fmt.Sprintf("c%03d", i), Categoria: fmt.Sprintf("Cat %03d", i), Valor: 100})
 	}
-	regs := m.registrosDoOrcamento(context.Background(), e, "obra", nil, itens)
+	regs := m.registrosDoOrcamento(context.Background(), e, "centro_de_custo", nil, itens)
 	if len(regs) != maximoDeRegistrosDoOrcamento {
 		t.Fatalf("registros: %d", len(regs))
 	}
 	junto := regs[len(regs)-1]
 	depois, _ := junto.Alteracoes["itens"].Depois.([]any)
-	if junto.EntidadeID != "obra" || junto.Acao != auditoriaapi.Alterou || len(depois) != 3 || depois[0] != "Cat 097=1.00" {
-		t.Fatalf("registro da obra: %+v", junto)
+	if junto.EntidadeID != "centro_de_custo" || junto.Acao != auditoriaapi.Alterou || len(depois) != 3 || depois[0] != "Cat 097=1.00" {
+		t.Fatalf("registro do centro de custo: %+v", junto)
 	}
 }

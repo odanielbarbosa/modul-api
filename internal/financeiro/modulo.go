@@ -1,24 +1,24 @@
-// Package financeiro é o módulo Financeiro (no Java: gestaofinanceira): lançamentos (avulsos, parcelados e
-// recorrentes), categorias, fornecedores e clientes (contrapartes), centros de custo (obras) e orçamento,
+// Package financeiro é o módulo Financeiro (no Java: gestaofinanceira): contas (avulsas, parceladas e
+// recorrentes), categorias, fornecedores e clientes, centros de custo e orçamento,
 // comprovantes, relatórios e o aviso por e-mail das contas a vencer.
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
 //
-//	SK = LANC#<vencimento>#<id>        lançamento (copia o nome da categoria, da obra e da contraparte)
-//	SK = LANCID#<id>                   aponta o vencimento do lançamento (o front só manda o id)
-//	SK = PARCELAMENTO#<id>             os ids das parcelas, em ordem
-//	SK = RECORRENTE#<id>               regra de lançamento recorrente
+//	SK = CONTA#<vencimento>#<id>        conta (copia o nome da categoria, do centro de custo e do fornecedor ou cliente)
+//	SK = CONTAID#<id>                   aponta o vencimento da conta (o front só manda o id)
+//	SK = PARCELAMENTO#<id>              os ids das parcelas, em ordem
+//	SK = RECORRENTE#<id>                regra de conta recorrente
 //	SK = CATEGORIA#<id>, CATNOME#<nome minúsculo>          categoria e o nome único
-//	SK = CONTRAPARTE#<id>, CONTRAPARTENOME#<nome minúsculo>
-//	SK = OBRA#<id>, OBRANOME#<nome minúsculo>, ORCAMENTO#<obra>
-//	SK = RESUMO#OBRA#<id>, RESUMO#OBRA#<id>#CAT#<categoria>, RESUMO#CONTRAPARTE#<id>   totais (ADD na transação)
-//	SK = ANEXO#<lançamento>#<id>       metadados do comprovante (o arquivo fica no S3)
-//	SK = AVISO#<usuário>               a escolha do aviso por e-mail
-//	SK = SEQ#LANC                      o último número de lançamento da empresa
-//	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTA#<id>, TRANSF#<id>   caixa e bancos
+//	SK = FORNECEDORCLIENTE#<id>, FORNECEDORCLIENTENOME#<nome minúsculo>
+//	SK = CENTRO#<id>, CENTRONOME#<nome minúsculo>, ORCAMENTO#<id do centro de custo>
+//	SK = RESUMO#CENTRO#<id>, RESUMO#CENTRO#<id>#CAT#<categoria>, RESUMO#FORNECEDORCLIENTE#<id>   totais (ADD na transação)
+//	SK = ANEXO#<conta>#<id>             metadados do comprovante (o arquivo fica no S3)
+//	SK = AVISO#<usuário>                a escolha do aviso por e-mail
+//	SK = SEQ#CONTA                      o último número de conta da empresa
+//	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTABANCARIA#<id>, TRANSF#<id>   caixa e bancos
 //
-// Índices: GSI1 por obra, GSI2 por contraparte, GSI3 pendentes por vencimento (esparso), GSI4 por categoria e
-// GSI5 das rotinas (empresas com resumos e avisos ligados; chave global).
+// Índices: GSI1 por centro de custo, GSI2 por fornecedor ou cliente, GSI3 pendentes por vencimento (esparso), GSI4 por
+// categoria e GSI5 das rotinas (empresas com resumos e avisos ligados; chave global).
 package financeiro
 
 import (
@@ -175,39 +175,39 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("PUT", "/categorias/{id}", m.editarCategoria)
 	r("DELETE", "/categorias/{id}", m.excluirCategoria)
 
-	r("GET", "/contrapartes", m.listarContrapartes)
-	r("POST", "/contrapartes", m.criarContraparte)
-	r("GET", "/contrapartes/{id}", m.buscarContraparte)
-	r("PUT", "/contrapartes/{id}", m.editarContraparte)
-	r("DELETE", "/contrapartes/{id}", m.excluirContraparte)
+	r("GET", "/fornecedores-e-clientes", m.listarFornecedoresOuClientes)
+	r("POST", "/fornecedores-e-clientes", m.criarFornecedorOuCliente)
+	r("GET", "/fornecedores-e-clientes/{id}", m.buscarFornecedorOuCliente)
+	r("PUT", "/fornecedores-e-clientes/{id}", m.editarFornecedorOuCliente)
+	r("DELETE", "/fornecedores-e-clientes/{id}", m.excluirFornecedorOuCliente)
 
-	r("GET", "/obras", m.listarObras)
-	r("POST", "/obras", m.criarObra)
-	r("GET", "/obras/{id}", m.buscarObra)
-	r("PUT", "/obras/{id}", m.editarObra)
-	r("DELETE", "/obras/{id}", m.excluirObra)
-	r("GET", "/obras/{id}/resumo", m.resumoDaObra)
-	r("GET", "/obras/{id}/orcamento", m.orcamentoDaObra)
-	r("PUT", "/obras/{id}/orcamento", m.definirOrcamento)
+	r("GET", "/centros-de-custo", m.listarCentrosDeCusto)
+	r("POST", "/centros-de-custo", m.criarCentroDeCusto)
+	r("GET", "/centros-de-custo/{id}", m.buscarCentroDeCusto)
+	r("PUT", "/centros-de-custo/{id}", m.editarCentroDeCusto)
+	r("DELETE", "/centros-de-custo/{id}", m.excluirCentroDeCusto)
+	r("GET", "/centros-de-custo/{id}/resumo", m.resumoDoCentroDeCusto)
+	r("GET", "/centros-de-custo/{id}/orcamento", m.orcamentoDoCentroDeCusto)
+	r("PUT", "/centros-de-custo/{id}/orcamento", m.definirOrcamento)
 
-	r("POST", "/lancamentos", m.registrarLancamento)
-	r("GET", "/lancamentos", m.listarLancamentos)
-	r("GET", "/lancamentos/exportar", m.exportarLancamentos)
-	r("GET", "/lancamentos/fluxo-de-caixa", m.fluxoDeCaixa)
-	r("GET", "/lancamentos/por-categoria", m.porCategoria)
-	r("POST", "/lancamentos/parcelado", m.registrarParcelamento)
-	r("POST", "/lancamentos/parcelamentos/{parcelamentoId}/cancelar", m.cancelarParcelamento)
-	r("PUT", "/lancamentos/{id}", m.editarLancamento)
-	r("POST", "/lancamentos/{id}/pagar", m.pagarLancamento)
-	r("POST", "/lancamentos/{id}/cancelar", m.cancelarLancamento)
+	r("POST", "/contas", m.registrarConta)
+	r("GET", "/contas", m.listarContas)
+	r("GET", "/contas/exportar", m.exportarContas)
+	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
+	r("GET", "/contas/por-categoria", m.porCategoria)
+	r("POST", "/contas/parcelado", m.registrarParcelamento)
+	r("POST", "/contas/parcelamentos/{parcelamentoId}/cancelar", m.cancelarParcelamento)
+	r("PUT", "/contas/{id}", m.editarConta)
+	r("POST", "/contas/{id}/pagar", m.pagarConta)
+	r("POST", "/contas/{id}/cancelar", m.cancelarConta)
 
-	r("POST", "/lancamentos-recorrentes", m.registrarRecorrente)
-	r("POST", "/lancamentos-recorrentes/{id}/cancelar", m.cancelarRecorrente)
+	r("POST", "/contas-recorrentes", m.registrarRecorrente)
+	r("POST", "/contas-recorrentes/{id}/cancelar", m.cancelarRecorrente)
 
-	r("GET", "/lancamentos/{lancamentoId}/comprovantes", m.listarComprovantes)
-	r("POST", "/lancamentos/{lancamentoId}/comprovantes", m.anexarComprovante)
-	r("GET", "/lancamentos/{lancamentoId}/comprovantes/{anexoId}", m.baixarComprovante)
-	r("DELETE", "/lancamentos/{lancamentoId}/comprovantes/{anexoId}", m.excluirComprovante)
+	r("GET", "/contas/{contaId}/comprovantes", m.listarComprovantes)
+	r("POST", "/contas/{contaId}/comprovantes", m.anexarComprovante)
+	r("GET", "/contas/{contaId}/comprovantes/{anexoId}", m.baixarComprovante)
+	r("DELETE", "/contas/{contaId}/comprovantes/{anexoId}", m.excluirComprovante)
 
 	r("GET", "/contas-bancarias", m.listarContasBancarias)
 	r("POST", "/contas-bancarias", m.criarContaBancaria)
@@ -344,8 +344,8 @@ func (m *Modulo) doIndice(ctx context.Context, indice int, pk, prefixo string, l
 type transacao struct {
 	tabela string
 	itens  []types.TransactWriteItem
-	// resumos somam as mudanças de todos os lançamentos da transação: um item de resumo só pode aparecer uma vez
-	// nela (parcelas da mesma obra ou contraparte), então o ADD sai junto, no executar.
+	// resumos somam as mudanças de todas as contas da transação: um item de resumo só pode aparecer uma vez
+	// nela (parcelas do mesmo centro de custo ou fornecedor ou cliente), então o ADD sai junto, no executar.
 	resumos deltas
 	empresa tenant.EmpresaID
 }
@@ -417,7 +417,7 @@ func versaoIgual(v int64) (string, map[string]types.AttributeValue) {
 
 const naoExiste = "attribute_not_exists(PK)"
 
-// conferir põe na transação uma condição sobre um item que ela não grava (ex.: a obra ainda existe).
+// conferir põe na transação uma condição sobre um item que ela não grava (ex.: o centro de custo ainda existe).
 func (t *transacao) conferir(chave map[string]types.AttributeValue, condicao string) {
 	t.itens = append(t.itens, types.TransactWriteItem{ConditionCheck: &types.ConditionCheck{
 		TableName: aws.String(t.tabela), Key: chave, ConditionExpression: aws.String(condicao),

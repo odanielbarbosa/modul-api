@@ -20,7 +20,7 @@ var acaoDeTeste = Acao{Codigo: "FIN.REGISTRAR", Modulo: "FIN", Acesso: "FIN_EDIT
 	Instrucoes: "tipo: DESPESA ou RECEITA", Esquema: json.RawMessage(`{"type":"object","properties":{"valor":{"type":"number"}},"required":["valor"]}`)}
 
 var topicosDeTeste = []Topico{
-	{Codigo: "FIN.LANCAMENTOS", Titulo: "Lançamentos", Caminho: "/fin/lancamentos", Texto: "Clique em Novo lançamento."},
+	{Codigo: "FIN.CONTAS", Titulo: "Lançamentos", Caminho: "/fin/contas", Texto: "Clique em Novo lançamento."},
 	{Codigo: "PLAT.USUARIOS", Titulo: "Usuários", Caminho: "/usuarios", Restrito: true},
 }
 
@@ -174,7 +174,7 @@ func TestGeminiMandaOTextoComoDadoComAChaveNoHeaderELeAEscolha(t *testing.T) {
 	}
 	props := gc.ResponseJSONSchema.Properties
 	if strings.Join(props["tipo"].Enum, ",") != "ACAO,AJUDA,FORA_DO_ESCOPO" ||
-		strings.Join(props["tela"].Enum, ",") != "FIN.LANCAMENTOS,NENHUMA" ||
+		strings.Join(props["tela"].Enum, ",") != "FIN.CONTAS,NENHUMA" ||
 		strings.Join(props["acao"].Enum, ",") != "FIN.REGISTRAR,NENHUMA" ||
 		strings.Join(gc.ResponseJSONSchema.Required, ",") != "tipo,acao,valoresJson,faltando,mensagem,tela" {
 		t.Fatalf("esquema: %+v", gc.ResponseJSONSchema)
@@ -198,7 +198,7 @@ func TestGeminiNenhumaAcaoViraVazia(t *testing.T) {
 
 func TestGeminiModoAjudaMandaAsAcoesDaLicencaSemOsCamposELeATela(t *testing.T) {
 	escolha := mustJSON(map[string]any{"tipo": "ACAO_DA_LICENCA", "acao": "FIN.REGISTRAR", "valoresJson": "{}",
-		"faltando": []string{}, "mensagem": "", "tela": "FIN.LANCAMENTOS"})
+		"faltando": []string{}, "mensagem": "", "tela": "FIN.CONTAS"})
 	p := &provedorFalso{status: 200, resposta: envelopeGemini(escolha)}
 	r, err := gemini(servir(t, p), "", 5*time.Second, nil).Interpretar(context.Background(), "lança uma despesa",
 		dia("2026-11-23"), modoAjudaDeTeste)
@@ -223,7 +223,7 @@ func TestGeminiModoAjudaMandaAsAcoesDaLicencaSemOsCamposELeATela(t *testing.T) {
 		!strings.Contains(p.corpo, `"acao":{"type":"string","enum":["FIN.REGISTRAR","NENHUMA"]}`) {
 		t.Fatalf("esquema: %s", p.corpo)
 	}
-	if r.Tipo != "ACAO_DA_LICENCA" || r.Acao != "FIN.REGISTRAR" || r.Tela != "FIN.LANCAMENTOS" {
+	if r.Tipo != "ACAO_DA_LICENCA" || r.Acao != "FIN.REGISTRAR" || r.Tela != "FIN.CONTAS" {
 		t.Fatalf("resposta: %+v", r)
 	}
 }

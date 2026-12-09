@@ -94,7 +94,7 @@ func (f *modeloFalso) Interpretar(_ context.Context, texto string, hoje time.Tim
 
 func (f *modeloFalso) repertorio() Repertorio { f.mu.Lock(); defer f.mu.Unlock(); return f.recebido }
 
-const lancar = "FINANCEIRO.REGISTRAR_LANCAMENTO"
+const lancar = "FINANCEIRO.REGISTRAR_CONTA"
 
 type ambiente struct {
 	t        *testing.T
@@ -276,7 +276,7 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 		t.Fatalf("modo: %+v", r)
 	}
 	topicos := codigos(r.Topicos, func(t Topico) string { return t.Codigo })
-	contem(t, "tópicos", topicos, "IDENTIDADE_ACESSO.PERFIL", "LIA.ASSISTENTE", "FINANCEIRO.LANCAMENTOS")
+	contem(t, "tópicos", topicos, "IDENTIDADE_ACESSO.PERFIL", "LIA.ASSISTENTE", "FINANCEIRO.CONTAS")
 	naoContem(t, "tópicos", topicos, "CONTRATOS.CONTRATOS", "COMERCIAL.BUSCA", "ESTOQUE.MATERIAIS")
 	var restritos []string
 	for _, tp := range r.Topicos {
@@ -287,7 +287,7 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 			}
 		}
 	}
-	contem(t, "restritos", restritos, "IDENTIDADE_ACESSO.USUARIOS", "FINANCEIRO.LANCAMENTOS")
+	contem(t, "restritos", restritos, "IDENTIDADE_ACESSO.USUARIOS", "FINANCEIRO.CONTAS")
 	contrataveis := codigos(r.Contrataveis, func(c Contratavel) string { return c.Codigo })
 	if strings.Join(contrataveis, ",") != "COMERCIAL,CONTRATOS,ESTOQUE,LIA" {
 		t.Fatalf("contratáveis: %v", contrataveis)
@@ -304,7 +304,7 @@ func TestSemLicencaPedirUmaAcaoRespondeQueEDaLicencaEApontaATela(t *testing.T) {
 	a := montar(t)
 	m := a.membro("LiaUpgrade Ltda", false, "FINANCEIRO_VISUALIZAR", "FINANCEIRO_EDITAR")
 	a.modelo.resposta = RespostaDoModelo{Tipo: "ACAO_DA_LICENCA", Acao: lancar,
-		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "FINANCEIRO.LANCAMENTOS", TokensEntrada: 900, TokensSaida: 20}
+		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "FINANCEIRO.CONTAS", TokensEntrada: 900, TokensSaida: 20}
 	rec := a.pedir(m.token, "lança uma despesa de 130 para fevereiro")
 	want := `{"acao":null,"valores":{},"faltando":[],"mensagem":"Fazer isso pelo assistente faz parte da licença da ` +
 		`Lia. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
@@ -325,14 +325,14 @@ func TestComLicencaEAcessoAAcaoFunciona(t *testing.T) {
 		Valores:  Valores{{"tipo", json.RawMessage(`"DESPESA"`)}, {"inventado", json.RawMessage("1")}},
 		Mensagem: "Despesa; falta o valor.", TokensEntrada: 900, TokensSaida: 30}
 	corpo := a.ok(200, m.token, "GET", "/lia/status", "", nil)
-	want := `{"ativo":true,"acoes":[{"codigo":"FINANCEIRO.REGISTRAR_LANCAMENTO","modulo":"FINANCEIRO",` +
+	want := `{"ativo":true,"acoes":[{"codigo":"FINANCEIRO.REGISTRAR_CONTA","modulo":"FINANCEIRO",` +
 		`"descricao":"Registrar um lançamento financeiro: uma despesa (conta a pagar) ou uma receita (valor a receber)."}],"licenciado":true,` +
 		`"saldo":{"franquiaDoMes":2,"usadosDoMes":0,"restanteDoMes":2,"emPacotes":0,"disponivel":2,"renovaEm":"2027-01-01"}}`
 	if corpo != want {
 		t.Fatalf("status: %s", corpo)
 	}
 	rec := a.pedir(m.token, "lança uma despesa")
-	want = `{"acao":{"codigo":"FINANCEIRO.REGISTRAR_LANCAMENTO","modulo":"FINANCEIRO",` +
+	want = `{"acao":{"codigo":"FINANCEIRO.REGISTRAR_CONTA","modulo":"FINANCEIRO",` +
 		`"descricao":"Registrar um lançamento financeiro: uma despesa (conta a pagar) ou uma receita (valor a receber)."},"valores":{"tipo":"DESPESA"},` +
 		`"faltando":["valor","descricao","categoria","dataVencimento"],"mensagem":"Despesa; falta o valor.","tipo":"ACAO",` +
 		`"tela":null,"licencaNecessaria":false}`

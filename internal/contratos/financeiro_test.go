@@ -9,12 +9,12 @@ import (
 
 func TestLancarNoFinanceiro(t *testing.T) {
 	a := montar(t, nil)
-	obra := "6b0f2a43-5f4b-4d0e-9c43-0a4f7f9d2b11"
-	a.financeiro.obras[a.empresaA.String()+"|"+obra] = "Residencial Ipê"
+	centroDeCusto := "6b0f2a43-5f4b-4d0e-9c43-0a4f7f9d2b11"
+	a.financeiro.centrosDeCusto[a.empresaA.String()+"|"+centroDeCusto] = "Residencial Ipê"
 	c := a.criar(a.a, `{"tipo":"FORNECEDOR","titulo":"Locação de andaime","parte":{"nome":"Andaimes Silva",`+
 		`"documento":"11222333000181"},"valor":1000,"periodicidade":"MENSAL","dataInicio":"2026-12-01",`+
-		`"dataFim":"2027-05-31","obraId":"`+obra+`"}`)
-	caminho := "/" + c.ID + "/lancamentos"
+		`"dataFim":"2027-05-31","centroDeCustoId":"`+centroDeCusto+`"}`)
+	caminho := "/" + c.ID + "/contas"
 
 	rec := a.ok(200, a.leitor, "GET", caminho, "", nil)
 	if corpo(rec) != `{"quantidade":0,"pendentes":0,"valorPendente":0,"pagas":0,"valorPago":0,"proximoVencimento":null}` {
@@ -39,7 +39,7 @@ func TestLancarNoFinanceiro(t *testing.T) {
 		vencimentos = append(vencimentos, parcela.Vencimento)
 	}
 	if p.ContratoID != c.ID || p.Receita || p.Descricao != "Contrato nº 1 — Locação de andaime" || p.Categoria != "Contratos" ||
-		p.ObraID != obra || p.ParteNome != "Andaimes Silva" || p.ParteDocumento != "11222333000181" ||
+		p.CentroDeCustoID != centroDeCusto || p.ParteNome != "Andaimes Silva" || p.ParteDocumento != "11222333000181" ||
 		!igual(centavos, []int64{100000, 100000, 100000, 120000, 120000, 120000}) ||
 		vencimentos[0] != "2026-12-01" || vencimentos[5] != "2027-05-01" {
 		t.Fatalf("parcelas: %+v", p)
@@ -64,14 +64,14 @@ func TestLancarNoFinanceiro(t *testing.T) {
 		t.Fatalf("sem financeiro: %s", corpo(rec))
 	}
 	outro := a.criar(a.a, `{"tipo":"CLIENTE","titulo":"x","parte":{"nome":"y"},"valor":100,"dataInicio":"2026-12-01"}`)
-	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Financeiro.",
-		a.a, "POST", "/"+outro.ID+"/lancamentos", "")
+	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a centros de custo e contas exige o módulo Financeiro.",
+		a.a, "POST", "/"+outro.ID+"/contas", "")
 	a.licencas.ligar(ModuloFinanceiro, true)
 
 	// valor único rateado (o resto nas primeiras), receita do cliente, categoria e primeiro vencimento informados
-	rec = a.ok(201, a.a, "POST", "/"+outro.ID+"/lancamentos", `{"quantidade":3,"categoria":" Serviços ","primeiroVencimento":"2027-01-15"}`, nil)
+	rec = a.ok(201, a.a, "POST", "/"+outro.ID+"/contas", `{"quantidade":3,"categoria":" Serviços ","primeiroVencimento":"2027-01-15"}`, nil)
 	p = a.financeiro.lancados[1]
-	if !p.Receita || p.Categoria != "Serviços" || p.ObraID != "" || len(p.Parcelas) != 3 ||
+	if !p.Receita || p.Categoria != "Serviços" || p.CentroDeCustoID != "" || len(p.Parcelas) != 3 ||
 		p.Parcelas[0] != (financeiroapi.Parcela{Vencimento: "2027-01-15", Centavos: 3334}) ||
 		p.Parcelas[2] != (financeiroapi.Parcela{Vencimento: "2027-03-15", Centavos: 3333}) {
 		t.Fatalf("rateio: %+v %s", p, corpo(rec))
@@ -79,9 +79,9 @@ func TestLancarNoFinanceiro(t *testing.T) {
 
 	parceiro := a.criar(a.a, `{"tipo":"PARCEIRO","titulo":"x","parte":{"nome":"y"},"valor":0.02,"dataInicio":"2026-12-01"}`)
 	a.regra("CONTRATOS.TIPO_OBRIGATORIO", "Informe se as contas do contrato são a receber (RECEITA) ou a pagar (DESPESA).",
-		a.a, "POST", "/"+parceiro.ID+"/lancamentos", "")
+		a.a, "POST", "/"+parceiro.ID+"/contas", "")
 	a.regra("CONTRATOS.PARCELAS_INVALIDAS", "O valor do contrato não dá um centavo por parcela.", a.a, "POST",
-		"/"+parceiro.ID+"/lancamentos", `{"tipo":"despesa","quantidade":3}`)
+		"/"+parceiro.ID+"/contas", `{"tipo":"despesa","quantidade":3}`)
 }
 
 func TestLancarAoMesmoTempo(t *testing.T) {
@@ -93,7 +93,7 @@ func TestLancarAoMesmoTempo(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			codigos[i] = a.chamar(a.a, "POST", "/"+c.ID+"/lancamentos", "").Code
+			codigos[i] = a.chamar(a.a, "POST", "/"+c.ID+"/contas", "").Code
 		}()
 	}
 	wg.Wait()

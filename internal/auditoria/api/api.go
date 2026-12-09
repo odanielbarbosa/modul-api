@@ -6,7 +6,7 @@
 // Exclusao) e põe Trilha.Itens na MESMA transação da mudança: rollback desfaz o registro junto, e uma falha ao gravar
 // o registro falha a operação, como no Java.
 //
-//	reg := auditoriaapi.DoRequest(ctx, empresa, agora, "gestaofinanceira", "lancamento", id,
+//	reg := auditoriaapi.DoRequest(ctx, empresa, agora, "financeiro", "conta", id,
 //		auditoriaapi.Alterou, auditoriaapi.Diferenca(antes, depois))
 //	t.itens = append(t.itens, m.trilha.Itens(reg)...)
 //
@@ -52,7 +52,7 @@ type Registro struct {
 	UsuarioID uuid.UUID
 	// Operador: quem mudou é o operador da plataforma (não pertence à empresa).
 	Operador bool
-	// Modulo é o schema do Java dono da tabela (ex.: gestaofinanceira); Entidade, a tabela (ex.: lancamento).
+	// Modulo é o módulo dono do dado (ex.: financeiro); Entidade, o tipo do dado (ex.: conta).
 	Modulo, Entidade, EntidadeID string
 	Acao                         Acao
 	// Alteracoes campo → antes/depois. Os valores sensíveis já saem protegidos de DoRequest (Proteger).
@@ -97,7 +97,7 @@ func (Desligada) Itens(...Registro) ([]types.TransactWriteItem, error) { return 
 // Filtro da listagem (tudo opcional; zero = qualquer um).
 type Filtro struct {
 	UsuarioID uuid.UUID
-	// Entidade é a tabela (ex.: lancamento).
+	// Entidade é o tipo do dado (ex.: conta).
 	Entidade string
 	Acao     Acao
 	// De (inclusive) e Ate (exclusive).

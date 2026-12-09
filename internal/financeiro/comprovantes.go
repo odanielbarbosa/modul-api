@@ -29,14 +29,14 @@ const (
 	tamanhoMaximoDoAnexo = 10 << 20
 	// maximoDaRequisicaoDeAnexo é o max-request-size do Spring (11 MB).
 	maximoDaRequisicaoDeAnexo = 11 << 20
-	anexosPorLancamento       = 10
+	anexosPorConta            = 10
 	tamanhoMaximoDoNome       = 255
 )
 
 // Anexo é o metadado de um comprovante; o arquivo fica no serviço de arquivos (S3), na pasta do módulo.
 type Anexo struct {
 	ID           string `dynamodbav:"id"`
-	LancamentoID string `dynamodbav:"lancamentoId"`
+	ContaID      string `dynamodbav:"contaId"`
 	NomeArquivo  string `dynamodbav:"nomeArquivo"`
 	TipoConteudo string `dynamodbav:"tipoConteudo"`
 	Tamanho      int64  `dynamodbav:"tamanho"`
@@ -44,7 +44,7 @@ type Anexo struct {
 	CriadoEm     int64  `dynamodbav:"criadoEm"`
 }
 
-func skAnexo(lancamento, id string) string { return "ANEXO#" + lancamento + "#" + id }
+func skAnexo(conta, id string) string { return "ANEXO#" + conta + "#" + id }
 
 type formato struct{ tipo, extensao string }
 
@@ -72,7 +72,7 @@ func detectarFormato(c []byte) (formato, bool) {
 
 var controleOuAspas = regexp.MustCompile(`[\x00-\x1f\x7f"]`)
 
-// nomeLimpo é o AnexoDoLancamento.nomeLimpo do Java: sem caminho, sem caracteres de controle e aspas, com a
+// nomeLimpo é o AnexoDaConta.nomeLimpo do Java: sem caminho, sem caracteres de controle e aspas, com a
 // extensão do formato e no máximo 255 caracteres.
 func nomeLimpo(original string, f formato) string {
 	nome := original[strings.LastIndexAny(original, `/\`)+1:]
@@ -110,8 +110,8 @@ func deAnexo(a Anexo) respostaDoComprovante {
 		Sha256: a.Sha256, CriadoEm: Instante(a.CriadoEm)}
 }
 
-func (m *Modulo) anexos(ctx context.Context, e tenant.EmpresaID, lancamento string) ([]Anexo, error) {
-	itens, err := m.doTipo(ctx, e, "ANEXO#"+lancamento+"#")
+func (m *Modulo) anexos(ctx context.Context, e tenant.EmpresaID, conta string) ([]Anexo, error) {
+	itens, err := m.doTipo(ctx, e, "ANEXO#"+conta+"#")
 	if err != nil {
 		return nil, err
 	}
@@ -128,24 +128,24 @@ func (m *Modulo) anexos(ctx context.Context, e tenant.EmpresaID, lancamento stri
 	return lista, nil
 }
 
-// lancamentoDoCaminho lê {lancamentoId} e confere que o lançamento é da empresa.
-func (m *Modulo) lancamentoDoCaminho(r *http.Request) (Lancamento, error) {
-	id, err := idDoCaminho(r, "lancamentoId")
+// contaDoCaminho lê {contaId} e confere que a conta é da empresa.
+func (m *Modulo) contaDoCaminho(r *http.Request) (Conta, error) {
+	id, err := idDoCaminho(r, "contaId")
 	if err != nil {
-		return Lancamento{}, err
+		return Conta{}, err
 	}
-	l, ok, err := m.lancamento(r.Context(), empresa(r), id)
+	l, ok, err := m.conta(r.Context(), empresa(r), id)
 	if err != nil {
-		return Lancamento{}, err
+		return Conta{}, err
 	}
 	if !ok {
-		return Lancamento{}, erroLancamentoNaoEncontrado(id)
+		return Conta{}, erroContaNaoEncontrada(id)
 	}
 	return l, nil
 }
 
 func (m *Modulo) listarComprovantes(w http.ResponseWriter, r *http.Request) error {
-	l, err := m.lancamentoDoCaminho(r)
+	l, err := m.contaDoCaminho(r)
 	if err != nil {
 		return err
 	}
@@ -203,9 +203,9 @@ func lerArquivo(w http.ResponseWriter, r *http.Request) (nome string, conteudo [
 	}
 }
 
-// anexarComprovante guarda o arquivo no S3 e o metadado no DynamoDB, contando no lançamento (até 10).
+// anexarComprovante guarda o arquivo no S3 e o metadado no DynamoDB, contando na conta (até 10).
 func (m *Modulo) anexarComprovante(w http.ResponseWriter, r *http.Request) error {
-	l, err := m.lancamentoDoCaminho(r)
+	l, err := m.contaDoCaminho(r)
 	if err != nil {
 		return err
 	}
@@ -221,7 +221,7 @@ func (m *Modulo) anexarComprovante(w http.ResponseWriter, r *http.Request) error
 	if grande {
 		return grandeDemais(w, r)
 	}
-	if l.QuantidadeDeAnexos >= anexosPorLancamento {
+	if l.QuantidadeDeAnexos >= anexosPorConta {
 		return limiteDeAnexos()
 	}
 	if len(conteudo) == 0 {
@@ -232,7 +232,7 @@ func (m *Modulo) anexarComprovante(w http.ResponseWriter, r *http.Request) error
 		return regra("ANEXO_INVALIDO", "Anexe um PDF ou uma foto (JPG, PNG ou WebP).")
 	}
 	soma := sha256.Sum256(conteudo)
-	a := Anexo{ID: uuid.NewString(), LancamentoID: l.ID, NomeArquivo: nomeLimpo(nome, f), TipoConteudo: f.tipo,
+	a := Anexo{ID: uuid.NewString(), ContaID: l.ID, NomeArquivo: nomeLimpo(nome, f), TipoConteudo: f.tipo,
 		Tamanho: int64(len(conteudo)), Sha256: hex.EncodeToString(soma[:]), CriadoEm: m.agora().UnixMilli()}
 	e := empresa(r)
 	ctx := r.Context()
@@ -243,16 +243,16 @@ func (m *Modulo) anexarComprovante(w http.ResponseWriter, r *http.Request) error
 		_ = m.arquivos.Apagar(ctx, e, pastaDosArquivos, a.ID)
 		return err
 	}
-	w.Header().Set("Location", raiz+"/lancamentos/"+l.ID+"/comprovantes/"+a.ID)
+	w.Header().Set("Location", raiz+"/contas/"+l.ID+"/comprovantes/"+a.ID)
 	return web.JSON(w, http.StatusCreated, deAnexo(a))
 }
 
 func limiteDeAnexos() error {
-	return regra("LIMITE_DE_ANEXOS", "O lançamento já tem "+strconv.Itoa(anexosPorLancamento)+" anexos; exclua algum antes.")
+	return regra("LIMITE_DE_ANEXOS", "O lançamento já tem "+strconv.Itoa(anexosPorConta)+" anexos; exclua algum antes.")
 }
 
-// contarAnexo grava o metadado e soma 1 na contagem do lançamento, na mesma transação.
-func (m *Modulo) contarAnexo(ctx context.Context, e tenant.EmpresaID, l Lancamento, a *Anexo) error {
+// contarAnexo grava o metadado e soma 1 na contagem da conta, na mesma transação.
+func (m *Modulo) contarAnexo(ctx context.Context, e tenant.EmpresaID, l Conta, a *Anexo) error {
 	return m.ajustarAnexos(ctx, e, l, func(t *transacao) error {
 		item, err := m.item(e, skAnexo(l.ID, a.ID), a, nil)
 		if err != nil {
@@ -263,9 +263,9 @@ func (m *Modulo) contarAnexo(ctx context.Context, e tenant.EmpresaID, l Lancamen
 	}, 1)
 }
 
-// ajustarAnexos põe a mudança e o ADD na contagem numa transação. A edição do lançamento pode mudar a SK dele no
+// ajustarAnexos põe a mudança e o ADD na contagem numa transação. A edição da conta pode mudar a SK dele no
 // meio: lê de novo e tenta outra vez.
-func (m *Modulo) ajustarAnexos(ctx context.Context, e tenant.EmpresaID, l Lancamento, mudar func(*transacao) error, sinal int64) error {
+func (m *Modulo) ajustarAnexos(ctx context.Context, e tenant.EmpresaID, l Conta, mudar func(*transacao) error, sinal int64) error {
 	for tentativa := 1; ; tentativa++ {
 		t := m.novaTransacao()
 		if err := mudar(t); err != nil {
@@ -275,21 +275,21 @@ func (m *Modulo) ajustarAnexos(ctx context.Context, e tenant.EmpresaID, l Lancam
 		valores := map[string]types.AttributeValue{":d": n(sinal)}
 		if sinal > 0 {
 			cond += " AND quantidadeDeAnexos < :maximo"
-			valores[":maximo"] = n(anexosPorLancamento)
+			valores[":maximo"] = n(anexosPorConta)
 		}
-		t.atualizar(m.chave(e, skLancamento(l.DataVencimento, l.ID)), "ADD quantidadeDeAnexos :d", cond, nil, valores)
+		t.atualizar(m.chave(e, skConta(l.DataVencimento, l.ID)), "ADD quantidadeDeAnexos :d", cond, nil, valores)
 		err := m.executar(ctx, t)
 		if !dynamo.CondicaoFalhou(err) {
 			return err
 		}
-		atual, ok, errLer := m.lancamento(ctx, e, l.ID)
+		atual, ok, errLer := m.conta(ctx, e, l.ID)
 		if errLer != nil {
 			return errLer
 		}
 		if !ok {
-			return erroLancamentoNaoEncontrado(l.ID)
+			return erroContaNaoEncontrada(l.ID)
 		}
-		if sinal > 0 && atual.QuantidadeDeAnexos >= anexosPorLancamento {
+		if sinal > 0 && atual.QuantidadeDeAnexos >= anexosPorConta {
 			return limiteDeAnexos()
 		}
 		if tentativa >= tentativas {
@@ -299,30 +299,30 @@ func (m *Modulo) ajustarAnexos(ctx context.Context, e tenant.EmpresaID, l Lancam
 	}
 }
 
-func (m *Modulo) anexoDoCaminho(r *http.Request) (Lancamento, Anexo, error) {
-	lancamentoID, err := idDoCaminho(r, "lancamentoId")
+func (m *Modulo) anexoDoCaminho(r *http.Request) (Conta, Anexo, error) {
+	contaID, err := idDoCaminho(r, "contaId")
 	if err != nil {
-		return Lancamento{}, Anexo{}, err
+		return Conta{}, Anexo{}, err
 	}
 	anexoID, err := idDoCaminho(r, "anexoId")
 	if err != nil {
-		return Lancamento{}, Anexo{}, err
+		return Conta{}, Anexo{}, err
 	}
 	e := empresa(r)
 	var a Anexo
-	ok, err := m.obter(r.Context(), e, skAnexo(lancamentoID, anexoID), &a)
+	ok, err := m.obter(r.Context(), e, skAnexo(contaID, anexoID), &a)
 	if err != nil {
-		return Lancamento{}, Anexo{}, err
+		return Conta{}, Anexo{}, err
 	}
 	if !ok {
-		return Lancamento{}, Anexo{}, erroAnexoNaoEncontrado(anexoID)
+		return Conta{}, Anexo{}, erroAnexoNaoEncontrado(anexoID)
 	}
-	l, ok, err := m.lancamento(r.Context(), e, lancamentoID)
+	l, ok, err := m.conta(r.Context(), e, contaID)
 	if err != nil {
-		return Lancamento{}, Anexo{}, err
+		return Conta{}, Anexo{}, err
 	}
 	if !ok {
-		return Lancamento{}, Anexo{}, erroAnexoNaoEncontrado(anexoID)
+		return Conta{}, Anexo{}, erroAnexoNaoEncontrado(anexoID)
 	}
 	return l, a, nil
 }

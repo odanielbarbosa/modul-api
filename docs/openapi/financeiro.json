@@ -316,7 +316,7 @@
         "tags" : [ "financeiro-conta-bancaria-controller" ]
       }
     },
-    "/financeiro/contrapartes" : {
+    "/financeiro/fornecedores-e-clientes" : {
       "get" : {
         "operationId" : "listar_3",
         "parameters" : [ {
@@ -381,14 +381,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaFinanceiroContraparteResponse"
+                  "$ref" : "#/components/schemas/PaginaFinanceiroFornecedorOuClienteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-contraparte-controller" ]
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       },
       "post" : {
         "operationId" : "criar_1",
@@ -406,7 +406,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroContraparteCommand"
+                "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteCommand"
               }
             }
           },
@@ -417,17 +417,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroContraparteResponse"
+                  "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-contraparte-controller" ]
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       }
     },
-    "/financeiro/contrapartes/{id}" : {
+    "/financeiro/fornecedores-e-clientes/{id}" : {
       "delete" : {
         "operationId" : "excluir_1",
         "parameters" : [ {
@@ -444,7 +444,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-contraparte-controller" ]
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       },
       "get" : {
         "operationId" : "buscar_1",
@@ -462,14 +462,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroResumoDaContraparteResponse"
+                  "$ref" : "#/components/schemas/FinanceiroResumoDoFornecedorOuClienteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-contraparte-controller" ]
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       },
       "put" : {
         "operationId" : "editar_2",
@@ -486,7 +486,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroContraparteCommand"
+                "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteCommand"
               }
             }
           },
@@ -497,17 +497,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroContraparteResponse"
+                  "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-contraparte-controller" ]
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       }
     },
-    "/financeiro/lancamentos" : {
+    "/financeiro/contas" : {
       "get" : {
         "operationId" : "listar_1",
         "parameters" : [ {
@@ -541,18 +541,18 @@
             "format" : "date"
           }
         }, {
-          "description" : "Só os lançamentos (e projeções) desta obra. Não combina com semObra.",
+          "description" : "Só as contas (e projeções) deste centro de custo. Não combina com semCentroDeCusto.",
           "in" : "query",
-          "name" : "obraId",
+          "name" : "centroDeCustoId",
           "required" : false,
           "schema" : {
             "type" : "string",
             "format" : "uuid"
           }
         }, {
-          "description" : "true = só os lançamentos sem obra (gerais da empresa). Não combina com obraId.",
+          "description" : "true = só as contas sem centro de custo (gerais da empresa). Não combina com centroDeCustoId.",
           "in" : "query",
-          "name" : "semObra",
+          "name" : "semCentroDeCusto",
           "required" : false,
           "schema" : {
             "type" : "boolean"
@@ -560,7 +560,7 @@
         }, {
           "description" : "Só os (e as projeções) deste fornecedor ou cliente.",
           "in" : "query",
-          "name" : "contraparteId",
+          "name" : "fornecedorOuClienteId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -575,7 +575,7 @@
             "type" : "string"
           }
         }, {
-          "description" : "Só as contas lançadas a partir deste contrato (Gestão de Contratos).",
+          "description" : "Só as contas lançadas a partir deste contrato (módulo Contratos).",
           "in" : "query",
           "name" : "contratoId",
           "required" : false,
@@ -630,14 +630,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaFinanceiroLancamentoResponse"
+                  "$ref" : "#/components/schemas/PaginaFinanceiroContaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       },
       "post" : {
         "operationId" : "registrar",
@@ -655,7 +655,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroRegistrarLancamentoCommand"
+                "$ref" : "#/components/schemas/FinanceiroRegistrarContaCommand"
               }
             }
           },
@@ -666,17 +666,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos-recorrentes" : {
+    "/financeiro/contas-recorrentes" : {
       "post" : {
         "operationId" : "registrar_1",
         "parameters" : [ {
@@ -693,7 +693,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroRegistrarLancamentoRecorrenteCommand"
+                "$ref" : "#/components/schemas/FinanceiroRegistrarContaRecorrenteCommand"
               }
             }
           },
@@ -704,17 +704,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoRecorrenteResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaRecorrenteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-recorrente-controller" ]
+        "tags" : [ "financeiro-conta-recorrente-controller" ]
       }
     },
-    "/financeiro/lancamentos-recorrentes/{id}/cancelar" : {
+    "/financeiro/contas-recorrentes/{id}/cancelar" : {
       "post" : {
         "operationId" : "cancelar_1",
         "parameters" : [ {
@@ -740,17 +740,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoRecorrenteResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaRecorrenteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-recorrente-controller" ]
+        "tags" : [ "financeiro-conta-recorrente-controller" ]
       }
     },
-    "/financeiro/lancamentos/exportar" : {
+    "/financeiro/contas/exportar" : {
       "get" : {
         "operationId" : "exportar",
         "parameters" : [ {
@@ -785,7 +785,7 @@
           }
         }, {
           "in" : "query",
-          "name" : "obraId",
+          "name" : "centroDeCustoId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -793,14 +793,14 @@
           }
         }, {
           "in" : "query",
-          "name" : "semObra",
+          "name" : "semCentroDeCusto",
           "required" : false,
           "schema" : {
             "type" : "boolean"
           }
         }, {
           "in" : "query",
-          "name" : "contraparteId",
+          "name" : "fornecedorOuClienteId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -835,11 +835,11 @@
             "description" : "OK"
           }
         },
-        "summary" : "Exporta os lançamentos em CSV",
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "summary" : "Exporta as contas em CSV",
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/fluxo-de-caixa" : {
+    "/financeiro/contas/fluxo-de-caixa" : {
       "get" : {
         "operationId" : "fluxoDeCaixa",
         "parameters" : [ {
@@ -859,9 +859,9 @@
             "format" : "date"
           }
         }, {
-          "description" : "Só os lançamentos desta obra.",
+          "description" : "Só as contas deste centro de custo.",
           "in" : "query",
-          "name" : "obraId",
+          "name" : "centroDeCustoId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -880,10 +880,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/parcelado" : {
+    "/financeiro/contas/parcelado" : {
       "post" : {
         "operationId" : "parcelar",
         "parameters" : [ {
@@ -913,7 +913,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                    "$ref" : "#/components/schemas/FinanceiroContaResponse"
                   }
                 }
               }
@@ -921,10 +921,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/parcelamentos/{parcelamentoId}/cancelar" : {
+    "/financeiro/contas/parcelamentos/{parcelamentoId}/cancelar" : {
       "post" : {
         "operationId" : "cancelarParcelamento",
         "parameters" : [ {
@@ -952,7 +952,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                    "$ref" : "#/components/schemas/FinanceiroContaResponse"
                   }
                 }
               }
@@ -960,10 +960,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/por-categoria" : {
+    "/financeiro/contas/por-categoria" : {
       "get" : {
         "operationId" : "porCategoria",
         "parameters" : [ {
@@ -983,9 +983,9 @@
             "format" : "date"
           }
         }, {
-          "description" : "Só os lançamentos desta obra.",
+          "description" : "Só as contas deste centro de custo.",
           "in" : "query",
-          "name" : "obraId",
+          "name" : "centroDeCustoId",
           "required" : false,
           "schema" : {
             "type" : "string",
@@ -1007,10 +1007,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/{id}" : {
+    "/financeiro/contas/{id}" : {
       "put" : {
         "operationId" : "editar_1",
         "parameters" : [ {
@@ -1026,7 +1026,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroEditarLancamentoCommand"
+                "$ref" : "#/components/schemas/FinanceiroEditarContaCommand"
               }
             }
           },
@@ -1037,17 +1037,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/{id}/cancelar" : {
+    "/financeiro/contas/{id}/cancelar" : {
       "post" : {
         "operationId" : "cancelar",
         "parameters" : [ {
@@ -1073,17 +1073,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/{id}/pagar" : {
+    "/financeiro/contas/{id}/pagar" : {
       "post" : {
         "operationId" : "pagar",
         "parameters" : [ {
@@ -1108,7 +1108,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroPagarLancamentoCommand"
+                "$ref" : "#/components/schemas/FinanceiroPagarContaCommand"
               }
             }
           }
@@ -1118,22 +1118,22 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-lancamento-controller" ]
+        "tags" : [ "financeiro-conta-controller" ]
       }
     },
-    "/financeiro/lancamentos/{lancamentoId}/comprovantes" : {
+    "/financeiro/contas/{contaId}/comprovantes" : {
       "get" : {
         "operationId" : "listar_2",
         "parameters" : [ {
           "in" : "path",
-          "name" : "lancamentoId",
+          "name" : "contaId",
           "required" : true,
           "schema" : {
             "type" : "string",
@@ -1161,7 +1161,7 @@
         "operationId" : "anexar",
         "parameters" : [ {
           "in" : "path",
-          "name" : "lancamentoId",
+          "name" : "contaId",
           "required" : true,
           "schema" : {
             "type" : "string",
@@ -1209,12 +1209,12 @@
         "tags" : [ "financeiro-comprovante-controller" ]
       }
     },
-    "/financeiro/lancamentos/{lancamentoId}/comprovantes/{anexoId}" : {
+    "/financeiro/contas/{contaId}/comprovantes/{anexoId}" : {
       "delete" : {
         "operationId" : "excluir_3",
         "parameters" : [ {
           "in" : "path",
-          "name" : "lancamentoId",
+          "name" : "contaId",
           "required" : true,
           "schema" : {
             "type" : "string",
@@ -1240,7 +1240,7 @@
         "operationId" : "baixar",
         "parameters" : [ {
           "in" : "path",
-          "name" : "lancamentoId",
+          "name" : "contaId",
           "required" : true,
           "schema" : {
             "type" : "string",
@@ -1289,7 +1289,7 @@
         "tags" : [ "financeiro-comprovante-controller" ]
       }
     },
-    "/financeiro/obras" : {
+    "/financeiro/centros-de-custo" : {
       "get" : {
         "operationId" : "listar",
         "parameters" : [ {
@@ -1346,14 +1346,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaFinanceiroObraResponse"
+                  "$ref" : "#/components/schemas/PaginaFinanceiroCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-obra-controller" ]
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       },
       "post" : {
         "operationId" : "criar",
@@ -1371,7 +1371,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroCriarObraCommand"
+                "$ref" : "#/components/schemas/FinanceiroCriarCentroDeCustoCommand"
               }
             }
           },
@@ -1382,17 +1382,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-obra-controller" ]
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       }
     },
-    "/financeiro/obras/{id}" : {
+    "/financeiro/centros-de-custo/{id}" : {
       "delete" : {
         "operationId" : "excluir",
         "parameters" : [ {
@@ -1409,7 +1409,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-obra-controller" ]
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       },
       "get" : {
         "operationId" : "buscar",
@@ -1427,14 +1427,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-obra-controller" ]
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       },
       "put" : {
         "operationId" : "editar",
@@ -1451,7 +1451,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/FinanceiroEditarObraCommand"
+                "$ref" : "#/components/schemas/FinanceiroEditarCentroDeCustoCommand"
               }
             }
           },
@@ -1462,17 +1462,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "financeiro-obra-controller" ]
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       }
     },
-    "/financeiro/obras/{id}/orcamento" : {
+    "/financeiro/centros-de-custo/{id}/orcamento" : {
       "get" : {
         "description" : "Por categoria: o orçado, o pago, o pendente e o saldo; categorias com gasto fora do orçamento aparecem com orcada=false.",
         "operationId" : "orcamento",
@@ -1490,15 +1490,15 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDaObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDoCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "summary" : "Orçado × realizado da obra",
-        "tags" : [ "financeiro-obra-controller" ]
+        "summary" : "Orçado × realizado do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       },
       "put" : {
         "description" : "Substitui o orçamento inteiro (lista vazia apaga) e devolve o orçado × realizado.",
@@ -1527,20 +1527,20 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDaObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroOrcamentoDoCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "summary" : "Define o orçamento da obra",
-        "tags" : [ "financeiro-obra-controller" ]
+        "summary" : "Define o orçamento do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       }
     },
-    "/financeiro/obras/{id}/resumo" : {
+    "/financeiro/centros-de-custo/{id}/resumo" : {
       "get" : {
-        "description" : "Receitas recebidas e pendentes, despesas pagas e pendentes e o resultado dos lançamentos da obra (sem os cancelados).",
+        "description" : "Receitas recebidas e pendentes, despesas pagas e pendentes e o resultado das contas do centro de custo (sem as canceladas).",
         "operationId" : "resumo",
         "parameters" : [ {
           "in" : "path",
@@ -1556,15 +1556,15 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/FinanceiroResumoDaObraResponse"
+                  "$ref" : "#/components/schemas/FinanceiroResumoDoCentroDeCustoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "summary" : "Resumo financeiro da obra",
-        "tags" : [ "financeiro-obra-controller" ]
+        "summary" : "Resumo financeiro do centro de custo",
+        "tags" : [ "financeiro-centro-de-custo-controller" ]
       }
     },
     "/financeiro/transferencias" : {
@@ -1680,7 +1680,7 @@
         "properties" : {
           "ativa" : {
             "type" : "boolean",
-            "description" : "false tira a categoria das sugestões (os lançamentos continuam com ela)."
+            "description" : "false tira a categoria das sugestões (as contas continuam com ela)."
           },
           "nome" : {
             "type" : "string",
@@ -1707,7 +1707,7 @@
         "properties" : {
           "ativa" : {
             "type" : "boolean",
-            "description" : "false = fora das sugestões; os lançamentos antigos continuam com ela."
+            "description" : "false = fora das sugestões; as contas antigas continuam com ela."
           },
           "id" : {
             "type" : "string",
@@ -1839,7 +1839,7 @@
         },
         "required" : [ "ativa", "entradas", "id", "movimentos", "nome", "saidas", "saldoAtual", "saldoInicial", "tipo", "versao" ]
       },
-      "FinanceiroContraparteCommand" : {
+      "FinanceiroFornecedorOuClienteCommand" : {
         "type" : "object",
         "properties" : {
           "ativa" : {
@@ -1888,7 +1888,7 @@
         },
         "required" : [ "nome" ]
       },
-      "FinanceiroContraparteResponse" : {
+      "FinanceiroFornecedorOuClienteResponse" : {
         "type" : "object",
         "properties" : {
           "ativa" : {
@@ -1925,12 +1925,12 @@
           }
         }
       },
-      "FinanceiroCriarObraCommand" : {
+      "FinanceiroCriarCentroDeCustoCommand" : {
         "type" : "object",
         "properties" : {
           "cliente" : {
             "type" : "string",
-            "description" : "Para quem é a obra (opcional).",
+            "description" : "Para quem é o centro de custo (opcional).",
             "example" : "Prefeitura de Itu",
             "maxLength" : 150,
             "minLength" : 0
@@ -1938,16 +1938,16 @@
           "dataFim" : {
             "type" : "string",
             "format" : "date",
-            "description" : "Fim (previsto ou real) da obra (opcional); não pode ser antes do início."
+            "description" : "Fim (previsto ou real) do centro de custo (opcional); não pode ser antes do início."
           },
           "dataInicio" : {
             "type" : "string",
             "format" : "date",
-            "description" : "Início da obra (opcional)."
+            "description" : "Início do centro de custo (opcional)."
           },
           "endereco" : {
             "type" : "string",
-            "description" : "Endereço da obra (opcional).",
+            "description" : "Endereço do centro de custo (opcional).",
             "maxLength" : 300,
             "minLength" : 0
           },
@@ -1970,7 +1970,7 @@
           },
           "valorContratado" : {
             "type" : "number",
-            "description" : "Quanto o cliente vai pagar pela obra (opcional, referência para o resultado).",
+            "description" : "Quanto o cliente vai pagar pelo centro de custo (opcional, referência para o resultado).",
             "example" : 150000.0,
             "minimum" : 0
           }
@@ -2010,17 +2010,17 @@
         },
         "required" : [ "itens" ]
       },
-      "FinanceiroEditarLancamentoCommand" : {
+      "FinanceiroEditarContaCommand" : {
         "type" : "object",
         "properties" : {
           "categoria" : {
             "type" : "string",
             "minLength" : 1
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Fornecedor ou cliente (ausente = sem). De outra empresa ou inexistente → 404 FINANCEIRO.CONTRAPARTE_NAO_ENCONTRADA."
+            "description" : "Fornecedor ou cliente (ausente = sem). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
           },
           "dataVencimento" : {
             "type" : "string",
@@ -2030,10 +2030,10 @@
             "type" : "string",
             "minLength" : 1
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra do lançamento (ausente = sem obra, geral da empresa). Obra de outra empresa ou inexistente → 404 FINANCEIRO.OBRA_NAO_ENCONTRADA."
+            "description" : "Centro de custo da conta (ausente = sem centro de custo, geral da empresa). Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "tipo" : {
             "type" : "string",
@@ -2050,28 +2050,28 @@
         },
         "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
       },
-      "FinanceiroEditarObraCommand" : {
+      "FinanceiroEditarCentroDeCustoCommand" : {
         "type" : "object",
         "properties" : {
           "cliente" : {
             "type" : "string",
-            "description" : "Para quem é a obra (opcional).",
+            "description" : "Para quem é o centro de custo (opcional).",
             "maxLength" : 150,
             "minLength" : 0
           },
           "dataFim" : {
             "type" : "string",
             "format" : "date",
-            "description" : "Fim (previsto ou real) da obra (opcional); não pode ser antes do início."
+            "description" : "Fim (previsto ou real) do centro de custo (opcional); não pode ser antes do início."
           },
           "dataInicio" : {
             "type" : "string",
             "format" : "date",
-            "description" : "Início da obra (opcional)."
+            "description" : "Início do centro de custo (opcional)."
           },
           "endereco" : {
             "type" : "string",
-            "description" : "Endereço da obra (opcional).",
+            "description" : "Endereço do centro de custo (opcional).",
             "maxLength" : 300,
             "minLength" : 0
           },
@@ -2094,7 +2094,7 @@
           },
           "valorContratado" : {
             "type" : "number",
-            "description" : "Quanto o cliente vai pagar pela obra (opcional).",
+            "description" : "Quanto o cliente vai pagar pelo centro de custo (opcional).",
             "minimum" : 0
           },
           "versao" : {
@@ -2136,7 +2136,7 @@
         },
         "required" : [ "categoria", "valor" ]
       },
-      "FinanceiroLancamentoRecorrenteResponse" : {
+      "FinanceiroContaRecorrenteResponse" : {
         "type" : "object",
         "properties" : {
           "ativo" : {
@@ -2145,12 +2145,12 @@
           "categoria" : {
             "type" : "string"
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
             "description" : "Fornecedor ou cliente da regra (herdado pelas ocorrências); nulo = sem."
           },
-          "contraparteNome" : {
+          "fornecedorOuClienteNome" : {
             "type" : "string",
             "description" : "Nome atual do fornecedor ou cliente; nulo sem ele."
           },
@@ -2173,14 +2173,14 @@
             "type" : "string",
             "format" : "uuid"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra da regra (herdada pelas ocorrências); nulo = geral da empresa."
+            "description" : "Centro de custo da regra (herdada pelas ocorrências); nulo = geral da empresa."
           },
-          "obraNome" : {
+          "centroDeCustoNome" : {
             "type" : "string",
-            "description" : "Nome atual da obra; nulo sem obra."
+            "description" : "Nome atual do centro de custo; nulo sem centro de custo."
           },
           "periodicidade" : {
             "type" : "string"
@@ -2205,7 +2205,7 @@
           }
         }
       },
-      "FinanceiroLancamentoResponse" : {
+      "FinanceiroContaResponse" : {
         "type" : "object",
         "properties" : {
           "categoria" : {
@@ -2216,12 +2216,12 @@
             "format" : "uuid",
             "description" : "Caixa ou banco em que foi paga; nulo = não informado."
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
             "description" : "Fornecedor ou cliente; nulo = não informado. Na projeção, o da regra."
           },
-          "contraparteNome" : {
+          "fornecedorOuClienteNome" : {
             "type" : "string",
             "description" : "Nome atual do fornecedor ou cliente; nulo sem ele.",
             "example" : "Depósito São Jorge"
@@ -2229,7 +2229,7 @@
           "contratoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Contrato (Gestão de Contratos) que gerou a conta; nulo = lançada à mão."
+            "description" : "Contrato (módulo Contratos) que gerou a conta; nulo = lançada à mão."
           },
           "criadoEm" : {
             "type" : "string",
@@ -2257,14 +2257,14 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra do lançamento; nulo = geral da empresa (sem obra). Na projeção, a obra da regra."
+            "description" : "Centro de custo da conta; nulo = geral da empresa (sem centro de custo). Na projeção, o centro de custo da regra."
           },
-          "obraNome" : {
+          "centroDeCustoNome" : {
             "type" : "string",
-            "description" : "Nome atual da obra; nulo sem obra.",
+            "description" : "Nome atual do centro de custo; nulo sem centro de custo.",
             "example" : "Reforma do Colégio Vila Nova"
           },
           "parcela" : {
@@ -2336,12 +2336,12 @@
           }
         }
       },
-      "FinanceiroObraResponse" : {
+      "FinanceiroCentroDeCustoResponse" : {
         "type" : "object",
         "properties" : {
           "cliente" : {
             "type" : "string",
-            "description" : "Para quem é a obra; nulo quando não informado."
+            "description" : "Para quem é o centro de custo; nulo quando não informado."
           },
           "criadoEm" : {
             "type" : "string",
@@ -2357,7 +2357,7 @@
           },
           "endereco" : {
             "type" : "string",
-            "description" : "Endereço da obra; nulo quando não informado."
+            "description" : "Endereço do centro de custo; nulo quando não informado."
           },
           "id" : {
             "type" : "string",
@@ -2365,7 +2365,7 @@
           },
           "nome" : {
             "type" : "string",
-            "description" : "Nome da obra, único na empresa.",
+            "description" : "Nome do centro de custo, único na empresa.",
             "example" : "Reforma do Colégio Vila Nova"
           },
           "situacao" : {
@@ -2380,7 +2380,7 @@
           },
           "valorContratado" : {
             "type" : "number",
-            "description" : "Quanto o cliente vai pagar pela obra; nulo quando não informado."
+            "description" : "Quanto o cliente vai pagar pelo centro de custo; nulo quando não informado."
           },
           "versao" : {
             "type" : "integer",
@@ -2388,7 +2388,7 @@
           }
         }
       },
-      "FinanceiroOrcamentoDaObraResponse" : {
+      "FinanceiroOrcamentoDoCentroDeCustoResponse" : {
         "type" : "object",
         "properties" : {
           "linhas" : {
@@ -2400,13 +2400,13 @@
           "nome" : {
             "type" : "string"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "saldo" : {
             "type" : "number",
-            "description" : "totalOrcado − totalRealizado; negativo = a obra passou do orçamento."
+            "description" : "totalOrcado − totalRealizado; negativo = o centro de custo passou do orçamento."
           },
           "totalOrcado" : {
             "type" : "number"
@@ -2422,7 +2422,7 @@
           }
         }
       },
-      "FinanceiroPagarLancamentoCommand" : {
+      "FinanceiroPagarContaCommand" : {
         "type" : "object",
         "properties" : {
           "contaBancariaId" : {
@@ -2436,17 +2436,17 @@
           }
         }
       },
-      "FinanceiroRegistrarLancamentoCommand" : {
+      "FinanceiroRegistrarContaCommand" : {
         "type" : "object",
         "properties" : {
           "categoria" : {
             "type" : "string",
             "minLength" : 1
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Fornecedor ou cliente (opcional; ao efetivar um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.CONTRAPARTE_NAO_ENCONTRADA."
+            "description" : "Fornecedor ou cliente (opcional; ao efetivar um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
           },
           "dataVencimento" : {
             "type" : "string",
@@ -2456,10 +2456,10 @@
             "type" : "string",
             "minLength" : 1
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra do lançamento (opcional; ausente = geral da empresa; ao efetivar a ocorrência de um recorrente, ausente = a obra da regra). Obra de outra empresa ou inexistente → 404 FINANCEIRO.OBRA_NAO_ENCONTRADA."
+            "description" : "Centro de custo da conta (opcional; ausente = geral da empresa; ao efetivar a ocorrência de um recorrente, ausente = o centro de custo da regra). Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "recorrenteId" : {
             "type" : "string",
@@ -2476,17 +2476,17 @@
         },
         "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
       },
-      "FinanceiroRegistrarLancamentoRecorrenteCommand" : {
+      "FinanceiroRegistrarContaRecorrenteCommand" : {
         "type" : "object",
         "properties" : {
           "categoria" : {
             "type" : "string",
             "minLength" : 1
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Fornecedor ou cliente da regra (opcional), herdado pelas ocorrências. De outra empresa ou inexistente → 404 FINANCEIRO.CONTRAPARTE_NAO_ENCONTRADA."
+            "description" : "Fornecedor ou cliente da regra (opcional), herdado pelas ocorrências. De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."
           },
           "dataBase" : {
             "type" : "string",
@@ -2496,10 +2496,10 @@
             "type" : "string",
             "minLength" : 1
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra da regra (opcional): as ocorrências projetadas mostram e as efetivadas herdam. Obra de outra empresa ou inexistente → 404 FINANCEIRO.OBRA_NAO_ENCONTRADA."
+            "description" : "Centro de custo da regra (opcional): as ocorrências projetadas mostram e as efetivadas herdam. Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "periodicidade" : {
             "type" : "string",
@@ -2531,7 +2531,7 @@
             "type" : "string",
             "minLength" : 1
           },
-          "contraparteId" : {
+          "fornecedorOuClienteId" : {
             "type" : "string",
             "format" : "uuid",
             "description" : "Fornecedor ou cliente (opcional)."
@@ -2542,10 +2542,10 @@
             "example" : "Cimento e areia",
             "minLength" : 1
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid",
-            "description" : "Obra (opcional)."
+            "description" : "Centro de custo (opcional)."
           },
           "parcelas" : {
             "type" : "integer",
@@ -2577,11 +2577,11 @@
         },
         "required" : [ "categoria", "descricao", "parcelas", "primeiroVencimento", "tipo", "valor" ]
       },
-      "FinanceiroResumoDaContraparteResponse" : {
+      "FinanceiroResumoDoFornecedorOuClienteResponse" : {
         "type" : "object",
         "properties" : {
-          "contraparte" : {
-            "$ref" : "#/components/schemas/FinanceiroContraparteResponse"
+          "fornecedorOuCliente" : {
+            "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
           },
           "despesasPagas" : {
             "type" : "number",
@@ -2591,10 +2591,10 @@
             "type" : "number",
             "description" : "A pagar a ele (despesas PENDENTE)."
           },
-          "quantidadeDeLancamentos" : {
+          "quantidadeDeContas" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Lançamentos com ele (sem os cancelados)."
+            "description" : "Contas com ele (sem as canceladas)."
           },
           "receitasPendentes" : {
             "type" : "number",
@@ -2606,36 +2606,36 @@
           }
         }
       },
-      "FinanceiroResumoDaObraResponse" : {
+      "FinanceiroResumoDoCentroDeCustoResponse" : {
         "type" : "object",
         "properties" : {
           "despesasPagas" : {
             "type" : "number",
-            "description" : "Despesas já pagas (lançamentos PAGO)."
+            "description" : "Despesas já pagas (contas PAGO)."
           },
           "despesasPendentes" : {
             "type" : "number",
-            "description" : "Despesas a pagar (lançamentos PENDENTE)."
+            "description" : "Despesas a pagar (contas PENDENTE)."
           },
           "nome" : {
             "type" : "string"
           },
-          "obraId" : {
+          "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid"
           },
-          "quantidadeDeLancamentos" : {
+          "quantidadeDeContas" : {
             "type" : "integer",
             "format" : "int64",
-            "description" : "Lançamentos da obra que entram nas somas (sem os cancelados)."
+            "description" : "Contas do centro de custo que entram nas somas (sem as canceladas)."
           },
           "receitasPendentes" : {
             "type" : "number",
-            "description" : "Receitas a receber (lançamentos PENDENTE)."
+            "description" : "Receitas a receber (contas PENDENTE)."
           },
           "receitasRecebidas" : {
             "type" : "number",
-            "description" : "Receitas já recebidas (lançamentos PAGO)."
+            "description" : "Receitas já recebidas (contas PAGO)."
           },
           "resultado" : {
             "type" : "number",
@@ -2647,20 +2647,20 @@
           },
           "situacao" : {
             "type" : "string",
-            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA (como em ObraResponse).",
+            "description" : "EM_ANDAMENTO, CONCLUIDA ou CANCELADA (como em FinanceiroCentroDeCustoResponse).",
             "example" : "EM_ANDAMENTO"
           },
           "totalDespesas" : {
             "type" : "number",
-            "description" : "Despesas da obra: pagas + pendentes."
+            "description" : "Despesas do centro de custo: pagas + pendentes."
           },
           "totalReceitas" : {
             "type" : "number",
-            "description" : "Receitas da obra: recebidas + pendentes."
+            "description" : "Receitas do centro de custo: recebidas + pendentes."
           },
           "valorContratado" : {
             "type" : "number",
-            "description" : "Eco do valor contratado da obra; nulo quando não informado."
+            "description" : "Eco do valor contratado do centro de custo; nulo quando não informado."
           }
         }
       },
@@ -2755,13 +2755,13 @@
         },
         "required" : [ "criadoEm", "data", "destinoId", "id", "origemId", "valor" ]
       },
-      "PaginaFinanceiroContraparteResponse" : {
+      "PaginaFinanceiroFornecedorOuClienteResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/FinanceiroContraparteResponse"
+              "$ref" : "#/components/schemas/FinanceiroFornecedorOuClienteResponse"
             }
           },
           "pagina" : {
@@ -2782,13 +2782,13 @@
           }
         }
       },
-      "PaginaFinanceiroLancamentoResponse" : {
+      "PaginaFinanceiroContaResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/FinanceiroLancamentoResponse"
+              "$ref" : "#/components/schemas/FinanceiroContaResponse"
             }
           },
           "pagina" : {
@@ -2809,13 +2809,13 @@
           }
         }
       },
-      "PaginaFinanceiroObraResponse" : {
+      "PaginaFinanceiroCentroDeCustoResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/FinanceiroObraResponse"
+              "$ref" : "#/components/schemas/FinanceiroCentroDeCustoResponse"
             }
           },
           "pagina" : {
