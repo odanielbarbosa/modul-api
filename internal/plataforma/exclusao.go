@@ -166,7 +166,13 @@ func (m *Modulo) chavesDaEmpresa(ctx context.Context, e Empresa) ([]map[string]t
 		return nil, err
 	}
 	for _, u := range usuarios {
-		chaves = append(chaves, chaveDoEmail(u.Email), chaveDoUsuario(u.ID))
+		chaves = append(chaves, chaveDoUsuario(u.ID))
+		if u.Email != "" {
+			chaves = append(chaves, chaveDoEmail(u.Email))
+		}
+		if u.Login != "" {
+			chaves = append(chaves, chaveDoLogin(u.Login))
+		}
 	}
 	var inicio map[string]types.AttributeValue
 	for {

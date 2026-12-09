@@ -49,7 +49,7 @@ func emailBoasVindas(login, senha, urlApp string) (string, string) {
 
 // Cadastro novo: o gestor com o próprio e-mail, sem senha no e-mail.
 func emailBoasVindasDoGestor(nome, login string, viaGoogle bool, urlApp string) (string, string) {
-	comoEntrar := "Para entrar, use o seu e-mail <strong>" + esc(login) + "</strong> e a senha que voc&ecirc; " +
+	comoEntrar := "Para entrar, use o usu&aacute;rio <strong>" + esc(login) + "</strong> e a senha que voc&ecirc; " +
 		"escolheu no cadastro."
 	if viaGoogle {
 		comoEntrar = "Para entrar, use o bot&atilde;o <strong>Entrar com o Google</strong> com a conta <strong>" +
@@ -73,7 +73,7 @@ func emailConfirmacao(nome, endereco, link string, dias int) (string, string) {
 		"Ol&aacute;, "+esc(nome)+"! Falta s&oacute; confirmar que <strong>"+esc(endereco)+
 			"</strong> &eacute; mesmo o seu e-mail.",
 		"O link vale por "+strconv.Itoa(dias)+" dias e pode ser usado uma vez. Depois de confirmar, voc&ecirc; "+
-			"tamb&eacute;m pode entrar com o Google usando este e-mail.",
+			"pode redefinir a sua senha por este e-mail se esquec&ecirc;-la.",
 		"Confirmar meu e-mail", link,
 		"N&atilde;o criou uma conta no Modul? N&atilde;o clique no bot&atilde;o: ignore este e-mail.")
 }

@@ -136,7 +136,7 @@ func TestProvisionarEAdministrador(t *testing.T) {
 	rec := a.chamar(pedido{metodo: "POST", caminho: "/empresas", token: op.Token, corpo: corpo})
 	var r respostaDoProvisionamento
 	lerJSON(rec, &r)
-	if rec.Code != 201 || rec.Header().Get("Location") != "/empresas/"+r.EmpresaID || r.AdminEmail != "Gil@Gama.com" ||
+	if rec.Code != 201 || rec.Header().Get("Location") != "/empresas/"+r.EmpresaID || r.AdminEmail != "gil@gama.com" || r.AdminUsuario != "gil" ||
 		len(r.SenhaProvisoria) != 16 || strings.Join(r.Modulos, ",") != "GESTAO_FINANCEIRA" {
 		t.Fatalf("provisionar: %d %s", rec.Code, rec.Body.String())
 	}

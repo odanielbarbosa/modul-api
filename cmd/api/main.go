@@ -43,6 +43,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "saude" {
 		os.Exit(saude())
 	}
+	// "api logins [aplicar]": usuário para as contas de antes do login por usuário (ver logins.go).
+	if len(os.Args) >= 2 && os.Args[1] == "logins" {
+		os.Exit(logins(len(os.Args) == 3 && os.Args[2] == "aplicar"))
+	}
 	// "api resetar-mfa <e-mail>": apaga o MFA do operador (ver resetar_mfa.go).
 	if len(os.Args) == 3 && os.Args[1] == "resetar-mfa" {
 		os.Exit(resetarMFA(os.Args[2]))

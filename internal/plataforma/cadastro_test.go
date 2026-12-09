@@ -16,6 +16,7 @@ type respostaDoCadastroTeste struct {
 	Tipo            string   `json:"tipo"`
 	SenhaProvisoria bool     `json:"senhaProvisoria"`
 	EmpresaID       string   `json:"empresaId"`
+	Usuario         string   `json:"usuario"`
 	Email           string   `json:"email"`
 	Modulos         []string `json:"modulos"`
 	TrialAte        string   `json:"trialAte"`
@@ -35,20 +36,24 @@ func (a *ambiente) cadastrar(corpo string) (respostaDoCadastroTeste, *http.Cooki
 func TestCadastroComSenhaEConfirmacaoDeEmail(t *testing.T) {
 	a := montar(t)
 	r, cookie := a.cadastrar(corpoDoCadastro)
-	if r.Tipo != "Bearer" || r.SenhaProvisoria || r.Email != "ana@gmail.com" || cookie == nil ||
+	if r.Tipo != "Bearer" || r.SenhaProvisoria || r.Email != "ana@gmail.com" || r.Usuario != "ana.gestora" || cookie == nil ||
 		strings.Join(r.Modulos, ",") != "COGNITIVO,CONTRATOS,ESTOQUE,GESTAO_FINANCEIRA,LEADS" || r.TrialAte != "2027-01-06" {
 		t.Fatalf("resposta: %+v %v", r, cookie)
 	}
+	// Só as boas-vindas (com o usuário): a confirmação do e-mail é a pessoa que pede, pelo aviso no app.
 	emails := a.emails()
-	if len(emails) != 2 {
+	if len(emails) != 1 {
 		t.Fatalf("e-mails: %d", len(emails))
 	}
 	boasVindas := a.emailCom(emails, "sua empresa foi criada")
-	if boasVindas.Para != "ana@gmail.com" || !strings.Contains(boasVindas.CorpoHTML, "Ol&aacute;, Ana Gestora!") {
+	if boasVindas.Para != "ana@gmail.com" || !strings.Contains(boasVindas.CorpoHTML, "Ol&aacute;, Ana Gestora!") ||
+		!strings.Contains(boasVindas.CorpoHTML, "ana.gestora") {
 		t.Fatalf("boas-vindas: %+v", boasVindas)
 	}
-	confirmacao := a.emailCom(emails, "confirme o seu e-mail")
-	token := tokenDoLink(t, confirmacao.CorpoHTML, "/confirmar-email/")
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/auth/confirmar-email/reenviar", token: r.Token}); rec.Code != 204 {
+		t.Fatalf("pedir a confirmação: %d %s", rec.Code, rec.Body.String())
+	}
+	token := tokenDoLink(t, a.emailCom(a.emails(), "confirme o seu e-mail").CorpoHTML, "/confirmar-email/")
 
 	me := a.chamar(pedido{metodo: "GET", caminho: "/auth/me", token: r.Token})
 	if !strings.Contains(me.Body.String(), `"emailConfirmado":false`) || !strings.Contains(me.Body.String(), "MINHA_EMPRESA_EDITAR") {
@@ -115,16 +120,16 @@ var senhaNoEmail = regexp.MustCompile(`monospace;color:#101828;">([^<]+)</p>`)
 func TestCadastroAntigoEPrimeiroAcesso(t *testing.T) {
 	a := montar(t)
 	r, _ := a.cadastrar(`{"empresa":{"razaoSocial":"Ártico Ltda","cnpj":"11222333000181"},"email":"contato@artico.com"}`)
-	if r.Email != "adm@artico.com.br" || !r.SenhaProvisoria {
+	if r.Email != "adm@artico.com.br" || r.Usuario != "adm.artico" || !r.SenhaProvisoria {
 		t.Fatalf("cadastro antigo: %+v", r)
 	}
 	m := a.emailCom(a.emails(), "suas credenciais de acesso")
 	achados := senhaNoEmail.FindAllStringSubmatch(m.CorpoHTML, -1)
-	if m.Para != "contato@artico.com" || len(achados) != 2 || achados[0][1] != "adm@artico.com.br" {
-		t.Fatalf("e-mail: %+v", m.Para)
+	if m.Para != "contato@artico.com" || len(achados) != 2 || achados[0][1] != "adm.artico" {
+		t.Fatalf("e-mail: %+v %v", m.Para, achados)
 	}
 	provisoria := achados[1][1]
-	tok, _ := a.entrar("adm@artico.com.br", provisoria)
+	tok, _ := a.entrar("adm.artico", provisoria)
 	if rec := a.chamar(pedido{metodo: "GET", caminho: "/acessos/catalogo", token: tok.Token}); rec.Code != 403 {
 		t.Fatalf("senha provisória: %d", rec.Code)
 	}
@@ -163,16 +168,24 @@ func TestEsqueciERedefinirSenha(t *testing.T) {
 	a := montar(t)
 	a.cadastrar(corpoDoCadastro)
 	a.emails()
-	_, cookie := a.entrar("ana@gmail.com", "senha-da-ana")
+	tokAntes, cookie := a.entrar("ana.gestora", "senha-da-ana")
 
-	if rec := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"email":"ninguem@gmail.com"}`}); rec.Code != 204 || len(a.emails()) != 0 {
-		t.Fatalf("e-mail desconhecido: %d", rec.Code)
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"usuario":"ninguem"}`}); rec.Code != 204 || len(a.emails()) != 0 {
+		t.Fatalf("usuário desconhecido: %d", rec.Code)
 	}
-	invalido := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"email":"x"}`})
-	if invalido.Code != 400 || !strings.Contains(invalido.Body.String(), "e-mail inválido") {
-		t.Fatalf("e-mail inválido: %d %s", invalido.Code, invalido.Body.String())
+	if vazio := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{}`}); vazio.Code != 400 {
+		t.Fatalf("sem usuário: %d %s", vazio.Code, vazio.Body.String())
 	}
-	if rec := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"email":"ANA@gmail.com"}`}); rec.Code != 204 {
+	// E-mail ainda não confirmado: não manda o link (quem resolve é o gestor).
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"usuario":"ana.gestora"}`}); rec.Code != 204 || len(a.emails()) != 0 {
+		t.Fatalf("sem e-mail confirmado: %d", rec.Code)
+	}
+	a.chamar(pedido{metodo: "POST", caminho: "/auth/confirmar-email/reenviar", token: tokAntes.Token})
+	confirmar := tokenDoLink(t, a.emailCom(a.emails(), "confirme").CorpoHTML, "/confirmar-email/")
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/auth/confirmar-email", corpo: `{"token":"` + confirmar + `"}`}); rec.Code != 204 {
+		t.Fatalf("confirmar: %d", rec.Code)
+	}
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"usuario":"Ana.Gestora"}`}); rec.Code != 204 {
 		t.Fatalf("esqueci: %d", rec.Code)
 	}
 	m := a.emailCom(a.emails(), "redefinição de senha")

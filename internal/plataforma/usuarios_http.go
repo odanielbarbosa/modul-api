@@ -159,19 +159,22 @@ func chaveDeOrdemDoUsuario(u Usuario, campo string) string {
 }
 
 type pedidoDeCriarUsuario struct {
-	EmpresaID *string  `json:"empresaId" validate:"omitnil,uuid" msg:"uuid:empresaId inválido"`
-	Nome      string   `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
-	Email     string   `json:"email" validate:"naovazio,email" msg:"naovazio:e-mail é obrigatório|email:e-mail inválido"`
-	Senha     string   `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
-	Acessos   []string `json:"acessos"`
+	EmpresaID *string `json:"empresaId" validate:"omitnil,uuid" msg:"uuid:empresaId inválido"`
+	Nome      string  `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
+	// Usuario é o login (ex.: joao.silva); vazio = gerado do nome.
+	Usuario string `json:"usuario"`
+	// Email é opcional: só serve para redefinir a senha, depois de confirmado.
+	Email   string   `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
+	Senha   string   `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
+	Acessos []string `json:"acessos"`
 }
 
 // novoUsuario é o que se pede para criar (CriarUsuarioCommand do Java).
 type novoUsuario struct {
-	nome, email, senha string
-	acessos            []string
-	senhaProvisoria    bool
-	emailConfirmado    bool
+	nome, login, email, senha string
+	acessos                   []string
+	senhaProvisoria           bool
+	emailConfirmado           bool
 }
 
 // montarUsuario aplica as regras da criação (CriarUsuarioUseCase): quem pode criar onde, o que pode conceder,
@@ -195,15 +198,25 @@ func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string,
 			return Usuario{}, errDadosInvalidos("EMPRESA_INATIVA", "Empresa inexistente ou inativa.")
 		}
 	}
-	email, err := NormalizarEmail(n.email)
-	if err != nil {
-		return Usuario{}, err
-	}
-	if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
-		if err != nil {
+	email := ""
+	if strings.TrimSpace(n.email) != "" {
+		var err error
+		if email, err = NormalizarEmail(n.email); err != nil {
 			return Usuario{}, err
 		}
-		return Usuario{}, errUsuarioJaExisteCom(email)
+		if _, existe, err := m.usuarios.buscarPorEmail(ctx, email); err != nil || existe {
+			if err != nil {
+				return Usuario{}, err
+			}
+			return Usuario{}, errUsuarioJaExisteCom(email)
+		}
+	}
+	if strings.TrimSpace(n.nome) == "" {
+		return Usuario{}, errDadosInvalidos("DADOS_INVALIDOS", "Nome é obrigatório.")
+	}
+	login, err := m.usuarios.loginDoPedido(ctx, n.login, n.nome)
+	if err != nil {
+		return Usuario{}, err
 	}
 	acessos, err := acessosValidados(n.acessos, operador)
 	if err != nil {
@@ -216,12 +229,9 @@ func (m *Modulo) montarUsuario(ctx context.Context, ch chamador, empresa string,
 	if err != nil {
 		return Usuario{}, err
 	}
-	if strings.TrimSpace(n.nome) == "" {
-		return Usuario{}, errDadosInvalidos("DADOS_INVALIDOS", "Nome é obrigatório.")
-	}
 	agora := m.relogio.Agora().UnixMilli()
 	u := Usuario{
-		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa, Nome: strings.TrimSpace(n.nome), Email: email,
+		ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: empresa, Nome: strings.TrimSpace(n.nome), Login: login, Email: email,
 		SenhaHash: hash, Acessos: acessos, Situacao: UsuarioAtivo, CriadoEm: agora, SenhaProvisoria: n.senhaProvisoria,
 		// Nasce com senha provisória = nunca definiu a própria senha = primeiro acesso pendente (como no Java).
 		PrimeiroAcessoPendente: n.senhaProvisoria,
@@ -254,15 +264,15 @@ func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...typ
 		if vagaDisputada(err, todos) {
 			return errVagaDisputada
 		}
-		if i := indiceRecusado(err); i == 0 || i == 1 {
-			return errUsuarioJaExisteCom(u.Email)
+		if i := indiceRecusado(err); i >= 0 && i < len(itens) {
+			return errDeUnicidade(todos, i, u)
 		}
 		return err
 	})
 }
 
 // criarUsuario: na empresa do token; empresaId no corpo só vale para o operador (EMPRESAS_EDITAR); o operador sem
-// empresaId cria outro operador. Senha definitiva, e-mail ainda não confirmado.
+// empresaId cria outro operador. Senha definitiva; login pedido ou gerado do nome; e-mail opcional, sem confirmar.
 func (m *Modulo) criarUsuario(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var pedido pedidoDeCriarUsuario
@@ -275,8 +285,8 @@ func (m *Modulo) criarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if pedido.EmpresaID != nil {
 		alvo = uuid.MustParse(*pedido.EmpresaID).String()
 	}
-	u, err := m.montarUsuario(ctx, ch, alvo, novoUsuario{nome: pedido.Nome, email: pedido.Email, senha: pedido.Senha,
-		acessos: pedido.Acessos})
+	u, err := m.montarUsuario(ctx, ch, alvo, novoUsuario{nome: pedido.Nome, login: pedido.Usuario, email: pedido.Email,
+		senha: pedido.Senha, acessos: pedido.Acessos})
 	if err != nil {
 		return err
 	}
@@ -291,9 +301,14 @@ type pedidoDeEditarUsuario struct {
 	Nome    string   `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
 	Acessos []string `json:"acessos"`
 	Versao  *int64   `json:"versao"`
+	// Usuario troca o login (ausente = mantém).
+	Usuario *string `json:"usuario"`
+	// Email troca o e-mail de contato (ausente = mantém; "" = tira); o novo fica sem confirmar.
+	Email *string `json:"email" validate:"omitnil,omitempty,email" msg:"email:e-mail inválido"`
 }
 
-// editarUsuario: nome e acessos (o e-mail é o login, não muda aqui); versao = trava otimista.
+// editarUsuario: nome, acessos e, quando vierem, o usuário e o e-mail; versao = trava otimista. Trocar o usuário não
+// derruba as sessões (o token leva o id, não o login).
 func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 	var pedido pedidoDeEditarUsuario
 	if err := web.LerJSON(r, &pedido); err != nil {
@@ -318,6 +333,16 @@ func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := u
 	depois.Nome, depois.Acessos = strings.TrimSpace(pedido.Nome), acessos
+	if pedido.Usuario != nil {
+		if depois.Login, err = NormalizarLogin(*pedido.Usuario); err != nil {
+			return err
+		}
+	}
+	if pedido.Email != nil {
+		if err := trocarEmail(&depois, *pedido.Email); err != nil {
+			return err
+		}
+	}
 	salvo, err := m.salvarUsuario(r.Context(), u, depois)
 	if err != nil {
 		return err
@@ -461,4 +486,19 @@ func (m *Modulo) administradoresPorEmpresa(w http.ResponseWriter, r *http.Reques
 			SemAdministrador: ativos == 0})
 	}
 	return web.JSON(w, http.StatusOK, resposta)
+}
+
+// trocarEmail põe o e-mail novo (normalizado; "" tira) e, se mudou, desfaz a confirmação e o link vigente.
+func trocarEmail(u *Usuario, novo string) error {
+	email := ""
+	if strings.TrimSpace(novo) != "" {
+		var err error
+		if email, err = NormalizarEmail(novo); err != nil {
+			return err
+		}
+	}
+	if email != u.Email {
+		u.Email, u.EmailConfirmadoEm, u.ConfirmacaoAtual = email, 0, ""
+	}
+	return nil
 }

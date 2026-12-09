@@ -50,6 +50,12 @@ segredo é cifrado com uma chave derivada de `JWT_SECRET`: trocar esse segredo i
 cadastrados. Operador que perdeu o celular e os códigos: `docker exec modul-api /api resetar-mfa <e-mail>`, e no
 próximo login ele cadastra um autenticador novo.
 
+**Login por usuário.** Cada pessoa entra com um usuário (ex.: `joao.silva`), único no sistema todo: o gestor escolhe
+ou a API gera do nome (`internal/plataforma/logins.go`). O e-mail é opcional e só serve para redefinir a senha, depois
+de confirmado pela própria pessoa (aviso no app, `PUT /auth/email`). Contas de antes disso ganham o usuário pelo
+`docker exec modul-api /api logins` (só lista) e `docker exec modul-api /api logins aplicar` (grava). Enquanto o front
+antigo existir, o login pelo e-mail continua valendo.
+
 Exportar as tabelas em JSON (DynamoDB JSON, uma linha por item, mais `manifesto.json`): `go run ./cmd/exportar -saida
 ./export` com `DYNAMODB_ENDPOINT` apontando para o banco; na VPS o backup usa o `/exportar` da imagem.
 
