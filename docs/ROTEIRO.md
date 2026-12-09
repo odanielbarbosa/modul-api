@@ -180,7 +180,7 @@ Pendências da integração:
 2. ✅ **Limite de usuários do plano (1c)**: criar, ativar e aprovar usuário conferem `LimiteDeUsuarios` (ver a 1c).
 3. ✅ **Exclusão da empresa (1d)**: `licencas` e `financeiro` registram a limpeza da partição da empresa no main
    (`LimparEmpresa`); a do financeiro apaga também os comprovantes dela no S3 local.
-4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar`, `docs/VIRADA-DADOS.md`): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
+4. ✅ **Cópia do Postgres (fase 6)** (`cmd/migrar` e `docs/VIRADA-DADOS.md`, removidos em 09/12/2026 depois da virada): `contratolicenca.licenca`/`plano_empresa` → item `CONTRATACAO`; `contrato` →
    `CONTRATO#`; `plano` → `PLANO#` + `CODIGO#`; `modulo_desligado` → `MODULOS_DESLIGADOS`.
    Licenças repetidas do mesmo módulo viram uma (`licencas.EscolherLicenca`: a vigente de validade mais longa).
 
@@ -340,7 +340,7 @@ Notas da 5:
 
 ## Fase 6: virada
 
-- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`; como
+- [x] Script de cópia Postgres → DynamoDB, módulo a módulo, e os arquivos para o S3 local (`cmd/migrar`, removido em 09/12/2026; como
   rodar, o que fica de fora e como ler o relatório em `docs/VIRADA-DADOS.md`)
   - Lê o Postgres numa transação só de leitura (modo plataforma do RLS), monta os itens com
     `internal/<modulo>/migracao.go` (mesmas chaves, índices e resumos da API), grava com `Put` (rodar de novo não

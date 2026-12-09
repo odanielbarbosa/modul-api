@@ -4,14 +4,15 @@
 > imagens e volumes do Java e do Postgres). Não há mais volta para o Java: os scripts dos passos que dependiam dele
 > (`03-congelar-java`, `04-caddy-para-o-go`, `05-desligar-java`, `migrar`, `ensaio-copia-do-postgres`,
 > `zerar-dados-go`, `VOLTAR-PARA-O-JAVA`, `VOLTAR-CADDY-DO-JAVA`) e a sobreposição `deploy/caddy/caddy-go.yml` saíram
-> do repositório e ficam só no histórico do git. O que segue é o registro de como foi feito. No dia a dia valem o
+> do repositório e ficam só no histórico do git, como o `cmd/migrar` (a cópia dos dados) e o `VIRADA-DADOS.md`,
+> removidos em 09/12/2026. O que segue é o registro de como foi feito. No dia a dia valem o
 > `02-subir.sh <sha>` (nova versão da API; volta = o mesmo comando com o SHA anterior), o `06-caddy-para-o-modul-api.sh`
 > (mudança no Caddyfile) e o `conferir.sh`. A pasta `/opt/modul` continua: o compose dela sobe os fronts (app,
 > `operacao.`; o `modul-console` deixou de ser servido: o `console.` só redireciona para `operacao./console`, ver "Um
 > subdomínio só para o operador") e o `.env` dela guarda as chaves do backup. O Beszel (`recursos.`) saiu.
 
 O passo a passo para o dono executar na VPS. A cópia dos dados (Postgres → DynamoDB, anexos → Garage) é do
-`cmd/migrar` e está em [`VIRADA-DADOS.md`](VIRADA-DADOS.md); aqui só se diz **onde** ela entra.
+`cmd/migrar` (removido em 09/12/2026; ver o `VIRADA-DADOS.md` no histórico do git); aqui só se diz **onde** ela entra.
 
 **Como ler os comandos.** O terminal quebra blocos colados com várias linhas, então nada aqui tem mais de uma linha:
 
@@ -87,7 +88,7 @@ Sem tráfego e sem parar o Java, quantas vezes precisar:
    (`/var/backups/modul/modul-*.dump.age`) num banco descartável `modul_ensaio_go`, no próprio `modul-postgres`.
 2. [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh ensaio --seco` e depois [VPS] `bash /opt/modul-api/deploy/virada/migrar.sh ensaio`
    — o `/migrar` da imagem lendo do `modul_ensaio_go` e gravando na pilha Go (DynamoDB e Garage), como manda
-   o [`VIRADA-DADOS.md`](VIRADA-DADOS.md). Anote quanto tempo levou.
+   o `VIRADA-DADOS.md`. Anote quanto tempo levou.
 3. [VPS] `bash /opt/modul-api/deploy/virada/conferir.sh` e a conferência própria do VIRADA-DADOS.md (contagem do
    Postgres × itens no DynamoDB, arquivos × objetos).
 4. Backup e restauração da pilha Go com esses dados (prova que o backup funciona com o volume real):

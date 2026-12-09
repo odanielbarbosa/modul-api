@@ -30,7 +30,7 @@ a API, sem porta publicada; a API na rede do Caddy do Java). A imagem sai do CI 
 `ghcr.io/odanielbarbosa/modul-api:<sha>`. Segredos só em `/opt/modul-api/.env` (modelo em `deploy/.env.exemplo`).
 
 O passo a passo da virada (subir, ensaiar, trocar o Caddy, voltar atrás e o que ainda não existe no Go) está em
-[`docs/VIRADA.md`](docs/VIRADA.md); a cópia dos dados, em [`docs/VIRADA-DADOS.md`](docs/VIRADA-DADOS.md). Cada passo é
+[`docs/VIRADA.md`](docs/VIRADA.md). Cada passo é
 um script curto em `deploy/virada/`.
 
 O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a gestão (`operacao.`, front
