@@ -145,8 +145,8 @@ func TestLimiteDeUsuariosConcorrente(t *testing.T) {
 func TestAprovadoRecebeSoOsModulosLiberados(t *testing.T) {
 	a, _, ana, _ := duasEmpresas(t)
 	a.m.licencas = licencasFalsas{
-		liberados:  map[string][]string{ana.EmpresaID: {"GESTAO_FINANCEIRA", "CONTRATOS", "LEADS"}},
-		desligados: map[string]bool{"LEADS": true},
+		liberados:  map[string][]string{ana.EmpresaID: {"FINANCEIRO", "CONTRATOS", "COMERCIAL"}},
+		desligados: map[string]bool{"COMERCIAL": true},
 	}
 	token := a.gerarConvite(ana.Token)
 	a.chamar(pedido{metodo: "POST", caminho: "/convites/" + token + "/pedidos",
@@ -158,7 +158,7 @@ func TestAprovadoRecebeSoOsModulosLiberados(t *testing.T) {
 	}
 	var pagina paginaDeUsuarios
 	lerJSON(a.chamar(pedido{metodo: "GET", caminho: "/usuarios?busca=gi@", token: ana.Token}), &pagina)
-	if len(pagina.Itens) != 1 || strings.Join(pagina.Itens[0].Acessos, ",") != "CONTRATOS_VISUALIZAR,GESTAO_FINANCEIRA_VISUALIZAR" {
+	if len(pagina.Itens) != 1 || strings.Join(pagina.Itens[0].Acessos, ",") != "CONTRATOS_VISUALIZAR,FINANCEIRO_VISUALIZAR" {
 		t.Fatalf("acessos do aprovado: %+v", pagina.Itens)
 	}
 }
@@ -179,9 +179,9 @@ func TestCatalogoDeAcessosSemModulosDesligados(t *testing.T) {
 		return codigos
 	}
 	todos := recursos()
-	a.m.licencas = licencasFalsas{desligados: map[string]bool{"LEADS": true, "OPERACAO": true}}
+	a.m.licencas = licencasFalsas{desligados: map[string]bool{"COMERCIAL": true, "OPERACAO": true}}
 	sem := strings.Join(recursos(), ",")
-	if !slices.Contains(todos, "LEADS") || !slices.Contains(todos, "OPERACAO") || strings.Contains(sem, "LEADS") || strings.Contains(sem, "OPERACAO") ||
+	if !slices.Contains(todos, "COMERCIAL") || !slices.Contains(todos, "OPERACAO") || strings.Contains(sem, "COMERCIAL") || strings.Contains(sem, "OPERACAO") ||
 		strings.Contains(sem, "GESTAO_DO_NEGOCIO") || len(strings.Split(sem, ",")) != len(todos)-3 {
 		t.Fatalf("catálogo com desligados: %s (todos: %v)", sem, todos)
 	}

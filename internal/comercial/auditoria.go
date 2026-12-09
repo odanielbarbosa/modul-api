@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"context"
@@ -8,9 +8,10 @@ import (
 )
 
 // Trilha de auditoria (a captura automática do Java, AuditoriaDeEntidades): toda gravação de lead e de interação põe
-// o registro na MESMA transação, com o schema do Java (leads) como módulo e a tabela como entidade. Os campos têm os
-// nomes das propriedades das entidades do Java (LeadEntity, InteracaoEntity). O uso diário da busca não é auditado.
-const moduloNaTrilha = "leads"
+// o registro na MESMA transação, com "comercial" como módulo (no Java, o schema leads) e a tabela como entidade. Os
+// campos têm os nomes das propriedades das entidades do Java (LeadEntity, InteracaoEntity). O uso diário da busca
+// não é auditado.
+const moduloNaTrilha = "comercial"
 
 // Entidades (as tabelas do Java).
 const (

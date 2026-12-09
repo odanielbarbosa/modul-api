@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"encoding/json"
@@ -227,7 +227,7 @@ func TestRegrasDoPacote(t *testing.T) {
 		{erroDe(novoPacote(10, hoje, &menos, false, nil, hoje)), "negativo"},
 		{erroDe(novoPacote(10, hoje, nil, false, &longa, hoje)), "no máximo 300 caracteres"},
 	} {
-		if c.err == nil || !strings.Contains(c.err.Error(), "COGNITIVO.PACOTE_INVALIDO") || !strings.Contains(c.err.Error(), c.parte) {
+		if c.err == nil || !strings.Contains(c.err.Error(), "LIA.PACOTE_INVALIDO") || !strings.Contains(c.err.Error(), c.parte) {
 			t.Errorf("esperava %q, veio %v", c.parte, c.err)
 		}
 	}

@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"context"
@@ -97,7 +97,7 @@ func (m *Modulo) devolverPedido(ctx context.Context, e tenant.EmpresaID, dia tim
 }
 
 // tipoDoTeto: o item global (fora de qualquer empresa) que conta os pedidos de todas as empresas no dia.
-const tipoDoTeto = "COGNITIVO_TETO"
+const tipoDoTeto = "LIA_TETO"
 
 func chaveDoTeto(dia time.Time) map[string]types.AttributeValue {
 	return map[string]types.AttributeValue{dynamo.PK: s(dynamo.Global(tipoDoTeto, dia.Format(formatoDeDia))), dynamo.SK: s(tipoDoTeto)}

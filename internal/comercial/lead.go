@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"context"
@@ -32,7 +32,7 @@ var etapas = []string{EtapaNovo, EtapaContatado, EtapaInteressado, EtapaCliente,
 
 func encerrada(etapa string) bool { return etapa == EtapaCliente || etapa == EtapaDescartado }
 
-// etapaDe é o Etapas.de do Java: sem diferença de maiúsculas; desconhecida → 422 LEADS.DADOS_INVALIDOS.
+// etapaDe é o Etapas.de do Java: sem diferença de maiúsculas; desconhecida → 422 COMERCIAL.DADOS_INVALIDOS.
 func etapaDe(texto string) (string, error) {
 	e := strings.ToUpper(strings.TrimSpace(texto))
 	for _, v := range etapas {
@@ -244,7 +244,7 @@ func deLead(l Lead) respostaDoLead {
 // ---------------------------------------------------------------------------------------------------------------
 // Repositório
 
-// leadExistente lê o lead da empresa; não existe (ou é de outra empresa) → 404 LEADS.LEAD_NAO_ENCONTRADO.
+// leadExistente lê o lead da empresa; não existe (ou é de outra empresa) → 404 COMERCIAL.LEAD_NAO_ENCONTRADO.
 func (m *Modulo) leadExistente(ctx context.Context, e tenant.EmpresaID, id string) (Lead, error) {
 	var l Lead
 	ok, err := m.obter(ctx, e, skLead(id), &l)
@@ -332,7 +332,7 @@ type corpoDoLeadNovo struct {
 const leadsPorMinutoPorEmpresa = 10
 
 // adicionar guarda a empresa da base pública (pelo CNPJ) como lead NOVO: os dados vêm da base, nunca do cliente.
-// Já é lead → 409 LEADS.JA_E_LEAD; a base não conhece → 404 LEADS.EMPRESA_NAO_ENCONTRADA.
+// Já é lead → 409 COMERCIAL.JA_E_LEAD; a base não conhece → 404 COMERCIAL.EMPRESA_NAO_ENCONTRADA.
 func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 	var corpo corpoDoLeadNovo
 	if err := lerCorpo(r, &corpo); err != nil {
@@ -388,7 +388,7 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 }
 
 func erroJaELead() error {
-	return erros.Novo(erros.Conflito, prefixoDosCodigos+"JA_E_LEAD", "Esta empresa já está no seu rastreador.")
+	return erros.Novo(erros.Conflito, prefixoDosCodigos+"JA_E_LEAD", "Esta empresa já está no seu funil.")
 }
 
 func (m *Modulo) buscar(w http.ResponseWriter, r *http.Request) error {

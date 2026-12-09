@@ -110,9 +110,10 @@ services:
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
       MODUL_MODULOS_DESLIGADOS: ${MODUL_MODULOS_DESLIGADOS:-}
-      # Gestão de Clientes: a base pública do CNPJ (Minha Receita) e a cota diária de buscas por empresa.
-      MODUL_LEADS_FONTE_URL: ${MODUL_LEADS_FONTE_URL:-https://minhareceita.org}
-      MODUL_LEADS_COTA_DIARIA: ${MODUL_LEADS_COTA_DIARIA:-300}
+      # Comercial: a base pública do CNPJ (Minha Receita) e a cota diária de buscas por empresa. Sem a variável nova, vale
+      # a de nome antigo (MODUL_LEADS_*, MODUL_COGNITIVO_* na Lia) até o .env ser atualizado.
+      MODUL_COMERCIAL_FONTE_URL: ${MODUL_COMERCIAL_FONTE_URL:-${MODUL_LEADS_FONTE_URL:-https://minhareceita.org}}
+      MODUL_COMERCIAL_COTA_DIARIA: ${MODUL_COMERCIAL_COTA_DIARIA:-${MODUL_LEADS_COTA_DIARIA:-300}}
       # E-mail transacional (SMTP da Hostinger com a caixa contato@; era o Gmail): os mesmos nomes do Spring que a API lê.
       # O remetente aparece como "ModulAI <SPRING_MAIL_USERNAME>"; MODUL_EMAIL_REMETENTE no .env troca.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
@@ -121,14 +122,14 @@ services:
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?defina SPRING_MAIL_PASSWORD no .env}
       MODUL_EMAIL_REMETENTE: ${MODUL_EMAIL_REMETENTE:-ModulAI <${SPRING_MAIL_USERNAME}>}
       # A Lia (vazia = assistente desligado).
-      MODUL_COGNITIVO_PROVEDOR: ${MODUL_COGNITIVO_PROVEDOR:-gemini}
+      MODUL_LIA_PROVEDOR: ${MODUL_LIA_PROVEDOR:-${MODUL_COGNITIVO_PROVEDOR:-gemini}}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      MODUL_COGNITIVO_MODELO: ${MODUL_COGNITIVO_MODELO:-gemini-flash-latest}
+      MODUL_LIA_MODELO: ${MODUL_LIA_MODELO:-${MODUL_COGNITIVO_MODELO:-gemini-flash-latest}}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
-      MODUL_COGNITIVO_DEEPSEEK_MODELO: ${MODUL_COGNITIVO_DEEPSEEK_MODELO:-deepseek-chat}
-      MODUL_COGNITIVO_FRANQUIA_PADRAO: ${MODUL_COGNITIVO_FRANQUIA_PADRAO:-150}
-      MODUL_COGNITIVO_PRECO_ENTRADA_USD: ${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}
-      MODUL_COGNITIVO_PRECO_SAIDA_USD: ${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}
+      MODUL_LIA_DEEPSEEK_MODELO: ${MODUL_LIA_DEEPSEEK_MODELO:-${MODUL_COGNITIVO_DEEPSEEK_MODELO:-deepseek-chat}}
+      MODUL_LIA_FRANQUIA_PADRAO: ${MODUL_LIA_FRANQUIA_PADRAO:-${MODUL_COGNITIVO_FRANQUIA_PADRAO:-150}}
+      MODUL_LIA_PRECO_ENTRADA_USD: ${MODUL_LIA_PRECO_ENTRADA_USD:-${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}}
+      MODUL_LIA_PRECO_SAIDA_USD: ${MODUL_LIA_PRECO_SAIDA_USD:-${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}}
       # Console de Operação: o token do POST /operacao/backups (vazio = endpoint desligado, 404), o link dos e-mails
       # de alerta (padrão: as telas do console no modul-operacao, https://<OPERACAO_DOMAIN>/console) e as linhas de
       # log na aba Logs (padrão ligado).

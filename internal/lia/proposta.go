@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"bytes"
@@ -158,7 +158,7 @@ func ajuda(mensagem string, tela *Tela) Proposta {
 }
 
 // daLicenca: pedido de ação no modo ajuda; a mensagem é nossa, não do modelo. Empresa sem a licença → contratar;
-// com a licença e usuário sem COGNITIVO_VISUALIZAR → pedir o acesso ao administrador.
+// com a licença e usuário sem LIA_VISUALIZAR → pedir o acesso ao administrador.
 func daLicenca(r Repertorio, tela *Tela) Proposta {
 	onde := "pela tela do módulo, no menu."
 	if tela != nil {

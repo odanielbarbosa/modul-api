@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"bytes"
@@ -384,7 +384,7 @@ func telefone(bruto string) string {
 // ---------------------------------------------------------------------------------------------------------------
 // Base de exemplo
 
-// BaseDeExemplo é a base sem rede (MODUL_LEADS_FONTE=exemplo): testes e dev offline. Cada busca devolve empresas
+// BaseDeExemplo é a base sem rede (MODUL_COMERCIAL_FONTE=exemplo): testes e dev offline. Cada busca devolve empresas
 // fictícias e determinísticas do ramo e local pedidos (CNPJs válidos, gerados), em 2 páginas; o CNPJ de qualquer uma
 // volta pelo PorCnpj. CNPJ fora do padrão gerado = não encontrado.
 type BaseDeExemplo struct{}

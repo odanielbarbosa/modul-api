@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"bytes"
@@ -25,7 +25,7 @@ type Interpretador interface {
 	Interpretar(ctx context.Context, texto string, hoje time.Time, r Repertorio) (RespostaDoModelo, error)
 }
 
-// Indisponivel diz que o provedor falhou de um jeito temporário → 503 COGNITIVO.INDISPONIVEL com Retry-After, nunca 500.
+// Indisponivel diz que o provedor falhou de um jeito temporário → 503 LIA.INDISPONIVEL com Retry-After, nunca 500.
 type Indisponivel struct {
 	Motivo string
 	Causa  error
@@ -71,7 +71,7 @@ const esperaAntesDeRepetir = time.Second
 
 // ConfigDoProvedor escolhe e configura o provedor do modelo, como o modul.cognitivo do Java.
 type ConfigDoProvedor struct {
-	// Provedor: gemini (padrão) ou deepseek (MODUL_COGNITIVO_PROVEDOR).
+	// Provedor: gemini (padrão) ou deepseek (MODUL_LIA_PROVEDOR).
 	Provedor string
 	Gemini   ConfigGemini
 	DeepSeek ConfigDeepSeek
@@ -81,11 +81,11 @@ type ConfigDoProvedor struct {
 type ConfigGemini struct {
 	// Chave (GEMINI_API_KEY); vazia = assistente desligado.
 	Chave string
-	// Modelo (MODUL_COGNITIVO_MODELO, padrão gemini-flash-latest).
+	// Modelo (MODUL_LIA_MODELO, padrão gemini-flash-latest).
 	Modelo string
-	// ModeloReserva (MODUL_COGNITIVO_MODELO_RESERVA, padrão gemini-flash-lite-latest; vazio = sem reserva).
+	// ModeloReserva (MODUL_LIA_MODELO_RESERVA, padrão gemini-flash-lite-latest; vazio = sem reserva).
 	ModeloReserva string
-	// URL base (MODUL_COGNITIVO_GEMINI_URL).
+	// URL base (MODUL_LIA_GEMINI_URL).
 	URL string
 	// Tempo de cada tentativa (12 s: principal + reserva cabem nos 30 s do front).
 	Tempo time.Duration
@@ -95,9 +95,9 @@ type ConfigGemini struct {
 type ConfigDeepSeek struct {
 	// Chave (DEEPSEEK_API_KEY); vazia = assistente desligado.
 	Chave string
-	// Modelo (MODUL_COGNITIVO_DEEPSEEK_MODELO, padrão deepseek-chat).
+	// Modelo (MODUL_LIA_DEEPSEEK_MODELO, padrão deepseek-chat).
 	Modelo string
-	// URL base (MODUL_COGNITIVO_DEEPSEEK_URL), compatível com a da OpenAI.
+	// URL base (MODUL_LIA_DEEPSEEK_URL), compatível com a da OpenAI.
 	URL string
 	// Tempo da chamada (25 s, uma tentativa só).
 	Tempo time.Duration
@@ -111,7 +111,7 @@ func NovoInterpretador(c ConfigDoProvedor) (Interpretador, error) {
 	case "deepseek":
 		return NovoDeepSeek(c.DeepSeek), nil
 	}
-	return nil, fmt.Errorf("MODUL_COGNITIVO_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor)
+	return nil, fmt.Errorf("MODUL_LIA_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor)
 }
 
 // falhaHTTP: o provedor respondeu com status de erro.
@@ -237,7 +237,7 @@ func (g *Gemini) Interpretar(ctx context.Context, texto string, hoje time.Time, 
 		var falha *falhaHTTP
 		if errors.As(err, &falha) {
 			if !ocupado(falha.status) || i == len(tentativas)-1 {
-				slog.WarnContext(ctx, "Gemini recusou: pedido do Cognitivo sem resposta", "status", falha.status, "modelo", modelo)
+				slog.WarnContext(ctx, "Gemini recusou: pedido da Lia sem resposta", "status", falha.status, "modelo", modelo)
 				return RespostaDoModelo{}, indisponivel(fmt.Sprintf("Gemini respondeu %d", falha.status), err)
 			}
 			slog.InfoContext(ctx, "Gemini ocupado: tentando de novo", "status", falha.status, "modelo", modelo)
@@ -387,7 +387,7 @@ func (d *DeepSeek) Interpretar(ctx context.Context, texto string, hoje time.Time
 		}
 		motivo := fmt.Sprintf("DeepSeek respondeu %d", falha.status)
 		if !ocupado(falha.status) || tentativa > 1 {
-			slog.WarnContext(ctx, "DeepSeek recusou: pedido do Cognitivo sem resposta", "status", falha.status, "modelo", d.cfg.Modelo)
+			slog.WarnContext(ctx, "DeepSeek recusou: pedido da Lia sem resposta", "status", falha.status, "modelo", d.cfg.Modelo)
 			return RespostaDoModelo{}, indisponivel(motivo, err)
 		}
 		slog.InfoContext(ctx, "DeepSeek ocupado: tentando de novo", "status", falha.status, "modelo", d.cfg.Modelo)

@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"bytes"
@@ -49,7 +49,7 @@ const instrucaoAcao = `- "ACAO": o usuário quer que você FAÇA uma das "Açõe
 
 const instrucaoAcaoDaLicenca = `- "ACAO_DA_LICENCA": o usuário pediu para você FAZER algo que está nas "Ações da licença" abaixo ` +
 	`(ex.: "lança uma despesa", "cadastra um contrato"). Fazer pelo assistente é da licença do ModulAI ` +
-	`Cognitivo, que este usuário não tem. Em "acao", o código dessa ação; em "tela", o código do tópico ` +
+	`Lia, que este usuário não tem. Em "acao", o código dessa ação; em "tela", o código do tópico ` +
 	`da tela onde ele pode fazer isso à mão; "mensagem" vazia (o sistema escreve). Se ele só pergunta ` +
 	`COMO fazer, é "AJUDA".
 `

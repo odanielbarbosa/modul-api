@@ -43,7 +43,7 @@ import (
 const Codigo = "CONTRATOS"
 
 // ModuloFinanceiro é o código do Financeiro: obra e contas do contrato exigem a licença dela.
-const ModuloFinanceiro = "GESTAO_FINANCEIRA"
+const ModuloFinanceiro = "FINANCEIRO"
 
 // Acessos do recurso CONTRATOS.
 const (
@@ -57,7 +57,7 @@ var Tabela = dynamo.DefinicaoDeTabela{Nome: "contratos", Indices: 1}
 // pastaDosArquivos é a pasta do módulo no serviço de arquivos (a mesma do Java).
 const pastaDosArquivos = "contratos"
 
-// Licencas diz se a empresa tem licença vigente de um módulo (CONTRATOS nas rotas e na rotina; GESTAO_FINANCEIRA
+// Licencas diz se a empresa tem licença vigente de um módulo (CONTRATOS nas rotas e na rotina; FINANCEIRO
 // para obra e contas). O main liga um adaptador de internal/licencas/api; sem ele, LiberaTudo.
 type Licencas interface {
 	Vigente(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error)
@@ -160,7 +160,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/gestao-contratos/contratos"
+const raiz = "/contratos"
 
 // Rotas do módulo. GET exige CONTRATOS_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa
 // e licença do módulo.

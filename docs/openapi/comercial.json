@@ -12,7 +12,7 @@
     "bearer" : [ ]
   } ],
   "paths" : {
-    "/rastreador-clientes/busca" : {
+    "/comercial/busca" : {
       "get" : {
         "operationId" : "buscar_1",
         "parameters" : [ {
@@ -57,17 +57,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsBuscaResponse"
+                  "$ref" : "#/components/schemas/ComercialBuscaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-busca-controller" ]
+        "tags" : [ "comercial-busca-controller" ]
       }
     },
-    "/rastreador-clientes/catalogo/cnaes" : {
+    "/comercial/catalogo/cnaes" : {
       "get" : {
         "operationId" : "cnaes",
         "responses" : {
@@ -77,7 +77,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/LeadsCnae"
+                    "$ref" : "#/components/schemas/ComercialCnae"
                   }
                 }
               }
@@ -85,10 +85,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-busca-controller" ]
+        "tags" : [ "comercial-busca-controller" ]
       }
     },
-    "/rastreador-clientes/catalogo/municipios" : {
+    "/comercial/catalogo/municipios" : {
       "get" : {
         "operationId" : "municipios",
         "parameters" : [ {
@@ -106,7 +106,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/LeadsMunicipio"
+                    "$ref" : "#/components/schemas/ComercialMunicipio"
                   }
                 }
               }
@@ -114,10 +114,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-busca-controller" ]
+        "tags" : [ "comercial-busca-controller" ]
       }
     },
-    "/rastreador-clientes/empresas" : {
+    "/comercial/empresas" : {
       "get" : {
         "operationId" : "listar",
         "parameters" : [ {
@@ -187,14 +187,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaLeadsLeadResponse"
+                  "$ref" : "#/components/schemas/PaginaComercialLeadResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       },
       "post" : {
         "operationId" : "adicionar",
@@ -212,7 +212,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/LeadsAdicionarLeadCommand"
+                "$ref" : "#/components/schemas/ComercialAdicionarLeadCommand"
               }
             }
           },
@@ -223,17 +223,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                  "$ref" : "#/components/schemas/ComercialLeadResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       }
     },
-    "/rastreador-clientes/empresas/exportar" : {
+    "/comercial/empresas/exportar" : {
       "get" : {
         "operationId" : "exportar",
         "parameters" : [ {
@@ -279,10 +279,10 @@
             "description" : "o arquivo leads-AAAA-MM-DD.csv"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       }
     },
-    "/rastreador-clientes/empresas/para-contatar" : {
+    "/comercial/empresas/para-contatar" : {
       "get" : {
         "operationId" : "paraContatar",
         "responses" : {
@@ -290,17 +290,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsParaContatarResponse"
+                  "$ref" : "#/components/schemas/ComercialParaContatarResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       }
     },
-    "/rastreador-clientes/empresas/{id}" : {
+    "/comercial/empresas/{id}" : {
       "delete" : {
         "operationId" : "excluir",
         "parameters" : [ {
@@ -317,7 +317,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       },
       "get" : {
         "operationId" : "buscar",
@@ -335,14 +335,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                  "$ref" : "#/components/schemas/ComercialLeadResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       },
       "put" : {
         "operationId" : "acompanhar",
@@ -359,7 +359,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/LeadsAcompanharLeadCommand"
+                "$ref" : "#/components/schemas/ComercialAcompanharLeadCommand"
               }
             }
           },
@@ -370,17 +370,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                  "$ref" : "#/components/schemas/ComercialLeadResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-lead-controller" ]
+        "tags" : [ "comercial-lead-controller" ]
       }
     },
-    "/rastreador-clientes/empresas/{id}/interacoes" : {
+    "/comercial/empresas/{id}/interacoes" : {
       "get" : {
         "operationId" : "listar_1",
         "parameters" : [ {
@@ -429,14 +429,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaLeadsInteracaoResponse"
+                  "$ref" : "#/components/schemas/PaginaComercialInteracaoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-interacao-controller" ]
+        "tags" : [ "comercial-interacao-controller" ]
       },
       "post" : {
         "operationId" : "registrar",
@@ -462,7 +462,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/LeadsRegistrarInteracaoCommand"
+                "$ref" : "#/components/schemas/ComercialRegistrarInteracaoCommand"
               }
             }
           },
@@ -473,17 +473,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/LeadsInteracaoResponse"
+                  "$ref" : "#/components/schemas/ComercialInteracaoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-interacao-controller" ]
+        "tags" : [ "comercial-interacao-controller" ]
       }
     },
-    "/rastreador-clientes/empresas/{id}/interacoes/{interacaoId}" : {
+    "/comercial/empresas/{id}/interacoes/{interacaoId}" : {
       "delete" : {
         "operationId" : "excluir_1",
         "parameters" : [ {
@@ -508,10 +508,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-interacao-controller" ]
+        "tags" : [ "comercial-interacao-controller" ]
       }
     },
-    "/rastreador-clientes/funil" : {
+    "/comercial/funil" : {
       "get" : {
         "operationId" : "funil",
         "responses" : {
@@ -530,13 +530,13 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "leads-busca-controller" ]
+        "tags" : [ "comercial-busca-controller" ]
       }
     }
   },
   "components" : {
     "schemas" : {
-      "LeadsAcompanharLeadCommand" : {
+      "ComercialAcompanharLeadCommand" : {
         "type" : "object",
         "properties" : {
           "anotacoes" : {
@@ -569,7 +569,7 @@
         },
         "required" : [ "etapa" ]
       },
-      "LeadsAdicionarLeadCommand" : {
+      "ComercialAdicionarLeadCommand" : {
         "type" : "object",
         "properties" : {
           "cnpj" : {
@@ -580,13 +580,13 @@
         },
         "required" : [ "cnpj" ]
       },
-      "LeadsBuscaResponse" : {
+      "ComercialBuscaResponse" : {
         "type" : "object",
         "properties" : {
           "empresas" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/LeadsEmpresaEncontradaResponse"
+              "$ref" : "#/components/schemas/ComercialEmpresaEncontradaResponse"
             }
           },
           "proximoCursor" : {
@@ -594,7 +594,7 @@
           }
         }
       },
-      "LeadsCnae" : {
+      "ComercialCnae" : {
         "type" : "object",
         "properties" : {
           "codigo" : {
@@ -605,11 +605,11 @@
           }
         }
       },
-      "LeadsEmpresaEncontradaResponse" : {
+      "ComercialEmpresaEncontradaResponse" : {
         "type" : "object",
         "properties" : {
           "empresa" : {
-            "$ref" : "#/components/schemas/LeadsEmpresaResponse"
+            "$ref" : "#/components/schemas/ComercialEmpresaResponse"
           },
           "leadId" : {
             "type" : "string",
@@ -617,7 +617,7 @@
           }
         }
       },
-      "LeadsEmpresaResponse" : {
+      "ComercialEmpresaResponse" : {
         "type" : "object",
         "properties" : {
           "ativa" : {
@@ -663,7 +663,7 @@
           }
         }
       },
-      "LeadsInteracaoResponse" : {
+      "ComercialInteracaoResponse" : {
         "type" : "object",
         "properties" : {
           "autorId" : {
@@ -697,7 +697,7 @@
           }
         }
       },
-      "LeadsLeadResponse" : {
+      "ComercialLeadResponse" : {
         "type" : "object",
         "properties" : {
           "anotacoes" : {
@@ -708,7 +708,7 @@
             "format" : "date-time"
           },
           "empresa" : {
-            "$ref" : "#/components/schemas/LeadsEmpresaResponse"
+            "$ref" : "#/components/schemas/ComercialEmpresaResponse"
           },
           "etapa" : {
             "type" : "string"
@@ -733,7 +733,7 @@
           }
         }
       },
-      "LeadsMunicipio" : {
+      "ComercialMunicipio" : {
         "type" : "object",
         "properties" : {
           "ibge" : {
@@ -748,7 +748,7 @@
           }
         }
       },
-      "LeadsParaContatarResponse" : {
+      "ComercialParaContatarResponse" : {
         "type" : "object",
         "properties" : {
           "atrasados" : {
@@ -761,7 +761,7 @@
           }
         }
       },
-      "LeadsRegistrarInteracaoCommand" : {
+      "ComercialRegistrarInteracaoCommand" : {
         "type" : "object",
         "properties" : {
           "dataHora" : {
@@ -787,13 +787,13 @@
         },
         "required" : [ "texto", "tipo" ]
       },
-      "PaginaLeadsInteracaoResponse" : {
+      "PaginaComercialInteracaoResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/LeadsInteracaoResponse"
+              "$ref" : "#/components/schemas/ComercialInteracaoResponse"
             }
           },
           "pagina" : {
@@ -814,13 +814,13 @@
           }
         }
       },
-      "PaginaLeadsLeadResponse" : {
+      "PaginaComercialLeadResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/LeadsLeadResponse"
+              "$ref" : "#/components/schemas/ComercialLeadResponse"
             }
           },
           "pagina" : {

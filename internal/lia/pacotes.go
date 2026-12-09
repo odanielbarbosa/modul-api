@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"bytes"
@@ -248,7 +248,7 @@ func (m *Modulo) consultarLia(w http.ResponseWriter, r *http.Request) error {
 }
 
 // lancarPacote: POST /operacao/empresas/{empresaId}/lia/pacotes — 201 com o pacote. Sem validade, vale 12 meses;
-// cortesia não tem valor. Regra quebrada: 422 COGNITIVO.PACOTE_INVALIDO.
+// cortesia não tem valor. Regra quebrada: 422 LIA.PACOTE_INVALIDO.
 func (m *Modulo) lancarPacote(w http.ResponseWriter, r *http.Request) error {
 	if _, err := idDaEmpresa(r); err != nil {
 		return err

@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"context"
@@ -65,7 +65,7 @@ type ResultadoDaBusca struct {
 	ProximoCursor string
 }
 
-// FonteIndisponivel diz que a base falhou de um jeito temporário → 503 LEADS.FONTE_INDISPONIVEL com Retry-After, nunca 500.
+// FonteIndisponivel diz que a base falhou de um jeito temporário → 503 COMERCIAL.FONTE_INDISPONIVEL com Retry-After, nunca 500.
 type FonteIndisponivel struct {
 	Motivo   string
 	Segundos int
@@ -196,7 +196,7 @@ type empresaEncontrada struct {
 
 // buscarEmpresas é o BuscarEmpresasUseCase do Java: confere os filtros contra o catálogo (a fonte não aguenta busca
 // aberta) e a cota diária da empresa, busca na base e marca as que já são leads. Fonte fora do ar → 503
-// LEADS.FONTE_INDISPONIVEL; cota do dia acabou → 422 LEADS.COTA_ESGOTADA.
+// COMERCIAL.FONTE_INDISPONIVEL; cota do dia acabou → 422 COMERCIAL.COTA_ESGOTADA.
 func (m *Modulo) buscarEmpresas(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	municipio := q.inteiro("municipio")

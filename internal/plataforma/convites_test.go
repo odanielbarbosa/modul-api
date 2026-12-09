@@ -141,7 +141,7 @@ func TestPedidoDeAcessoAprovadoERecusado(t *testing.T) {
 	}
 	tok, _ := a.entrar("dani@mail.com", "senha-da-dani")
 	me := a.chamar(pedido{metodo: "GET", caminho: "/auth/me", token: tok.Token})
-	if !strings.Contains(me.Body.String(), `"acessos":["COGNITIVO_VISUALIZAR","CONTRATOS_VISUALIZAR","ESTOQUE_VISUALIZAR","GESTAO_FINANCEIRA_VISUALIZAR","LEADS_VISUALIZAR"]`) ||
+	if !strings.Contains(me.Body.String(), `"acessos":["COMERCIAL_VISUALIZAR","CONTRATOS_VISUALIZAR","ESTOQUE_VISUALIZAR","FINANCEIRO_VISUALIZAR","LIA_VISUALIZAR"]`) ||
 		!strings.Contains(me.Body.String(), `"emailConfirmado":true`) {
 		t.Fatalf("usuário aprovado: %s", me.Body.String())
 	}
@@ -178,7 +178,7 @@ func TestAprovarComAcessosEscolhidos(t *testing.T) {
 		t.Fatalf("acesso não concedível: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := a.chamar(pedido{metodo: "POST", caminho: caminho, token: ana.Token,
-		corpo: `{"acessos":["LEADS_EDITAR"]}`}); rec.Code != 200 {
+		corpo: `{"acessos":["COMERCIAL_EDITAR"]}`}); rec.Code != 200 {
 		t.Fatalf("aprovar: %d %s", rec.Code, rec.Body.String())
 	}
 	aviso := a.emailCom(a.emails(), "foi aprovado")

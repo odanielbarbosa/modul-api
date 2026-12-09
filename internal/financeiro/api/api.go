@@ -2,7 +2,7 @@
 // Contratos liga o contrato a uma obra e lança as parcelas dele como contas a receber ou a pagar.
 //
 // Quem implementa Financeiro é o módulo financeiro (*financeiro.Modulo); o main entrega a implementação a quem precisa.
-// Tudo no escopo da empresa informada; quem chama já confere se a empresa tem o módulo GESTAO_FINANCEIRA.
+// Tudo no escopo da empresa informada; quem chama já confere se a empresa tem o módulo FINANCEIRO.
 package api
 
 import (

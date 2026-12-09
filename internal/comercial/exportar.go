@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"bytes"
@@ -99,7 +99,7 @@ func celula(valor string) string {
 	return `"` + strings.ReplaceAll(valor, `"`, `""`) + `"`
 }
 
-// daFonte traduz a falha temporária da base pública para o 503 LEADS.FONTE_INDISPONIVEL.
+// daFonte traduz a falha temporária da base pública para o 503 COMERCIAL.FONTE_INDISPONIVEL.
 func daFonte(err error) error {
 	var fonte *FonteIndisponivel
 	if errors.As(err, &fonte) {

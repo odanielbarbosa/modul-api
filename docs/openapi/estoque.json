@@ -12,7 +12,7 @@
     "bearer" : [ ]
   } ],
   "paths" : {
-    "/gestao-estoque/locais" : {
+    "/estoque/locais" : {
       "get" : {
         "operationId" : "listar_1",
         "parameters" : [ {
@@ -67,14 +67,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaGestaoDeEstoqueLocalResponse"
+                  "$ref" : "#/components/schemas/PaginaEstoqueLocalResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-local-controller" ]
+        "tags" : [ "estoque-local-controller" ]
       },
       "post" : {
         "operationId" : "criar_1",
@@ -92,7 +92,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueCriarLocalCommand"
+                "$ref" : "#/components/schemas/EstoqueCriarLocalCommand"
               }
             }
           },
@@ -103,17 +103,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueLocalResponse"
+                  "$ref" : "#/components/schemas/EstoqueLocalResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-local-controller" ]
+        "tags" : [ "estoque-local-controller" ]
       }
     },
-    "/gestao-estoque/locais/{id}" : {
+    "/estoque/locais/{id}" : {
       "delete" : {
         "operationId" : "excluir_1",
         "parameters" : [ {
@@ -130,7 +130,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-local-controller" ]
+        "tags" : [ "estoque-local-controller" ]
       },
       "get" : {
         "operationId" : "buscar_1",
@@ -148,14 +148,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueLocalResponse"
+                  "$ref" : "#/components/schemas/EstoqueLocalResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-local-controller" ]
+        "tags" : [ "estoque-local-controller" ]
       },
       "put" : {
         "operationId" : "editar_1",
@@ -172,7 +172,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueEditarLocalCommand"
+                "$ref" : "#/components/schemas/EstoqueEditarLocalCommand"
               }
             }
           },
@@ -183,17 +183,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueLocalResponse"
+                  "$ref" : "#/components/schemas/EstoqueLocalResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-local-controller" ]
+        "tags" : [ "estoque-local-controller" ]
       }
     },
-    "/gestao-estoque/materiais" : {
+    "/estoque/materiais" : {
       "get" : {
         "operationId" : "listar",
         "parameters" : [ {
@@ -255,14 +255,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaGestaoDeEstoqueMaterialResponse"
+                  "$ref" : "#/components/schemas/PaginaEstoqueMaterialResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-material-controller" ]
+        "tags" : [ "estoque-material-controller" ]
       },
       "post" : {
         "operationId" : "criar",
@@ -280,7 +280,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueCriarMaterialCommand"
+                "$ref" : "#/components/schemas/EstoqueCriarMaterialCommand"
               }
             }
           },
@@ -291,17 +291,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMaterialResponse"
+                  "$ref" : "#/components/schemas/EstoqueMaterialResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-material-controller" ]
+        "tags" : [ "estoque-material-controller" ]
       }
     },
-    "/gestao-estoque/materiais/{id}" : {
+    "/estoque/materiais/{id}" : {
       "delete" : {
         "operationId" : "excluir",
         "parameters" : [ {
@@ -318,7 +318,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-material-controller" ]
+        "tags" : [ "estoque-material-controller" ]
       },
       "get" : {
         "operationId" : "buscar",
@@ -336,14 +336,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMaterialResponse"
+                  "$ref" : "#/components/schemas/EstoqueMaterialResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-material-controller" ]
+        "tags" : [ "estoque-material-controller" ]
       },
       "put" : {
         "operationId" : "editar",
@@ -360,7 +360,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueEditarMaterialCommand"
+                "$ref" : "#/components/schemas/EstoqueEditarMaterialCommand"
               }
             }
           },
@@ -371,17 +371,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMaterialResponse"
+                  "$ref" : "#/components/schemas/EstoqueMaterialResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-material-controller" ]
+        "tags" : [ "estoque-material-controller" ]
       }
     },
-    "/gestao-estoque/movimentos" : {
+    "/estoque/movimentos" : {
       "get" : {
         "operationId" : "listar_3",
         "parameters" : [ {
@@ -461,17 +461,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaGestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/PaginaEstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/movimentos/ajuste" : {
+    "/estoque/movimentos/ajuste" : {
       "post" : {
         "operationId" : "ajuste",
         "parameters" : [ {
@@ -488,7 +488,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueRegistrarAjusteCommand"
+                "$ref" : "#/components/schemas/EstoqueRegistrarAjusteCommand"
               }
             }
           },
@@ -499,17 +499,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/movimentos/entrada" : {
+    "/estoque/movimentos/entrada" : {
       "post" : {
         "operationId" : "entrada",
         "parameters" : [ {
@@ -526,7 +526,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueRegistrarEntradaCommand"
+                "$ref" : "#/components/schemas/EstoqueRegistrarEntradaCommand"
               }
             }
           },
@@ -537,17 +537,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/movimentos/saida" : {
+    "/estoque/movimentos/saida" : {
       "post" : {
         "operationId" : "saida",
         "parameters" : [ {
@@ -564,7 +564,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueRegistrarSaidaCommand"
+                "$ref" : "#/components/schemas/EstoqueRegistrarSaidaCommand"
               }
             }
           },
@@ -575,17 +575,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/movimentos/transferencia" : {
+    "/estoque/movimentos/transferencia" : {
       "post" : {
         "operationId" : "transferencia",
         "parameters" : [ {
@@ -602,7 +602,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeEstoqueRegistrarTransferenciaCommand"
+                "$ref" : "#/components/schemas/EstoqueRegistrarTransferenciaCommand"
               }
             }
           },
@@ -613,17 +613,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/movimentos/{id}/cancelar" : {
+    "/estoque/movimentos/{id}/cancelar" : {
       "post" : {
         "operationId" : "cancelar",
         "parameters" : [ {
@@ -649,17 +649,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+                  "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ]
       }
     },
-    "/gestao-estoque/saldos" : {
+    "/estoque/saldos" : {
       "get" : {
         "operationId" : "listar_2",
         "parameters" : [ {
@@ -730,20 +730,20 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaGestaoDeEstoqueSaldoResponse"
+                  "$ref" : "#/components/schemas/PaginaEstoqueSaldoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-estoque-saldo-controller" ]
+        "tags" : [ "estoque-saldo-controller" ]
       }
     }
   },
   "components" : {
     "schemas" : {
-      "GestaoDeEstoqueCriarLocalCommand" : {
+      "EstoqueCriarLocalCommand" : {
         "type" : "object",
         "properties" : {
           "descricao" : {
@@ -761,7 +761,7 @@
         },
         "required" : [ "nome" ]
       },
-      "GestaoDeEstoqueCriarMaterialCommand" : {
+      "EstoqueCriarMaterialCommand" : {
         "type" : "object",
         "properties" : {
           "codigo" : {
@@ -796,7 +796,7 @@
         },
         "required" : [ "nome", "unidade" ]
       },
-      "GestaoDeEstoqueEditarLocalCommand" : {
+      "EstoqueEditarLocalCommand" : {
         "type" : "object",
         "properties" : {
           "ativo" : {
@@ -820,7 +820,7 @@
         },
         "required" : [ "nome" ]
       },
-      "GestaoDeEstoqueEditarMaterialCommand" : {
+      "EstoqueEditarMaterialCommand" : {
         "type" : "object",
         "properties" : {
           "ativo" : {
@@ -856,7 +856,7 @@
         },
         "required" : [ "nome", "unidade" ]
       },
-      "GestaoDeEstoqueLocalResponse" : {
+      "EstoqueLocalResponse" : {
         "type" : "object",
         "properties" : {
           "ativo" : {
@@ -882,7 +882,7 @@
           }
         }
       },
-      "GestaoDeEstoqueMaterialResponse" : {
+      "EstoqueMaterialResponse" : {
         "type" : "object",
         "properties" : {
           "abaixoDoMinimo" : {
@@ -926,7 +926,7 @@
           }
         }
       },
-      "GestaoDeEstoqueMovimentoResponse" : {
+      "EstoqueMovimentoResponse" : {
         "type" : "object",
         "properties" : {
           "cancelado" : {
@@ -992,7 +992,7 @@
           }
         }
       },
-      "GestaoDeEstoqueRegistrarAjusteCommand" : {
+      "EstoqueRegistrarAjusteCommand" : {
         "type" : "object",
         "properties" : {
           "data" : {
@@ -1021,7 +1021,7 @@
         },
         "required" : [ "localId", "materialId", "saldoContado" ]
       },
-      "GestaoDeEstoqueRegistrarEntradaCommand" : {
+      "EstoqueRegistrarEntradaCommand" : {
         "type" : "object",
         "properties" : {
           "custoUnitario" : {
@@ -1055,7 +1055,7 @@
         },
         "required" : [ "localId", "materialId", "quantidade" ]
       },
-      "GestaoDeEstoqueRegistrarSaidaCommand" : {
+      "EstoqueRegistrarSaidaCommand" : {
         "type" : "object",
         "properties" : {
           "data" : {
@@ -1084,7 +1084,7 @@
         },
         "required" : [ "localId", "materialId", "quantidade" ]
       },
-      "GestaoDeEstoqueRegistrarTransferenciaCommand" : {
+      "EstoqueRegistrarTransferenciaCommand" : {
         "type" : "object",
         "properties" : {
           "data" : {
@@ -1116,7 +1116,7 @@
         },
         "required" : [ "localDestinoId", "localOrigemId", "materialId", "quantidade" ]
       },
-      "GestaoDeEstoqueSaldoResponse" : {
+      "EstoqueSaldoResponse" : {
         "type" : "object",
         "properties" : {
           "localId" : {
@@ -1144,13 +1144,13 @@
           }
         }
       },
-      "PaginaGestaoDeEstoqueLocalResponse" : {
+      "PaginaEstoqueLocalResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/GestaoDeEstoqueLocalResponse"
+              "$ref" : "#/components/schemas/EstoqueLocalResponse"
             }
           },
           "pagina" : {
@@ -1171,13 +1171,13 @@
           }
         }
       },
-      "PaginaGestaoDeEstoqueMaterialResponse" : {
+      "PaginaEstoqueMaterialResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/GestaoDeEstoqueMaterialResponse"
+              "$ref" : "#/components/schemas/EstoqueMaterialResponse"
             }
           },
           "pagina" : {
@@ -1198,13 +1198,13 @@
           }
         }
       },
-      "PaginaGestaoDeEstoqueMovimentoResponse" : {
+      "PaginaEstoqueMovimentoResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/GestaoDeEstoqueMovimentoResponse"
+              "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
             }
           },
           "pagina" : {
@@ -1225,13 +1225,13 @@
           }
         }
       },
-      "PaginaGestaoDeEstoqueSaldoResponse" : {
+      "PaginaEstoqueSaldoResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/GestaoDeEstoqueSaldoResponse"
+              "$ref" : "#/components/schemas/EstoqueSaldoResponse"
             }
           },
           "pagina" : {

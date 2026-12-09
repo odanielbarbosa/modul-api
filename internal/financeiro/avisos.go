@@ -296,7 +296,7 @@ func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
 	if len(contas) > itensNoEmail {
 		b.WriteString("<p>E mais contas: veja todas no Modul.</p>")
 	}
-	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/gestao-financeira/contas"
+	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/financeiro/contas"
 	b.WriteString("<p>A pagar: <b>" + aPagar.reais() + "</b> · A receber: <b>" + aReceber.reais() + "</b></p>")
 	b.WriteString(`<p><a href="` + url + `">Abrir as contas</a></p>`)
 	b.WriteString(`<p style="color:#667085;font-size:12px">Você recebe este aviso porque ligou o aviso de ` +

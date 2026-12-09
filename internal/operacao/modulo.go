@@ -115,7 +115,7 @@ type PrecosDoAssistente struct {
 	CotacaoDolar        string
 }
 
-// Assistente é o que o console pergunta ao módulo cognitivo.
+// Assistente é o que o console pergunta ao módulo lia.
 type Assistente interface {
 	UsoEntre(ctx context.Context, de, ate string) ([]UsoDoAssistente, error)
 	Precos() PrecosDoAssistente
@@ -219,7 +219,7 @@ const (
 // Rotas do módulo, com os acessos do Java (OperacaoModulo): GET /operacao/empresas e /operacao/assistente pedem
 // GESTAO_DO_NEGOCIO_VISUALIZAR; o resto de /operacao, OPERACAO_VISUALIZAR (GET) ou OPERACAO_EDITAR (escrita). Além do
 // Java, só o operador da plataforma (sem empresa) entra: um membro de empresa com o acesso recebe 403. As rotas da Lia
-// por empresa (/operacao/empresas/{empresaId}/lia) ficam no módulo cognitivo.
+// por empresa (/operacao/empresas/{empresaId}/lia) ficam no módulo lia.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	ver, editar := m.doOperador(acessoVisualizar), m.doOperador(acessoEditar)
 	rt.Handle("GET /operacao/visao-geral", ver(m.visaoGeral))

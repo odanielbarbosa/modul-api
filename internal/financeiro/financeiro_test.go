@@ -213,19 +213,19 @@ func TestCategorias(t *testing.T) {
 	if corpo(rec) != esperado || rec.Header().Get("Location") != raiz+"/categorias/"+c.ID {
 		t.Fatalf("criar: %s %s", rec.Body.String(), rec.Header().Get("Location"))
 	}
-	a.erro(409, "GESTAO_FINANCEIRA.CATEGORIA_JA_EXISTE", a.a, "POST", "/categorias", `{"nome":"mão de OBRA"}`)
+	a.erro(409, "FINANCEIRO.CATEGORIA_JA_EXISTE", a.a, "POST", "/categorias", `{"nome":"mão de OBRA"}`)
 	p := a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "POST", "/categorias", `{"nome":" "}`)
 	if !temCampo(p, "nome", "nome é obrigatório") {
 		t.Fatalf("validação: %+v", p)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "POST", "/categorias", `{"nome":"X","tipo":"OUTRO"}`)
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "POST", "/categorias", `{"nome":"X","tipo":"OUTRO"}`)
 	// outra empresa pode ter o mesmo nome
 	a.ok(201, a.b, "POST", "/categorias", `{"nome":"Mão de obra"}`, nil)
 
 	a.ok(200, a.a, "PUT", "/categorias/"+c.ID, `{"nome":"Mão de Obra","versao":0,"ativa":false}`, nil)
 	a.erro(409, "COMUM.CONFLITO_DE_VERSAO", a.a, "PUT", "/categorias/"+c.ID, `{"nome":"Outra","versao":0}`)
 	a.ok(201, a.a, "POST", "/categorias", `{"nome":"Material"}`, nil)
-	a.erro(409, "GESTAO_FINANCEIRA.CATEGORIA_JA_EXISTE", a.a, "PUT", "/categorias/"+c.ID, `{"nome":"MATERIAL"}`)
+	a.erro(409, "FINANCEIRO.CATEGORIA_JA_EXISTE", a.a, "PUT", "/categorias/"+c.ID, `{"nome":"MATERIAL"}`)
 
 	var lista []struct {
 		Nome  string `json:"nome"`
@@ -237,8 +237,8 @@ func TestCategorias(t *testing.T) {
 	}
 
 	a.lancar(a.a, `{"tipo":"DESPESA","valor":10,"descricao":"x","categoria":"mão de obra","dataVencimento":"2026-12-10"}`)
-	a.erro(409, "GESTAO_FINANCEIRA.CATEGORIA_EM_USO", a.a, "DELETE", "/categorias/"+c.ID, "")
-	a.erro(404, "GESTAO_FINANCEIRA.CATEGORIA_NAO_ENCONTRADA", a.b, "DELETE", "/categorias/"+c.ID, "")
+	a.erro(409, "FINANCEIRO.CATEGORIA_EM_USO", a.a, "DELETE", "/categorias/"+c.ID, "")
+	a.erro(404, "FINANCEIRO.CATEGORIA_NAO_ENCONTRADA", a.b, "DELETE", "/categorias/"+c.ID, "")
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "DELETE", "/categorias/abc", "")
 
 	var material comID
@@ -262,8 +262,8 @@ func TestContrapartes(t *testing.T) {
 	if corpo(rec) != esperado {
 		t.Fatalf("criar: %s", rec.Body.String())
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DOCUMENTO_INVALIDO", a.a, "POST", "/contrapartes", `{"nome":"X","tipo":"CLIENTE","documento":"123"}`)
-	a.erro(409, "GESTAO_FINANCEIRA.CONTRAPARTE_JA_EXISTE", a.a, "POST", "/contrapartes", `{"nome":"depósito são jorge","tipo":"CLIENTE"}`)
+	a.erro(422, "FINANCEIRO.DOCUMENTO_INVALIDO", a.a, "POST", "/contrapartes", `{"nome":"X","tipo":"CLIENTE","documento":"123"}`)
+	a.erro(409, "FINANCEIRO.CONTRAPARTE_JA_EXISTE", a.a, "POST", "/contrapartes", `{"nome":"depósito são jorge","tipo":"CLIENTE"}`)
 
 	l := a.lancar(a.a, `{"tipo":"DESPESA","valor":"100.50","descricao":"Cimento","categoria":"Material",`+
 		`"dataVencimento":"2026-12-10","contraparteId":"`+c.ID+`"}`)
@@ -277,7 +277,7 @@ func TestContrapartes(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"despesasPagas":100.50,"despesasPendentes":20.00,"quantidadeDeLancamentos":2`) {
 		t.Fatalf("resumo: %s", rec.Body.String())
 	}
-	a.erro(409, "GESTAO_FINANCEIRA.CONTRAPARTE_EM_USO", a.a, "DELETE", "/contrapartes/"+c.ID, "")
+	a.erro(409, "FINANCEIRO.CONTRAPARTE_EM_USO", a.a, "DELETE", "/contrapartes/"+c.ID, "")
 
 	var pagina Pagina[comID]
 	a.ok(200, a.a, "GET", "/contrapartes?busca=11222&tipo=CLIENTE", "", &pagina)
@@ -302,9 +302,9 @@ func TestObrasResumoEOrcamento(t *testing.T) {
 	if corpo(rec) != esperado {
 		t.Fatalf("criar obra:\n%s\n%s", rec.Body.String(), esperado)
 	}
-	a.erro(409, "GESTAO_FINANCEIRA.OBRA_JA_EXISTE", a.a, "POST", "/obras", `{"nome":"reforma da escola"}`)
-	a.erro(422, "GESTAO_FINANCEIRA.PERIODO_DA_OBRA_INVALIDO", a.a, "POST", "/obras", `{"nome":"X","dataInicio":"2026-02-01","dataFim":"2026-01-01"}`)
-	a.erro(422, "GESTAO_FINANCEIRA.TIPO_DE_CENTRO_INVALIDO", a.a, "POST", "/obras", `{"nome":"X","tipo":"CASA"}`)
+	a.erro(409, "FINANCEIRO.OBRA_JA_EXISTE", a.a, "POST", "/obras", `{"nome":"reforma da escola"}`)
+	a.erro(422, "FINANCEIRO.PERIODO_DA_OBRA_INVALIDO", a.a, "POST", "/obras", `{"nome":"X","dataInicio":"2026-02-01","dataFim":"2026-01-01"}`)
+	a.erro(422, "FINANCEIRO.TIPO_DE_CENTRO_INVALIDO", a.a, "POST", "/obras", `{"nome":"X","tipo":"CASA"}`)
 	p := a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "POST", "/obras", `{"nome":"X","valorContratado":-1}`)
 	if !temCampo(p, "valorContratado", "valor contratado não pode ser negativo") {
 		t.Fatalf("validação: %+v", p)
@@ -340,8 +340,8 @@ func TestObrasResumoEOrcamento(t *testing.T) {
 	if pagina.TotalItens != 1 || pagina.Itens[0].Nome != "Reforma da Escola Municipal" {
 		t.Fatalf("encerrados: %+v", pagina)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=X", "")
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=CONCLUIDA,X", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=X", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/obras?situacao=CONCLUIDA,X", "")
 
 	// lançamentos da obra alimentam o resumo e o orçado × realizado
 	base := `"descricao":"x","dataVencimento":"2026-12-10","obraId":"` + o.ID + `"`
@@ -361,7 +361,7 @@ func TestObrasResumoEOrcamento(t *testing.T) {
 		t.Fatalf("resumo:\n%s\n%s", rec.Body.String(), esperado)
 	}
 
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "PUT", "/obras/"+o.ID+"/orcamento",
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "PUT", "/obras/"+o.ID+"/orcamento",
 		`{"itens":[{"categoria":"Material","valor":1},{"categoria":" material ","valor":2}]}`)
 	p = a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "PUT", "/obras/"+o.ID+"/orcamento", `{"itens":[{"categoria":"","valor":-1}]}`)
 	if !temCampo(p, "itens[0].categoria", "categoria é obrigatória") || !temCampo(p, "itens[0].valor", "valor não pode ser negativo") {
@@ -392,13 +392,13 @@ func TestObrasResumoEOrcamento(t *testing.T) {
 	a.ok(200, a.a, "GET", "/categorias", "", &cats)
 	for _, c := range cats {
 		if c.Nome == "Elétrica" {
-			a.erro(409, "GESTAO_FINANCEIRA.CATEGORIA_EM_USO", a.a, "DELETE", "/categorias/"+c.ID, "")
+			a.erro(409, "FINANCEIRO.CATEGORIA_EM_USO", a.a, "DELETE", "/categorias/"+c.ID, "")
 		}
 	}
 
-	a.erro(409, "GESTAO_FINANCEIRA.OBRA_EM_USO", a.a, "DELETE", "/obras/"+o.ID, "")
+	a.erro(409, "FINANCEIRO.OBRA_EM_USO", a.a, "DELETE", "/obras/"+o.ID, "")
 	a.ok(204, a.a, "DELETE", "/obras/"+escritorio, "", nil)
-	a.erro(404, "GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA", a.a, "GET", "/obras/"+escritorio, "")
+	a.erro(404, "FINANCEIRO.OBRA_NAO_ENCONTRADA", a.a, "GET", "/obras/"+escritorio, "")
 }
 
 func TestLancamentoAvulso(t *testing.T) {
@@ -434,9 +434,9 @@ func TestLancamentoAvulso(t *testing.T) {
 	}
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x",`+
 		`"categoria":"y","dataVencimento":"2026-13-01"}`)
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "POST", "/lancamentos", `{"tipo":"TRANSFERENCIA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01"}`)
-	a.erro(422, "GESTAO_FINANCEIRA.VALOR_INVALIDO", a.a, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":0.001,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01"}`)
-	a.erro(404, "GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA", a.a, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01","obraId":"`+uuid.NewString()+`"}`)
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "POST", "/lancamentos", `{"tipo":"TRANSFERENCIA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01"}`)
+	a.erro(422, "FINANCEIRO.VALOR_INVALIDO", a.a, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":0.001,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01"}`)
+	a.erro(404, "FINANCEIRO.OBRA_NAO_ENCONTRADA", a.a, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2026-12-01","obraId":"`+uuid.NewString()+`"}`)
 
 	// editar troca o vencimento (a chave muda) e confere a versão
 	var editado lanc
@@ -457,17 +457,17 @@ func TestLancamentoAvulso(t *testing.T) {
 	if pago.Situacao != "PAGO" || *pago.DataPagamento != "2026-12-07" || *pago.Versao != 2 {
 		t.Fatalf("pagar: %+v", pago)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+id+"/pagar", "")
-	p = a.erro(422, "GESTAO_FINANCEIRA.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+id+"/cancelar", "")
+	a.erro(422, "FINANCEIRO.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+id+"/pagar", "")
+	p = a.erro(422, "FINANCEIRO.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+id+"/cancelar", "")
 	if p.Detail != "Não é possível cancelar um lançamento pago." {
 		t.Fatalf("mensagem: %s", p.Detail)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.LANCAMENTO_NAO_PENDENTE", a.a, "PUT", "/lancamentos/"+id, `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2027-01-15"}`)
+	a.erro(422, "FINANCEIRO.LANCAMENTO_NAO_PENDENTE", a.a, "PUT", "/lancamentos/"+id, `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"y","dataVencimento":"2027-01-15"}`)
 	var cancelado lanc
 	a.ok(200, a.a, "POST", "/lancamentos/"+segundo.ID+"/cancelar", "", &cancelado)
-	a.erro(422, "GESTAO_FINANCEIRA.LANCAMENTO_CANCELADO", a.a, "POST", "/lancamentos/"+segundo.ID+"/pagar", "")
+	a.erro(422, "FINANCEIRO.LANCAMENTO_CANCELADO", a.a, "POST", "/lancamentos/"+segundo.ID+"/pagar", "")
 	a.ok(200, a.a, "POST", "/lancamentos/"+segundo.ID+"/cancelar", "", nil) // cancelar de novo não muda nada
-	a.erro(404, "GESTAO_FINANCEIRA.LANCAMENTO_NAO_ENCONTRADO", a.a, "POST", "/lancamentos/"+uuid.NewString()+"/pagar", "")
+	a.erro(404, "FINANCEIRO.LANCAMENTO_NAO_ENCONTRADO", a.a, "POST", "/lancamentos/"+uuid.NewString()+"/pagar", "")
 
 	// quem só visualiza não edita
 	a.erro(403, "COMUM.ACESSO_NEGADO", a.leitor, "POST", "/lancamentos/"+id+"/cancelar", "")
@@ -499,7 +499,7 @@ func TestParcelado(t *testing.T) {
 	if !temCampo(p, "parcelas", "informe de 2 a 120 parcelas") {
 		t.Fatalf("parcelas: %+v", p)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.VALOR_INVALIDO", a.a, "POST", "/lancamentos/parcelado", `{"tipo":"DESPESA","valor":0.02,"parcelas":3,`+
+	a.erro(422, "FINANCEIRO.VALOR_INVALIDO", a.a, "POST", "/lancamentos/parcelado", `{"tipo":"DESPESA","valor":0.02,"parcelas":3,`+
 		`"primeiroVencimento":"2027-01-31","descricao":"x","categoria":"y"}`)
 	var cadaUma []lanc
 	a.ok(201, a.a, "POST", "/lancamentos/parcelado", `{"tipo":"RECEITA","valor":10,"valorEhDaParcela":true,"parcelas":2,`+
@@ -522,7 +522,7 @@ func TestParcelado(t *testing.T) {
 	if len(canceladas) != 2 || canceladas[0].Situacao != "CANCELADO" || canceladas[0].Descricao != "Betoneira (2/3)" {
 		t.Fatalf("cancelar parcelamento: %+v", canceladas)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.PARCELAMENTO_NAO_ENCONTRADO", a.b, "POST", "/lancamentos/parcelamentos/"+*parcelas[0].ParcelamentoID+"/cancelar", "")
+	a.erro(404, "FINANCEIRO.PARCELAMENTO_NAO_ENCONTRADO", a.b, "POST", "/lancamentos/parcelamentos/"+*parcelas[0].ParcelamentoID+"/cancelar", "")
 }
 
 func TestRecorrenteEListagem(t *testing.T) {
@@ -542,7 +542,7 @@ func TestRecorrenteEListagem(t *testing.T) {
 		rec.Header().Get("Location") != raiz+"/lancamentos-recorrentes/"+regra.ID {
 		t.Fatalf("regra: %s", rec.Body.String())
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "POST", "/lancamentos-recorrentes", `{"tipo":"DESPESA","valor":1,"descricao":"x",`+
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "POST", "/lancamentos-recorrentes", `{"tipo":"DESPESA","valor":1,"descricao":"x",`+
 		`"categoria":"x","periodicidade":"SEMANAL","dataBase":"2026-01-31","vigenciaInicio":"2026-01-01"}`)
 
 	a.lancar(a.a, `{"tipo":"RECEITA","valor":5000,"descricao":"Medição","categoria":"Medição","dataVencimento":"2026-12-20"}`)
@@ -587,8 +587,8 @@ func TestRecorrenteEListagem(t *testing.T) {
 	if pagina.TotalItens != 1 {
 		t.Fatalf("categoria: %+v", pagina)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/lancamentos?obraId="+obra+"&semObra=true", "")
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/lancamentos?pagina=10000", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/lancamentos?obraId="+obra+"&semObra=true", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/lancamentos?pagina=10000", "")
 	a.erro(400, "COMUM.PARAMETRO_INVALIDO", a.a, "GET", "/lancamentos?ordenar=criadoEm", "")
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "GET", "/lancamentos?inicio=ontem", "")
 
@@ -598,7 +598,7 @@ func TestRecorrenteEListagem(t *testing.T) {
 		t.Fatalf("fluxo: %s", rec.Body.String())
 	}
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "GET", "/lancamentos/fluxo-de-caixa?inicio=2026-12-01", "")
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/lancamentos/fluxo-de-caixa?inicio=2020-01-01&fim=2025-01-01", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/lancamentos/fluxo-de-caixa?inicio=2020-01-01&fim=2025-01-01", "")
 	rec = a.ok(200, a.a, "GET", "/lancamentos/por-categoria?inicio=2026-11-01&fim=2027-01-31", "", nil)
 	esperado := `[{"categoria":"Medição","tipo":"RECEITA","pago":0.00,"pendente":5000.00,"total":5000.00,"quantidade":1},` +
 		`{"categoria":"Aluguel","tipo":"DESPESA","pago":0.00,"pendente":4000.00,"total":4000.00,"quantidade":2},` +
@@ -606,7 +606,7 @@ func TestRecorrenteEListagem(t *testing.T) {
 	if corpo(rec) != esperado {
 		t.Fatalf("por categoria:\n%s\n%s", rec.Body.String(), esperado)
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "GET", "/lancamentos/por-categoria?inicio=2027-01-01&fim=2026-01-01", "")
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "GET", "/lancamentos/por-categoria?inicio=2027-01-01&fim=2026-01-01", "")
 
 	// cancelar a regra tira as projeções
 	a.ok(200, a.a, "POST", "/lancamentos-recorrentes/"+regra.ID+"/cancelar", "", &regra)
@@ -617,8 +617,8 @@ func TestRecorrenteEListagem(t *testing.T) {
 	if pagina.TotalItens != 1 {
 		t.Fatalf("sem projeções: %+v", pagina)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.RECORRENTE_NAO_ENCONTRADO", a.b, "POST", "/lancamentos-recorrentes/"+regra.ID+"/cancelar", "")
-	a.erro(404, "GESTAO_FINANCEIRA.RECORRENTE_NAO_ENCONTRADO", a.b, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x",`+
+	a.erro(404, "FINANCEIRO.RECORRENTE_NAO_ENCONTRADO", a.b, "POST", "/lancamentos-recorrentes/"+regra.ID+"/cancelar", "")
+	a.erro(404, "FINANCEIRO.RECORRENTE_NAO_ENCONTRADO", a.b, "POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x",`+
 		`"categoria":"x","dataVencimento":"2027-01-31","recorrenteId":"`+regra.ID+`"}`)
 }
 
@@ -677,7 +677,7 @@ func TestAvisos(t *testing.T) {
 	if e.para != "dono@empresa.com" || e.assunto != "Contas: 2 a vencer ou atrasadas (2 atrasadas)" ||
 		!strings.Contains(e.html, "Atrasada &lt;b&gt;") || strings.Contains(e.html, "Longe") ||
 		!strings.Contains(e.html, "A pagar: <b>R$ 100,00</b> · A receber: <b>R$ 50,00</b>") ||
-		!strings.Contains(e.html, `href="https://app.modul.com.br/gestao-financeira/contas"`) {
+		!strings.Contains(e.html, `href="https://app.modul.com.br/financeiro/contas"`) {
 		t.Fatalf("e-mail: %+v", e)
 	}
 	// uma vez por dia
@@ -734,7 +734,7 @@ func TestLicencaEAcesso(t *testing.T) {
 	a := montar(t, nil)
 	a.licenca.ok = false
 	p := a.erro(403, "COMUM.MODULO_NAO_LICENCIADO", a.a, "GET", "/categorias", "")
-	if p.Detail != "Empresa sem licença ativa para o módulo GESTAO_FINANCEIRA." {
+	if p.Detail != "Empresa sem licença ativa para o módulo FINANCEIRO." {
 		t.Fatalf("mensagem: %s", p.Detail)
 	}
 	a.licenca.ok = true
@@ -783,7 +783,7 @@ func TestIsolamento(t *testing.T) {
 		{"POST", "/lancamentos", `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"x","dataVencimento":"2026-12-10","contraparteId":"` + cp.ID + `"}`, "CONTRAPARTE_NAO_ENCONTRADA"},
 	}
 	for _, c := range casos {
-		a.erro(404, "GESTAO_FINANCEIRA."+c.codigo, a.b, c.metodo, c.caminho, c.corpo)
+		a.erro(404, "FINANCEIRO."+c.codigo, a.b, c.metodo, c.caminho, c.corpo)
 	}
 	// e as listagens da B não mostram nada da A
 	var pagina Pagina[lanc]

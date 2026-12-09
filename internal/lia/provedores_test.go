@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"context"

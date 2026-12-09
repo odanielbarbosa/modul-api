@@ -87,11 +87,11 @@ func TestComprovantes(t *testing.T) {
 		t.Fatalf("baixar: %d %v", baixado.Code, baixado.Header())
 	}
 	// outra empresa não vê nem apaga
-	a.erro(404, "GESTAO_FINANCEIRA.LANCAMENTO_NAO_ENCONTRADO", a.b, "POST", caminho, "")
+	a.erro(404, "FINANCEIRO.LANCAMENTO_NAO_ENCONTRADO", a.b, "POST", caminho, "")
 	if rec := a.enviar(a.b, caminho, "a.png", png); rec.Code != 404 {
 		t.Fatalf("anexar na outra empresa: %d", rec.Code)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.b, "GET", caminho+"/"+id, "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.b, "GET", caminho+"/"+id, "")
 
 	for range 9 {
 		if rec := a.enviar(a.a, caminho, "x.png", png); rec.Code != 201 {
@@ -110,8 +110,8 @@ func TestComprovantes(t *testing.T) {
 	exigirAlteracao(t, criou, "nomeArquivo", "<nil>", "nota fiscal.PNG")
 	exigirAlteracao(t, criou, "lancamentoId", "<nil>", l.ID)
 	exigirAlteracao(t, a.trilha.uma(entAnexo, id, auditoriaapi.Excluiu), "tamanho", "23", "<nil>")
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, "")
-	a.erro(404, "GESTAO_FINANCEIRA.ANEXO_NAO_ENCONTRADO", a.a, "DELETE", caminho+"/"+uuid.NewString(), "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.a, "GET", caminho+"/"+id, "")
+	a.erro(404, "FINANCEIRO.ANEXO_NAO_ENCONTRADO", a.a, "DELETE", caminho+"/"+uuid.NewString(), "")
 	if rec := a.enviar(a.a, caminho, "x.png", png); rec.Code != 201 {
 		t.Fatalf("depois de excluir cabe mais um: %d", rec.Code)
 	}

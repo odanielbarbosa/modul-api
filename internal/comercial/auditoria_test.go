@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"context"
@@ -113,7 +113,7 @@ func TestTrilhaDeAuditoria(t *testing.T) {
 		t.Fatalf("adicionar: %+v", regs)
 	}
 	criou := regs[0]
-	if criou.Modulo != "leads" || criou.Entidade != "lead" || criou.EntidadeID != l.ID ||
+	if criou.Modulo != "comercial" || criou.Entidade != "lead" || criou.EntidadeID != l.ID ||
 		criou.Acao != auditoriaapi.Criou || criou.UsuarioID != a.usuarioA || criou.Empresa != a.empresaA.String() {
 		t.Fatalf("criou: %+v", criou)
 	}
@@ -174,7 +174,7 @@ func TestTrilhaDeAuditoria(t *testing.T) {
 	}
 
 	// Excluir a interação (de outra empresa: 404 e nada na trilha) e o lead.
-	a.erro(404, "LEADS.INTERACAO_NAO_ENCONTRADA", a.b, "DELETE", caminho+"/"+i.ID, "")
+	a.erro(404, "COMERCIAL.INTERACAO_NAO_ENCONTRADA", a.b, "DELETE", caminho+"/"+i.ID, "")
 	a.ok(204, a.a, "DELETE", caminho+"/"+i.ID, "", nil)
 	a.ok(204, a.a, "DELETE", "/empresas/"+l.ID, "", nil)
 	regs = a.trilha.registros(t)

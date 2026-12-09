@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import "encoding/json"
 
@@ -61,7 +61,7 @@ var esquemaRegistrarLancamento = json.RawMessage(`{"type":"object","properties":
 	`"recorrenteId":{"type":"string","format":"uuid"},` +
 	`"obraId":{"type":"string","format":"uuid","description":"Obra do lançamento (opcional; ausente = geral da empresa; ` +
 	`ao efetivar a ocorrência de um recorrente, ausente = a obra da regra). Obra de outra empresa ou inexistente → 404 ` +
-	`GESTAO_FINANCEIRA.OBRA_NAO_ENCONTRADA."},` +
+	`FINANCEIRO.OBRA_NAO_ENCONTRADA."},` +
 	`"contraparteId":{"type":"string","format":"uuid","description":"Fornecedor ou cliente (opcional; ao efetivar um ` +
-	`recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 GESTAO_FINANCEIRA.CONTRAPARTE_NAO_ENCONTRADA."}},` +
+	`recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.CONTRAPARTE_NAO_ENCONTRADA."}},` +
 	`"required":["tipo","valor","descricao","categoria","dataVencimento"]}`)

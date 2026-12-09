@@ -342,7 +342,7 @@ func TestCriarEBuscar(t *testing.T) {
 	if corpo(rec) != esperado {
 		t.Fatalf("criar:\n%s\nesperava\n%s", corpo(rec), esperado)
 	}
-	if rec.Header().Get("Location") != "/gestao-contratos/contratos/"+id {
+	if rec.Header().Get("Location") != "/contratos/"+id {
 		t.Fatalf("Location: %q", rec.Header().Get("Location"))
 	}
 	if got := corpo(a.ok(200, a.leitor, "GET", "/"+id, "", nil)); got != esperado {

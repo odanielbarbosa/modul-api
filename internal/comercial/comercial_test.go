@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"bytes"
@@ -228,11 +228,11 @@ func TestAdicionarLead(t *testing.T) {
 		l.CriadoEm != "2026-12-07T12:00:00Z" || l.ProximoContato != nil {
 		t.Fatalf("lead: %+v", l)
 	}
-	a.erro(409, "LEADS.JA_E_LEAD", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`)
+	a.erro(409, "COMERCIAL.JA_E_LEAD", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`)
 	// Outra empresa pode ter o mesmo CNPJ.
 	a.adicionar(a.b, cnpj1)
-	a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "POST", "/empresas", `{"cnpj":"11444777000162"}`)
-	a.erro(404, "LEADS.EMPRESA_NAO_ENCONTRADA", a.a, "POST", "/empresas", `{"cnpj":"04252011000110"}`)
+	a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "POST", "/empresas", `{"cnpj":"11444777000162"}`)
+	a.erro(404, "COMERCIAL.EMPRESA_NAO_ENCONTRADA", a.a, "POST", "/empresas", `{"cnpj":"04252011000110"}`)
 	p := a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "POST", "/empresas", `{"cnpj":" "}`)
 	if len(p.Campos) != 1 || p.Campos[0].Mensagem != "cnpj é obrigatório" {
 		t.Fatalf("campos: %+v", p.Campos)
@@ -240,7 +240,7 @@ func TestAdicionarLead(t *testing.T) {
 	a.erro(403, "COMUM.ACESSO_NEGADO", a.leitor, "POST", "/empresas", `{"cnpj":"`+cnpj2+`"}`)
 	a.base.erro = &FonteIndisponivel{Motivo: "fora", Segundos: 12}
 	rec := a.chamar(a.a, "POST", "/empresas", `{"cnpj":"`+cnpj2+`"}`)
-	if rec.Code != 503 || rec.Header().Get("Retry-After") != "12" || !strings.Contains(rec.Body.String(), "LEADS.FONTE_INDISPONIVEL") {
+	if rec.Code != 503 || rec.Header().Get("Retry-After") != "12" || !strings.Contains(rec.Body.String(), "COMERCIAL.FONTE_INDISPONIVEL") {
 		t.Fatalf("fonte fora: %d %v %s", rec.Code, rec.Header(), rec.Body.String())
 	}
 }
@@ -248,8 +248,8 @@ func TestAdicionarLead(t *testing.T) {
 func TestLicencaEIsolamento(t *testing.T) {
 	a := montar(t, Config{})
 	l := a.adicionar(a.a, cnpj1)
-	a.erro(404, "LEADS.LEAD_NAO_ENCONTRADO", a.b, "GET", "/empresas/"+l.ID, "")
-	a.erro(404, "LEADS.LEAD_NAO_ENCONTRADO", a.b, "DELETE", "/empresas/"+l.ID, "")
+	a.erro(404, "COMERCIAL.LEAD_NAO_ENCONTRADO", a.b, "GET", "/empresas/"+l.ID, "")
+	a.erro(404, "COMERCIAL.LEAD_NAO_ENCONTRADO", a.b, "DELETE", "/empresas/"+l.ID, "")
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "GET", "/empresas/nao-e-uuid", "")
 	a.licencas.sem[a.empresaA.String()] = true
 	a.erro(403, "COMUM.MODULO_NAO_LICENCIADO", a.a, "GET", "/empresas", "")
@@ -270,9 +270,9 @@ func TestAcompanharLead(t *testing.T) {
 	if depois.ProximoContato != nil || depois.Anotacoes != nil || depois.Instagram != nil || depois.Versao != 2 {
 		t.Fatalf("cliente não tem próximo contato: %+v", depois)
 	}
-	a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"GANHO"}`)
-	a.erro(422, "LEADS.INSTAGRAM_INVALIDO", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"NOVO","instagram":"bom pão"}`)
-	a.erro(422, "LEADS.WHATSAPP_INVALIDO", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"NOVO","whatsapp":"1234"}`)
+	a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"GANHO"}`)
+	a.erro(422, "COMERCIAL.INSTAGRAM_INVALIDO", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"NOVO","instagram":"bom pão"}`)
+	a.erro(422, "COMERCIAL.WHATSAPP_INVALIDO", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"NOVO","whatsapp":"1234"}`)
 	a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":""}`)
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "PUT", "/empresas/"+l.ID, `{"etapa":"NOVO","proximoContato":"2026-02-30"}`)
 }
@@ -303,7 +303,7 @@ func TestListaFunilEParaContatar(t *testing.T) {
 			t.Errorf("%s: %d, esperava %d", consulta, pagina.TotalItens, esperado)
 		}
 	}
-	a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "GET", "/empresas?etapa=X", "")
+	a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "GET", "/empresas?etapa=X", "")
 	a.erro(400, "COMUM.PARAMETRO_INVALIDO", a.a, "GET", "/empresas?ordenar=cnpj", "")
 
 	var contagem map[string]int64
@@ -358,19 +358,19 @@ func TestInteracoes(t *testing.T) {
 	if pagina.TotalItens != 2 || pagina.Itens[0].ID != i2.ID {
 		t.Fatalf("mais recente primeiro: %+v", pagina)
 	}
-	a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "POST", caminho, `{"tipo":"NOTA","texto":"x","dataHora":"2026-12-07T12:06:00Z"}`)
+	a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "POST", caminho, `{"tipo":"NOTA","texto":"x","dataHora":"2026-12-07T12:06:00Z"}`)
 	a.ok(201, a.a, "POST", caminho, `{"tipo":"NOTA","texto":"relógio adiantado","dataHora":"2026-12-07T12:04:00Z"}`, nil)
-	a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "POST", caminho, `{"tipo":"FAX","texto":"x"}`)
+	a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "POST", caminho, `{"tipo":"FAX","texto":"x"}`)
 	a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "POST", caminho, `{"tipo":"NOTA","texto":"`+strings.Repeat("a", 2001)+`"}`)
-	a.erro(404, "LEADS.LEAD_NAO_ENCONTRADO", a.b, "POST", caminho, `{"tipo":"NOTA","texto":"x"}`)
-	a.erro(404, "LEADS.LEAD_NAO_ENCONTRADO", a.b, "GET", caminho, "")
-	a.erro(404, "LEADS.INTERACAO_NAO_ENCONTRADA", a.b, "DELETE", caminho+"/"+i1.ID, "")
+	a.erro(404, "COMERCIAL.LEAD_NAO_ENCONTRADO", a.b, "POST", caminho, `{"tipo":"NOTA","texto":"x"}`)
+	a.erro(404, "COMERCIAL.LEAD_NAO_ENCONTRADO", a.b, "GET", caminho, "")
+	a.erro(404, "COMERCIAL.INTERACAO_NAO_ENCONTRADA", a.b, "DELETE", caminho+"/"+i1.ID, "")
 	a.ok(204, a.a, "DELETE", caminho+"/"+i1.ID, "", nil)
-	a.erro(404, "LEADS.INTERACAO_NAO_ENCONTRADA", a.a, "DELETE", caminho+"/"+i1.ID, "")
+	a.erro(404, "COMERCIAL.INTERACAO_NAO_ENCONTRADA", a.a, "DELETE", caminho+"/"+i1.ID, "")
 
 	// Tirar do funil apaga o histórico e libera o CNPJ.
 	a.ok(204, a.a, "DELETE", "/empresas/"+l.ID, "", nil)
-	a.erro(404, "LEADS.LEAD_NAO_ENCONTRADO", a.a, "GET", caminho, "")
+	a.erro(404, "COMERCIAL.LEAD_NAO_ENCONTRADO", a.a, "GET", caminho, "")
 	novo := a.adicionar(a.a, cnpj1)
 	a.ok(200, a.a, "GET", "/empresas/"+novo.ID+"/interacoes", "", &pagina)
 	if pagina.TotalItens != 0 {
@@ -412,7 +412,7 @@ func TestBusca(t *testing.T) {
 		"uf=SC&cnae=1091102&municipio=3550308": "O município 3550308 não é de SC.",
 		"uf=SC&cnae=1091102&tempoDeMercado=X":  "Tempo de mercado inválido: use ATE_1_ANO, DE_1_A_3_ANOS, DE_3_A_10_ANOS ou MAIS_DE_10_ANOS.",
 	} {
-		p := a.erro(422, "LEADS.DADOS_INVALIDOS", a.a, "GET", "/busca?"+consulta, "")
+		p := a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "GET", "/busca?"+consulta, "")
 		if p.Detail != mensagem {
 			t.Errorf("%s: %q", consulta, p.Detail)
 		}
@@ -421,10 +421,10 @@ func TestBusca(t *testing.T) {
 
 	// Fonte fora do ar: não gasta a cota.
 	a.base.erro = &FonteIndisponivel{Motivo: "fora", Segundos: 0}
-	a.erro(503, "LEADS.FONTE_INDISPONIVEL", a.a, "GET", "/busca?uf=SC&cnae=1091102", "")
+	a.erro(503, "COMERCIAL.FONTE_INDISPONIVEL", a.a, "GET", "/busca?uf=SC&cnae=1091102", "")
 	a.base.erro = nil
 	a.ok(200, a.a, "GET", "/busca?uf=SC&cnae=1091102", "", nil)
-	p := a.erro(422, "LEADS.COTA_ESGOTADA", a.a, "GET", "/busca?uf=SC&cnae=1091102", "")
+	p := a.erro(422, "COMERCIAL.COTA_ESGOTADA", a.a, "GET", "/busca?uf=SC&cnae=1091102", "")
 	if p.Detail != "A empresa já fez as 3 buscas de hoje na base pública. Amanhã a cota renova." {
 		t.Fatalf("cota: %q", p.Detail)
 	}
@@ -571,7 +571,7 @@ func TestAdicionarLimitaConsultasPorEmpresa(t *testing.T) {
 	a := montar(t, Config{})
 	for i := range leadsPorMinutoPorEmpresa {
 		cnpj := cnpjValidoDe(fmt.Sprintf("%08d0001", 10000000+i))
-		a.erro(404, "LEADS.EMPRESA_NAO_ENCONTRADA", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj+`"}`)
+		a.erro(404, "COMERCIAL.EMPRESA_NAO_ENCONTRADA", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj+`"}`)
 	}
 	a.erro(429, "COMUM.MUITAS_TENTATIVAS", a.a, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`)
 	if rec := a.chamar(a.b, "POST", "/empresas", `{"cnpj":"`+cnpj1+`"}`); rec.Code != 201 {

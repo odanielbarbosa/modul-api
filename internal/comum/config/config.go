@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/big"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -78,19 +79,19 @@ type Config struct {
 	// URL pública do front (MODUL_APP_URL), base dos links dos e-mails. Obrigatória em prod; em dev,
 	// http://localhost:4200.
 	URLDoApp string
-	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
+	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: COMERCIAL), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
 	// Fonte do acumulado dos índices dos Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
 	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
 	FonteDosIndices string
 	URLDosIndices   string
-	// Comercial (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
-	// MODUL_LEADS_CHAMADAS_POR_MINUTO (teto nosso na fonte) e MODUL_LEADS_COTA_DIARIA (buscas por empresa e dia).
-	FonteDosLeads             string
-	URLDaFonteDosLeads        string
-	ChamadasPorMinutoDosLeads int
-	CotaDiariaDosLeads        int
+	// Comercial (modul.leads do Java): MODUL_COMERCIAL_FONTE ("minha-receita" ou "exemplo"), MODUL_COMERCIAL_FONTE_URL,
+	// MODUL_COMERCIAL_CHAMADAS_POR_MINUTO (teto nosso na fonte) e MODUL_COMERCIAL_COTA_DIARIA (buscas por empresa e dia).
+	FonteDoComercial             string
+	URLDaFonteDoComercial        string
+	ChamadasPorMinutoDoComercial int
+	CotaDiariaDoComercial        int
 
 	// Console de Operação (modul.operacao do Java): BACKUP_NOTIFICAR_TOKEN autentica o POST /operacao/backups do
 	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta, as telas do
@@ -110,22 +111,25 @@ type Config struct {
 	TokenDoWebhookAsaas string
 
 	// Lia, com as variáveis do Java (modul.cognitivo).
-	Cognitivo Cognitivo
+	Lia Lia
+
+	// Avisos para o log da subida: variáveis lidas pelo nome antigo (ver nomesAntigos).
+	Avisos []string
 }
 
-// Cognitivo é a configuração do modul.cognitivo do Java:
-//   - PedidosPorDia (MODUL_COGNITIVO_COTA_DIARIA, padrão 200): trava técnica por dia da empresa com a licença;
-//   - PedidosDeAjudaPorDia (MODUL_COGNITIVO_AJUDA_POR_DIA, padrão 20): cota diária da empresa sem a licença;
-//   - FranquiaPadraoPorMes (MODUL_COGNITIVO_FRANQUIA_PADRAO, padrão 150, pode ser 0): saldo da Lia por mês sem plano;
-//   - PedidosGlobaisPorDia (MODUL_COGNITIVO_TETO_DIARIO, padrão 3000, 0 = sem teto): pedidos por dia somando todas as
+// Lia é a configuração do modul.cognitivo do Java:
+//   - PedidosPorDia (MODUL_LIA_COTA_DIARIA, padrão 200): trava técnica por dia da empresa com a licença;
+//   - PedidosDeAjudaPorDia (MODUL_LIA_AJUDA_POR_DIA, padrão 20): cota diária da empresa sem a licença;
+//   - FranquiaPadraoPorMes (MODUL_LIA_FRANQUIA_PADRAO, padrão 150, pode ser 0): saldo da Lia por mês sem plano;
+//   - PedidosGlobaisPorDia (MODUL_LIA_TETO_DIARIO, padrão 3000, 0 = sem teto): pedidos por dia somando todas as
 //     empresas, contra o abuso de custo com empresas criadas em série;
-//   - preços para o custo estimado (MODUL_COGNITIVO_PRECO_ENTRADA_USD 0.30, MODUL_COGNITIVO_PRECO_SAIDA_USD 2.50,
-//     MODUL_COGNITIVO_COTACAO_DOLAR 5.40), decimais em texto;
-//   - Provedor (MODUL_COGNITIVO_PROVEDOR): gemini (padrão) ou deepseek; a chave do escolhido liga o assistente;
-//   - Gemini: GEMINI_API_KEY, MODUL_COGNITIVO_MODELO (gemini-flash-latest), MODUL_COGNITIVO_MODELO_RESERVA
-//     (gemini-flash-lite-latest; definida e vazia = sem reserva), MODUL_COGNITIVO_GEMINI_URL;
-//   - DeepSeek: DEEPSEEK_API_KEY, MODUL_COGNITIVO_DEEPSEEK_MODELO (deepseek-chat), MODUL_COGNITIVO_DEEPSEEK_URL.
-type Cognitivo struct {
+//   - preços para o custo estimado (MODUL_LIA_PRECO_ENTRADA_USD 0.30, MODUL_LIA_PRECO_SAIDA_USD 2.50,
+//     MODUL_LIA_COTACAO_DOLAR 5.40), decimais em texto;
+//   - Provedor (MODUL_LIA_PROVEDOR): gemini (padrão) ou deepseek; a chave do escolhido liga o assistente;
+//   - Gemini: GEMINI_API_KEY, MODUL_LIA_MODELO (gemini-flash-latest), MODUL_LIA_MODELO_RESERVA
+//     (gemini-flash-lite-latest; definida e vazia = sem reserva), MODUL_LIA_GEMINI_URL;
+//   - DeepSeek: DEEPSEEK_API_KEY, MODUL_LIA_DEEPSEEK_MODELO (deepseek-chat), MODUL_LIA_DEEPSEEK_URL.
+type Lia struct {
 	PedidosPorDia        int
 	PedidosDeAjudaPorDia int
 	FranquiaPadraoPorMes int
@@ -152,34 +156,34 @@ const urlDoConsoleEmDev = "http://localhost:4300/console"
 // Carregar lê e confere a configuração.
 func Carregar() (Config, error) {
 	c := Config{
-		Porta:              texto("MODUL_PORTA", "8081"),
-		PortaDeGestao:      texto("MANAGEMENT_PORT", "8082"),
-		Ambiente:           texto("MODUL_AMBIENTE", "prod"),
-		Versao:             texto("MODUL_VERSAO", "dev"),
-		SegredoDoJWT:       os.Getenv("JWT_SECRET"),
-		EnderecoDoDynamo:   os.Getenv("DYNAMODB_ENDPOINT"),
-		Regiao:             texto("AWS_REGION", "sa-east-1"),
-		PrefixoDasTabelas:  texto("MODUL_TABELA_PREFIXO", "modul-"),
-		OrigensDoCORS:      lista("MODUL_CORS_ALLOWED_ORIGINS"),
-		CaminhoDoCookie:    texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
-		TokenDeSetup:       os.Getenv("MODUL_SETUP_TOKEN"),
-		GoogleClientID:     texto("MODUL_GOOGLE_CLIENT_ID", ""),
-		ModulosDesligados:  lista("MODUL_MODULOS_DESLIGADOS"),
-		EnderecoDoS3:       os.Getenv("MODUL_S3_ENDPOINT"),
-		BucketDoS3:         texto("MODUL_S3_BUCKET", "modul"),
-		ChaveDoS3:          os.Getenv("MODUL_S3_CHAVE"),
-		SegredoDoS3:        os.Getenv("MODUL_S3_SEGREDO"),
-		FonteDosIndices:    texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
-		URLDosIndices:      texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
-		FonteDosLeads:      texto("MODUL_LEADS_FONTE", "minha-receita"),
-		URLDaFonteDosLeads: texto("MODUL_LEADS_FONTE_URL", "https://minhareceita.org"),
+		Porta:                 texto("MODUL_PORTA", "8081"),
+		PortaDeGestao:         texto("MANAGEMENT_PORT", "8082"),
+		Ambiente:              texto("MODUL_AMBIENTE", "prod"),
+		Versao:                texto("MODUL_VERSAO", "dev"),
+		SegredoDoJWT:          os.Getenv("JWT_SECRET"),
+		EnderecoDoDynamo:      os.Getenv("DYNAMODB_ENDPOINT"),
+		Regiao:                texto("AWS_REGION", "sa-east-1"),
+		PrefixoDasTabelas:     texto("MODUL_TABELA_PREFIXO", "modul-"),
+		OrigensDoCORS:         lista("MODUL_CORS_ALLOWED_ORIGINS"),
+		CaminhoDoCookie:       texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
+		TokenDeSetup:          os.Getenv("MODUL_SETUP_TOKEN"),
+		GoogleClientID:        texto("MODUL_GOOGLE_CLIENT_ID", ""),
+		ModulosDesligados:     lista("MODUL_MODULOS_DESLIGADOS"),
+		EnderecoDoS3:          os.Getenv("MODUL_S3_ENDPOINT"),
+		BucketDoS3:            texto("MODUL_S3_BUCKET", "modul"),
+		ChaveDoS3:             os.Getenv("MODUL_S3_CHAVE"),
+		SegredoDoS3:           os.Getenv("MODUL_S3_SEGREDO"),
+		FonteDosIndices:       texto("MODUL_CONTRATOS_INDICES_FONTE", "banco-central"),
+		URLDosIndices:         texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
+		FonteDoComercial:      texto("MODUL_COMERCIAL_FONTE", "minha-receita"),
+		URLDaFonteDoComercial: texto("MODUL_COMERCIAL_FONTE_URL", "https://minhareceita.org"),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
 	var err error
-	c.ChamadasPorMinutoDosLeads, err = inteiro("MODUL_LEADS_CHAMADAS_POR_MINUTO", 30)
+	c.ChamadasPorMinutoDoComercial, err = inteiro("MODUL_COMERCIAL_CHAMADAS_POR_MINUTO", 30)
 	erros = append(erros, err)
-	c.CotaDiariaDosLeads, err = inteiro("MODUL_LEADS_COTA_DIARIA", 300)
+	c.CotaDiariaDoComercial, err = inteiro("MODUL_COMERCIAL_COTA_DIARIA", 300)
 	erros = append(erros, err)
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
 	erros = append(erros, err)
@@ -228,8 +232,9 @@ func Carregar() (Config, error) {
 	c.LogsNoConsole, err = booleano("MODUL_LOGS_NO_CONSOLE", true)
 	erros = append(erros, err)
 
-	c.Cognitivo, err = carregarCognitivo()
+	c.Lia, err = carregarLia()
 	erros = append(erros, err)
+	c.Avisos = avisosDeNomesAntigos()
 
 	if len(c.SegredoDoJWT) < 32 {
 		erros = append(erros, errors.New("JWT_SECRET precisa ter pelo menos 32 caracteres (256 bits)"))
@@ -240,8 +245,60 @@ func Carregar() (Config, error) {
 	return c, errors.Join(erros...)
 }
 
+// nomesAntigos: em 09/12/2026 as variáveis do Comercial e da Lia ganharam os nomes do produto (MODUL_LEADS_* →
+// MODUL_COMERCIAL_*, MODUL_COGNITIVO_* → MODUL_LIA_*). Sem a nova (ou vazia), vale a antiga, com um aviso no log,
+// até o .env ser atualizado.
+var nomesAntigos = [][2]string{{"MODUL_COMERCIAL_", "MODUL_LEADS_"}, {"MODUL_LIA_", "MODUL_COGNITIVO_"}}
+
+// nomeAntigo é o nome antigo da variável (vazio = não foi renomeada).
+func nomeAntigo(nome string) string {
+	for _, par := range nomesAntigos {
+		if resto, ok := strings.CutPrefix(nome, par[0]); ok {
+			return par[1] + resto
+		}
+	}
+	return ""
+}
+
+// buscar lê a variável e, sem ela ou vazia, a do nome antigo (definida e vazia na nova só perde para a antiga com
+// valor).
+func buscar(nome string) (string, bool) {
+	v, ok := os.LookupEnv(nome)
+	if ok && strings.TrimSpace(v) != "" {
+		return v, true
+	}
+	if antigo := nomeAntigo(nome); antigo != "" {
+		if va, okAntigo := os.LookupEnv(antigo); okAntigo && (!ok || strings.TrimSpace(va) != "") {
+			return va, true
+		}
+	}
+	return v, ok
+}
+
+// avisosDeNomesAntigos lista as variáveis de nome antigo que valeram no lugar da nova.
+func avisosDeNomesAntigos() []string {
+	var avisos []string
+	for _, linha := range os.Environ() {
+		antigo, valor, _ := strings.Cut(linha, "=")
+		for _, par := range nomesAntigos {
+			resto, ok := strings.CutPrefix(antigo, par[1])
+			if !ok {
+				continue
+			}
+			novo := par[0] + resto
+			if v, _ := buscar(novo); v == valor {
+				if atual, definida := os.LookupEnv(novo); !definida || atual != valor {
+					avisos = append(avisos, fmt.Sprintf("variável de ambiente %s com o nome antigo: renomeie para %s", antigo, novo))
+				}
+			}
+		}
+	}
+	sort.Strings(avisos)
+	return avisos
+}
+
 func texto(nome, padrao string) string {
-	if v, ok := os.LookupEnv(nome); ok && strings.TrimSpace(v) != "" {
+	if v, ok := buscar(nome); ok && strings.TrimSpace(v) != "" {
 		return strings.TrimSpace(v)
 	}
 	return padrao
@@ -294,43 +351,43 @@ func lista(nome string) []string {
 	return itens
 }
 
-// carregarCognitivo lê o modul.cognitivo, com os padrões do application.yml do Java.
-func carregarCognitivo() (Cognitivo, error) {
-	c := Cognitivo{
-		Provedor:            strings.ToLower(texto("MODUL_COGNITIVO_PROVEDOR", "gemini")),
+// carregarLia lê o modul.cognitivo, com os padrões do application.yml do Java.
+func carregarLia() (Lia, error) {
+	c := Lia{
+		Provedor:            strings.ToLower(texto("MODUL_LIA_PROVEDOR", "gemini")),
 		GeminiChave:         strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		GeminiModelo:        texto("MODUL_COGNITIVO_MODELO", "gemini-flash-latest"),
-		GeminiModeloReserva: textoQuePodeSerVazio("MODUL_COGNITIVO_MODELO_RESERVA", "gemini-flash-lite-latest"),
-		GeminiURL:           texto("MODUL_COGNITIVO_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
+		GeminiModelo:        texto("MODUL_LIA_MODELO", "gemini-flash-latest"),
+		GeminiModeloReserva: textoQuePodeSerVazio("MODUL_LIA_MODELO_RESERVA", "gemini-flash-lite-latest"),
+		GeminiURL:           texto("MODUL_LIA_GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
 		DeepSeekChave:       strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
-		DeepSeekModelo:      texto("MODUL_COGNITIVO_DEEPSEEK_MODELO", "deepseek-chat"),
-		DeepSeekURL:         texto("MODUL_COGNITIVO_DEEPSEEK_URL", "https://api.deepseek.com"),
+		DeepSeekModelo:      texto("MODUL_LIA_DEEPSEEK_MODELO", "deepseek-chat"),
+		DeepSeekURL:         texto("MODUL_LIA_DEEPSEEK_URL", "https://api.deepseek.com"),
 	}
 	var erros []error
 	var err error
-	c.PedidosPorDia, err = inteiro("MODUL_COGNITIVO_COTA_DIARIA", 200)
+	c.PedidosPorDia, err = inteiro("MODUL_LIA_COTA_DIARIA", 200)
 	erros = append(erros, err)
-	c.PedidosDeAjudaPorDia, err = inteiro("MODUL_COGNITIVO_AJUDA_POR_DIA", 20)
+	c.PedidosDeAjudaPorDia, err = inteiro("MODUL_LIA_AJUDA_POR_DIA", 20)
 	erros = append(erros, err)
-	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_COGNITIVO_FRANQUIA_PADRAO", 150)
+	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_LIA_FRANQUIA_PADRAO", 150)
 	erros = append(erros, err)
-	c.PedidosGlobaisPorDia, err = inteiroOuZero("MODUL_COGNITIVO_TETO_DIARIO", 3000)
+	c.PedidosGlobaisPorDia, err = inteiroOuZero("MODUL_LIA_TETO_DIARIO", 3000)
 	erros = append(erros, err)
-	c.PrecoEntradaUSD, err = decimal("MODUL_COGNITIVO_PRECO_ENTRADA_USD", "0.30", false)
+	c.PrecoEntradaUSD, err = decimal("MODUL_LIA_PRECO_ENTRADA_USD", "0.30", false)
 	erros = append(erros, err)
-	c.PrecoSaidaUSD, err = decimal("MODUL_COGNITIVO_PRECO_SAIDA_USD", "2.50", false)
+	c.PrecoSaidaUSD, err = decimal("MODUL_LIA_PRECO_SAIDA_USD", "2.50", false)
 	erros = append(erros, err)
-	c.CotacaoDolar, err = decimal("MODUL_COGNITIVO_COTACAO_DOLAR", "5.40", true)
+	c.CotacaoDolar, err = decimal("MODUL_LIA_COTACAO_DOLAR", "5.40", true)
 	erros = append(erros, err)
 	if c.Provedor != "gemini" && c.Provedor != "deepseek" {
-		erros = append(erros, fmt.Errorf("MODUL_COGNITIVO_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor))
+		erros = append(erros, fmt.Errorf("MODUL_LIA_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor))
 	}
 	return c, errors.Join(erros...)
 }
 
 // textoQuePodeSerVazio: ausente = padrão; definida e vazia = vazio (ex.: sem modelo reserva).
 func textoQuePodeSerVazio(nome, padrao string) string {
-	if v, ok := os.LookupEnv(nome); ok {
+	if v, ok := buscar(nome); ok {
 		return strings.TrimSpace(v)
 	}
 	return padrao

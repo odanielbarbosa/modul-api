@@ -83,13 +83,13 @@ func TestAtividadeMostraATrilhaGravadaPelosModulos(t *testing.T) {
 	tokenA, _ := cadastrar("11444777000161", "ana@alfa.com.br")
 	tokenB, _ := cadastrar("11222333000181", "bia@beta.com.br")
 
-	st, lanc := chamar(http.MethodPost, "/gestao-financeira/lancamentos", tokenA,
+	st, lanc := chamar(http.MethodPost, "/financeiro/lancamentos", tokenA,
 		`{"tipo":"RECEITA","valor":10,"descricao":"Venda","categoria":"Vendas","dataVencimento":"2026-12-07"}`)
 	if st != http.StatusCreated {
 		t.Fatalf("lançamento: %d %+v", st, lanc)
 	}
 	id := lanc["id"].(string)
-	if st, m := chamar(http.MethodPut, "/gestao-financeira/lancamentos/"+id, tokenA,
+	if st, m := chamar(http.MethodPut, "/financeiro/lancamentos/"+id, tokenA,
 		`{"tipo":"RECEITA","valor":12,"descricao":"Venda grande","categoria":"Vendas","dataVencimento":"2026-12-07","versao":0}`); st != http.StatusOK {
 		t.Fatalf("editar: %d %+v", st, m)
 	}

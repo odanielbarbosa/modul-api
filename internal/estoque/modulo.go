@@ -98,7 +98,7 @@ func Novo(d Deps) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/gestao-estoque"
+const raiz = "/estoque"
 
 // Rotas do módulo. GET exige ESTOQUE_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
 // licença do módulo.

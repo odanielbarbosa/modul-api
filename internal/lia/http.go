@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"context"
@@ -99,9 +99,9 @@ type pedidoDeInterpretar struct {
 	Texto string `json:"texto" validate:"naovazio" msg:"naovazio:escreva o pedido"`
 }
 
-// interpretar: texto → resposta (ajuda ou proposta de ação). Desligado: 422 COGNITIVO.DESLIGADO; texto grande: 422
-// COGNITIVO.TEXTO_INVALIDO; cota do dia: 422 COGNITIVO.COTA_ESGOTADA; saldo zerado: 422 COGNITIVO.SALDO_ESGOTADO;
-// provedor fora: 503 COGNITIVO.INDISPONIVEL.
+// interpretar: texto → resposta (ajuda ou proposta de ação). Desligado: 422 LIA.DESLIGADO; texto grande: 422
+// LIA.TEXTO_INVALIDO; cota do dia: 422 LIA.COTA_ESGOTADA; saldo zerado: 422 LIA.SALDO_ESGOTADO;
+// provedor fora: 503 LIA.INDISPONIVEL.
 func (m *Modulo) interpretar(w http.ResponseWriter, r *http.Request) error {
 	var corpo pedidoDeInterpretar
 	if err := web.LerJSON(r, &corpo); err != nil {
@@ -127,7 +127,7 @@ const segundosParaTentarDeNovo = 30
 func indisponivelProblema(caminho string) erros.Problema {
 	p := erros.PorStatus(http.StatusServiceUnavailable, "Assistente indisponível",
 		"O assistente não conseguiu falar com o provedor agora. Tente de novo em instantes.", caminho)
-	p.Codigo = "COGNITIVO.INDISPONIVEL"
+	p.Codigo = "LIA.INDISPONIVEL"
 	return p
 }
 
@@ -185,14 +185,14 @@ func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos ma
 // log: o erro que importa é o do pedido.
 func (m *Modulo) devolverTudo(ctx context.Context, e tenant.EmpresaID, hoje time.Time, g *gasto) {
 	if err := m.devolverPedido(ctx, e, hoje); err != nil {
-		slog.WarnContext(ctx, "cognitivo: pedido não devolvido à cota", "erro", err.Error())
+		slog.WarnContext(ctx, "lia: pedido não devolvido à cota", "erro", err.Error())
 	}
 	if err := m.devolverAoTeto(ctx, hoje); err != nil {
-		slog.WarnContext(ctx, "cognitivo: pedido não devolvido ao teto do dia", "erro", err.Error())
+		slog.WarnContext(ctx, "lia: pedido não devolvido ao teto do dia", "erro", err.Error())
 	}
 	if g != nil {
 		if err := m.devolver(ctx, e, *g); err != nil {
-			slog.WarnContext(ctx, "cognitivo: pedido não devolvido ao saldo", "erro", err.Error())
+			slog.WarnContext(ctx, "lia: pedido não devolvido ao saldo", "erro", err.Error())
 		}
 	}
 }
@@ -205,12 +205,12 @@ func (m *Modulo) reservarNoTeto(ctx context.Context, e tenant.EmpresaID, hoje ti
 		return nil
 	}
 	if errDev := m.devolverPedido(ctx, e, hoje); errDev != nil {
-		slog.WarnContext(ctx, "cognitivo: pedido não devolvido à cota", "erro", errDev.Error())
+		slog.WarnContext(ctx, "lia: pedido não devolvido à cota", "erro", errDev.Error())
 	}
 	if err != nil {
 		return err
 	}
-	slog.WarnContext(ctx, "cognitivo: teto diário de pedidos ao provedor atingido", "teto", m.cfg.PedidosGlobaisPorDia)
+	slog.WarnContext(ctx, "lia: teto diário de pedidos ao provedor atingido", "teto", m.cfg.PedidosGlobaisPorDia)
 	return regra("TETO_DIARIO", "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo.")
 }
 

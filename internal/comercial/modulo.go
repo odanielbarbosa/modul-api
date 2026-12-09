@@ -1,4 +1,4 @@
-// Package leads é o módulo Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS):
+// Package comercial é o módulo Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS):
 // prospecção. Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
 // (estado e município) e tempo de mercado, guarda as escolhidas como leads e acompanha cada uma num funil (Novo →
 // Contatado → Interessado → Cliente / Descartado), com o próximo contato, o histórico de interações e a exportação em
@@ -13,7 +13,7 @@
 //
 // Os leads de uma empresa são poucos (centenas, o front lê até 1.000 no quadro): a lista, o funil e o "para contatar"
 // leem a partição e filtram aqui, como os Contratos.
-package leads
+package comercial
 
 import (
 	"context"
@@ -37,16 +37,16 @@ import (
 )
 
 // Codigo do módulo (licença e acessos).
-const Codigo = "LEADS"
+const Codigo = "COMERCIAL"
 
-// Acessos do recurso LEADS.
+// Acessos do recurso COMERCIAL.
 const (
 	AcessoVisualizar = Codigo + "_VISUALIZAR"
 	AcessoEditar     = Codigo + "_EDITAR"
 )
 
 // Tabela do módulo.
-var Tabela = dynamo.DefinicaoDeTabela{Nome: "leads"}
+var Tabela = dynamo.DefinicaoDeTabela{Nome: "comercial"}
 
 // diasDeUso é quanto tempo o uso da busca fica guardado (a cota só olha o dia; o resto é histórico), como o Java.
 const diasDeUso = 90
@@ -91,13 +91,13 @@ type Deps struct {
 
 // Config do módulo (modul.leads do Java).
 type Config struct {
-	// Fonte: "minha-receita" (padrão) ou "exemplo" (empresas fictícias, sem rede), o MODUL_LEADS_FONTE.
+	// Fonte: "minha-receita" (padrão) ou "exemplo" (empresas fictícias, sem rede), o MODUL_COMERCIAL_FONTE.
 	Fonte string
-	// URLDaFonte é a instância do Minha Receita (padrão https://minhareceita.org), o MODUL_LEADS_FONTE_URL.
+	// URLDaFonte é a instância do Minha Receita (padrão https://minhareceita.org), o MODUL_COMERCIAL_FONTE_URL.
 	URLDaFonte string
 	// ChamadasPorMinuto é o teto NOSSO de chamadas à fonte, somando todas as empresas (padrão 30).
 	ChamadasPorMinuto int
-	// BuscasPorDia é a cota diária de buscas de cada empresa (padrão 300), o MODUL_LEADS_COTA_DIARIA.
+	// BuscasPorDia é a cota diária de buscas de cada empresa (padrão 300), o MODUL_COMERCIAL_COTA_DIARIA.
 	BuscasPorDia int
 	// EmpresasPorPagina da busca (padrão 20).
 	EmpresasPorPagina int
@@ -150,9 +150,9 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/rastreador-clientes"
+const raiz = "/comercial"
 
-// Rotas do módulo. GET exige LEADS_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
+// Rotas do módulo. GET exige COMERCIAL_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
 // licença do módulo.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	r := func(metodo, caminho string, h web.Handler) {

@@ -58,9 +58,9 @@ func TestContasBancariasCadastro(t *testing.T) {
 	// saldo inicial negativo vale (conta no cheque especial)
 	a.criarConta(a.a, `{"nome":"Itaú","saldoInicial":-200}`)
 
-	a.erro(409, "GESTAO_FINANCEIRA.CONTA_BANCARIA_JA_EXISTE", a.a, "POST", "/contas-bancarias", `{"nome":"banco do brasil"}`)
+	a.erro(409, "FINANCEIRO.CONTA_BANCARIA_JA_EXISTE", a.a, "POST", "/contas-bancarias", `{"nome":"banco do brasil"}`)
 	a.erro(400, "COMUM.DADOS_INVALIDOS", a.a, "POST", "/contas-bancarias", `{"nome":""}`)
-	a.erro(422, "GESTAO_FINANCEIRA.DADOS_INVALIDOS", a.a, "POST", "/contas-bancarias", `{"nome":"X","tipo":"CARTAO"}`)
+	a.erro(422, "FINANCEIRO.DADOS_INVALIDOS", a.a, "POST", "/contas-bancarias", `{"nome":"X","tipo":"CARTAO"}`)
 	a.erro(403, "COMUM.ACESSO_NEGADO", a.leitor, "POST", "/contas-bancarias", `{"nome":"Y"}`)
 
 	// lista em ordem de nome; a outra empresa não vê
@@ -74,11 +74,11 @@ func TestContasBancariasCadastro(t *testing.T) {
 	if len(daB) != 0 {
 		t.Fatalf("isolamento: %+v", daB)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.CONTA_BANCARIA_NAO_ENCONTRADA", a.b, "GET", "/contas-bancarias/"+id, "")
+	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.b, "GET", "/contas-bancarias/"+id, "")
 
 	// editar: versão, nome único, desativar some do ativas=true
 	a.erro(409, "COMUM.CONFLITO_DE_VERSAO", a.a, "PUT", "/contas-bancarias/"+caixa.ID, `{"nome":"Caixa","versao":7}`)
-	a.erro(409, "GESTAO_FINANCEIRA.CONTA_BANCARIA_JA_EXISTE", a.a, "PUT", "/contas-bancarias/"+caixa.ID, `{"nome":"Itaú","versao":0}`)
+	a.erro(409, "FINANCEIRO.CONTA_BANCARIA_JA_EXISTE", a.a, "PUT", "/contas-bancarias/"+caixa.ID, `{"nome":"Itaú","versao":0}`)
 	var editada contaDeTeste
 	a.ok(200, a.a, "PUT", "/contas-bancarias/"+caixa.ID, `{"nome":"Caixa da obra","tipo":"CAIXA","saldoInicial":50,"ativa":false,"versao":0}`, &editada)
 	if editada.Nome != "Caixa da obra" || editada.Ativa || editada.SaldoAtual != 50 || editada.Versao != 1 {
@@ -95,7 +95,7 @@ func TestContasBancariasCadastro(t *testing.T) {
 
 	// excluir sem movimentos
 	a.ok(204, a.a, "DELETE", "/contas-bancarias/"+caixa.ID, "", nil)
-	a.erro(404, "GESTAO_FINANCEIRA.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "DELETE", "/contas-bancarias/"+caixa.ID, "")
+	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "DELETE", "/contas-bancarias/"+caixa.ID, "")
 }
 
 func TestPagarNumaContaBancariaMexeNoSaldo(t *testing.T) {
@@ -122,15 +122,15 @@ func TestPagarNumaContaBancariaMexeNoSaldo(t *testing.T) {
 		t.Fatalf("filtro: %s", rec.Body.String())
 	}
 	// com movimentos não exclui
-	a.erro(409, "GESTAO_FINANCEIRA.CONTA_BANCARIA_EM_USO", a.a, "DELETE", "/contas-bancarias/"+banco.ID, "")
+	a.erro(409, "FINANCEIRO.CONTA_BANCARIA_EM_USO", a.a, "DELETE", "/contas-bancarias/"+banco.ID, "")
 
 	// conta de outra empresa, inexistente ou inativa: recusa sem pagar
 	outro := a.lancar(a.a, `{"tipo":"DESPESA","valor":1,"descricao":"x","categoria":"Outros","dataVencimento":"2026-12-10"}`)
 	daB := a.criarConta(a.b, `{"nome":"Banco B"}`)
-	a.erro(404, "GESTAO_FINANCEIRA.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+daB.ID+`"}`)
+	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+daB.ID+`"}`)
 	inativa := a.criarConta(a.a, `{"nome":"Velha"}`)
 	a.ok(200, a.a, "PUT", "/contas-bancarias/"+inativa.ID, `{"nome":"Velha","ativa":false,"versao":0}`, nil)
-	a.erro(422, "GESTAO_FINANCEIRA.CONTA_BANCARIA_INATIVA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+inativa.ID+`"}`)
+	a.erro(422, "FINANCEIRO.CONTA_BANCARIA_INATIVA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"`+inativa.ID+`"}`)
 	a.erro(400, "COMUM.REQUISICAO_INVALIDA", a.a, "POST", "/lancamentos/"+outro.ID+"/pagar", `{"contaBancariaId":"x"}`)
 	rec = a.ok(200, a.a, "GET", "/lancamentos?situacao=PENDENTE", "", nil)
 	if !strings.Contains(rec.Body.String(), outro.ID) {
@@ -171,9 +171,9 @@ func TestTransferencias(t *testing.T) {
 			t.Fatalf("falta %s: %+v", campo, p)
 		}
 	}
-	a.erro(422, "GESTAO_FINANCEIRA.TRANSFERENCIA_MESMA_CONTA", a.a, "POST", "/transferencias",
+	a.erro(422, "FINANCEIRO.TRANSFERENCIA_MESMA_CONTA", a.a, "POST", "/transferencias",
 		`{"origemId":"`+banco.ID+`","destinoId":"`+banco.ID+`","valor":1}`)
-	a.erro(404, "GESTAO_FINANCEIRA.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/transferencias",
+	a.erro(404, "FINANCEIRO.CONTA_BANCARIA_NAO_ENCONTRADA", a.a, "POST", "/transferencias",
 		`{"origemId":"`+banco.ID+`","destinoId":"`+uuid.NewString()+`","valor":1}`)
 
 	// excluir desfaz nos dois saldos
@@ -181,8 +181,8 @@ func TestTransferencias(t *testing.T) {
 	if b := a.conta(a.a, banco.ID); b.SaldoAtual != 1050 || b.Movimentos != 1 {
 		t.Fatalf("depois de excluir: %+v", b)
 	}
-	a.erro(404, "GESTAO_FINANCEIRA.TRANSFERENCIA_NAO_ENCONTRADA", a.a, "DELETE", "/transferencias/"+id, "")
-	a.erro(404, "GESTAO_FINANCEIRA.TRANSFERENCIA_NAO_ENCONTRADA", a.b, "DELETE", "/transferencias/"+uuid.NewString(), "")
+	a.erro(404, "FINANCEIRO.TRANSFERENCIA_NAO_ENCONTRADA", a.a, "DELETE", "/transferencias/"+id, "")
+	a.erro(404, "FINANCEIRO.TRANSFERENCIA_NAO_ENCONTRADA", a.b, "DELETE", "/transferencias/"+uuid.NewString(), "")
 }
 
 type respostaDaTransferenciaDeTeste struct {

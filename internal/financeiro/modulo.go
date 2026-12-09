@@ -45,9 +45,9 @@ import (
 )
 
 // Codigo do módulo (licença e acessos).
-const Codigo = "GESTAO_FINANCEIRA"
+const Codigo = "FINANCEIRO"
 
-// Acessos do recurso GESTAO_FINANCEIRA.
+// Acessos do recurso FINANCEIRO.
 const (
 	AcessoVisualizar = Codigo + "_VISUALIZAR"
 	AcessoEditar     = Codigo + "_EDITAR"
@@ -158,9 +158,9 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/gestao-financeira"
+const raiz = "/financeiro"
 
-// Rotas do módulo. GET exige GESTAO_FINANCEIRA_VISUALIZAR e o resto _EDITAR (a regra padrão do Java), salvo o
+// Rotas do módulo. GET exige FINANCEIRO_VISUALIZAR e o resto _EDITAR (a regra padrão do Java), salvo o
 // PUT /avisos/meu, que é escolha de cada pessoa sobre ela mesma (_VISUALIZAR). Toda rota exige empresa e licença.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	r := func(metodo, caminho string, h web.Handler) {

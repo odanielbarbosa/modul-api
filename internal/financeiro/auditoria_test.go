@@ -176,7 +176,7 @@ func TestTrilhaDoLancamento(t *testing.T) {
 	exigirAlteracao(t, pagou, "dataPagamento", "<nil>", "2026-12-05")
 
 	// erro de regra (já pago) não grava nada
-	a.erro(422, "GESTAO_FINANCEIRA.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+l.ID+"/cancelar", "")
+	a.erro(422, "FINANCEIRO.LANCAMENTO_JA_PAGO", a.a, "POST", "/lancamentos/"+l.ID+"/cancelar", "")
 	if n := len(a.trilha.de(entLancamento, l.ID)); n != 3 {
 		t.Fatalf("registros do lançamento: %d", n)
 	}
@@ -218,7 +218,7 @@ func TestTrilhaNaoGravaSemATransacao(t *testing.T) {
 	if _, err := a.m.c.Gravar(ctx, &dynamodb.PutItemInput{TableName: aws.String(a.m.tabela), Item: item}); err != nil {
 		t.Fatal(err)
 	}
-	a.erro(409, "GESTAO_FINANCEIRA.CATEGORIA_JA_EXISTE", a.a, "POST", "/categorias", `{"nome":"Fantasma"}`)
+	a.erro(409, "FINANCEIRO.CATEGORIA_JA_EXISTE", a.a, "POST", "/categorias", `{"nome":"Fantasma"}`)
 	if g := a.trilha.gravados(); len(g) != 0 {
 		t.Fatalf("rollback gravou trilha: %+v", g)
 	}

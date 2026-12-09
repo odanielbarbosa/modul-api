@@ -45,3 +45,51 @@ func TestURLDoConsole(t *testing.T) {
 		}
 	})
 }
+
+// Variáveis renomeadas em 09/12/2026: sem a nova, vale a de nome antigo, com um aviso; a nova vence quando existe.
+func TestNomesAntigos(t *testing.T) {
+	t.Run("só a antiga: vale, com aviso", func(t *testing.T) {
+		ambienteMinimo(t, "dev")
+		t.Setenv("MODUL_LEADS_COTA_DIARIA", "50")
+		t.Setenv("MODUL_COGNITIVO_PROVEDOR", "deepseek")
+		t.Setenv("MODUL_LIA_PROVEDOR", "")
+		c, err := Carregar()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.CotaDiariaDoComercial != 50 || c.Lia.Provedor != "deepseek" {
+			t.Fatalf("cota %d, provedor %q", c.CotaDiariaDoComercial, c.Lia.Provedor)
+		}
+		if strings.Join(c.Avisos, "|") != "variável de ambiente MODUL_COGNITIVO_PROVEDOR com o nome antigo: renomeie para MODUL_LIA_PROVEDOR|"+
+			"variável de ambiente MODUL_LEADS_COTA_DIARIA com o nome antigo: renomeie para MODUL_COMERCIAL_COTA_DIARIA" {
+			t.Fatalf("avisos: %v", c.Avisos)
+		}
+	})
+	t.Run("as duas: vale a nova, sem aviso", func(t *testing.T) {
+		ambienteMinimo(t, "dev")
+		t.Setenv("MODUL_LEADS_COTA_DIARIA", "50")
+		t.Setenv("MODUL_COMERCIAL_COTA_DIARIA", "70")
+		c, err := Carregar()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.CotaDiariaDoComercial != 70 || len(c.Avisos) != 0 {
+			t.Fatalf("cota %d, avisos %v", c.CotaDiariaDoComercial, c.Avisos)
+		}
+	})
+	t.Run("reserva vazia na nova vale; a antiga com valor vence o vazio", func(t *testing.T) {
+		ambienteMinimo(t, "dev")
+		t.Setenv("MODUL_LIA_MODELO_RESERVA", "")
+		c, err := Carregar()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Lia.GeminiModeloReserva != "" {
+			t.Fatalf("reserva: %q", c.Lia.GeminiModeloReserva)
+		}
+		t.Setenv("MODUL_COGNITIVO_MODELO_RESERVA", "gemini-x")
+		if c, _ = Carregar(); c.Lia.GeminiModeloReserva != "gemini-x" {
+			t.Fatalf("reserva: %q", c.Lia.GeminiModeloReserva)
+		}
+	})
+}

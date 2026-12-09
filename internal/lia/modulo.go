@@ -1,10 +1,10 @@
-// Package cognitivo é a Lia, a assistente da plataforma (botão flutuante no front). Transforma um
+// Package lia é a Lia, a assistente da plataforma (botão flutuante no front). Transforma um
 // pedido em texto numa AJUDA (como usar telas e configurações) ou numa PROPOSTA de ação de outro módulo (ação +
 // valores + faltando, que o front abre no formulário real do módulo). Nunca grava dado de negócio.
 //
-// "Meio a meio", como no Java: a ajuda é de todo membro de empresa, sem licença (GET /cognitivo/status e
-// POST /cognitivo/interpretar pedem só autenticação e o módulo ligado); as ações são da licença COGNITIVO e de quem
-// tem COGNITIVO_VISUALIZAR. Com a licença, cada pedido gasta 1 do SALDO DA LIA (a franquia do mês do plano, depois os
+// "Meio a meio", como no Java: a ajuda é de todo membro de empresa, sem licença (GET /lia/status e
+// POST /lia/interpretar pedem só autenticação e o módulo ligado); as ações são da licença LIA e de quem
+// tem LIA_VISUALIZAR. Com a licença, cada pedido gasta 1 do SALDO DA LIA (a franquia do mês do plano, depois os
 // pacotes extras que a gestão do ModulAI lança); a cota diária vira só trava técnica.
 //
 // Modelagem (docs/MODELAGEM.md), na partição da empresa (PK = EMPRESA#<id>):
@@ -12,7 +12,7 @@
 //	SK = USO#<AAAA-MM-DD>       pedidos e tokens de entrada e saída do dia (TTL de 400 dias); GSI1 = USO / dia#empresa
 //	SK = FRANQUIA#<AAAA-MM>     quanto da franquia do mês foi gasto
 //	SK = PACOTE#<id>            pacote extra de pedidos (quantidade, restante, validade, valor em centavos)
-package cognitivo
+package lia
 
 import (
 	"context"
@@ -28,10 +28,10 @@ import (
 )
 
 // Codigo do módulo (licença e acessos).
-const Codigo = "COGNITIVO"
+const Codigo = "LIA"
 
 // Tabela do módulo.
-var Tabela = dynamo.DefinicaoDeTabela{Nome: "cognitivo", Indices: 1}
+var Tabela = dynamo.DefinicaoDeTabela{Nome: "lia", Indices: 1}
 
 // Licencas é o que o assistente pergunta ao módulo licencas (o main entrega o próprio licencas.Modulo).
 type Licencas interface {
@@ -59,15 +59,15 @@ type Deps struct {
 
 // Config do módulo (modul.cognitivo do Java).
 type Config struct {
-	// PedidosPorDia: trava técnica por dia da empresa COM a licença (MODUL_COGNITIVO_COTA_DIARIA, padrão 200).
+	// PedidosPorDia: trava técnica por dia da empresa COM a licença (MODUL_LIA_COTA_DIARIA, padrão 200).
 	PedidosPorDia int
-	// PedidosDeAjudaPorDia: cota diária da empresa SEM a licença (MODUL_COGNITIVO_AJUDA_POR_DIA, padrão 20).
+	// PedidosDeAjudaPorDia: cota diária da empresa SEM a licença (MODUL_LIA_AJUDA_POR_DIA, padrão 20).
 	PedidosDeAjudaPorDia int
 	// TamanhoMaximoDoTexto do pedido (1000).
 	TamanhoMaximoDoTexto int
-	// FranquiaPadraoPorMes: saldo da Lia por mês da empresa cujo plano não diz (MODUL_COGNITIVO_FRANQUIA_PADRAO, 150).
+	// FranquiaPadraoPorMes: saldo da Lia por mês da empresa cujo plano não diz (MODUL_LIA_FRANQUIA_PADRAO, 150).
 	FranquiaPadraoPorMes int
-	// PedidosGlobaisPorDia: teto de pedidos ao provedor por dia somando TODAS as empresas (MODUL_COGNITIVO_TETO_DIARIO,
+	// PedidosGlobaisPorDia: teto de pedidos ao provedor por dia somando TODAS as empresas (MODUL_LIA_TETO_DIARIO,
 	// padrão 3000). Os limites acima são por empresa; sem este, um script criando empresas em trial faria a conta do
 	// provedor crescer sem fim. 0 = sem teto.
 	PedidosGlobaisPorDia int
@@ -76,7 +76,7 @@ type Config struct {
 }
 
 // Precos do provedor: US$ por 1 milhão de tokens de entrada e de saída e a cotação (R$ por US$), como texto decimal
-// (MODUL_COGNITIVO_PRECO_ENTRADA_USD 0.30, MODUL_COGNITIVO_PRECO_SAIDA_USD 2.50, MODUL_COGNITIVO_COTACAO_DOLAR 5.40).
+// (MODUL_LIA_PRECO_ENTRADA_USD 0.30, MODUL_LIA_PRECO_SAIDA_USD 2.50, MODUL_LIA_COTACAO_DOLAR 5.40).
 type Precos struct {
 	EntradaPorMilhaoUSD string
 	SaidaPorMilhaoUSD   string
@@ -117,8 +117,8 @@ func Novo(d Deps, cfg Config) *Modulo {
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
 const (
-	rotaStatus      = "/cognitivo/status"
-	rotaInterpretar = "/cognitivo/interpretar"
+	rotaStatus      = "/lia/status"
+	rotaInterpretar = "/lia/interpretar"
 )
 
 // Acessos da gestão do ModulAI (recurso GESTAO_DO_NEGOCIO do módulo OPERACAO).
@@ -128,7 +128,7 @@ const (
 )
 
 // Rotas do módulo:
-//   - GET /cognitivo/status e POST /cognitivo/interpretar: todo membro autenticado (sem licença), com o módulo
+//   - GET /lia/status e POST /lia/interpretar: todo membro autenticado (sem licença), com o módulo
 //     ligado (senão 404 COMUM.NAO_ENCONTRADO); o operador, sem empresa, leva 403 COMUM.OPERADOR_SEM_EMPRESA;
 //   - GET /operacao/empresas/{empresaId}/lia e POST .../lia/pacotes: a gestão do ModulAI (no Java, no módulo
 //     operacao), com GESTAO_DO_NEGOCIO_VISUALIZAR / _EDITAR e só o operador da plataforma.
@@ -174,7 +174,7 @@ func (m *Modulo) doOperador(acesso string, h web.Handler) http.Handler {
 	}))
 }
 
-// regra é um 422 COGNITIVO.<codigo>.
+// regra é um 422 LIA.<codigo>.
 func regra(codigo, mensagem string) error {
 	return erros.Novo(erros.RegraDeNegocio, Codigo+"."+codigo, mensagem)
 }

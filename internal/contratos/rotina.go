@@ -233,7 +233,7 @@ func destinatarios(c Contrato, responsaveis []string) []string {
 }
 
 func (m *Modulo) linkDoModulo() string {
-	return strings.TrimRight(m.cfg.URLDoApp, "/") + "/gestao-contratos"
+	return strings.TrimRight(m.cfg.URLDoApp, "/") + "/contratos"
 }
 
 func quandoEmDias(dias int) string {

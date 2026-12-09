@@ -1,4 +1,4 @@
-package leads
+package comercial
 
 import (
 	"bytes"
@@ -159,14 +159,14 @@ func (i *instanteJSON) UnmarshalJSON(b []byte) error {
 // ---------------------------------------------------------------------------------------------------------------
 // Erros
 
-const prefixoDosCodigos = "LEADS."
+const prefixoDosCodigos = "COMERCIAL."
 
-// regra é um 422 LEADS.<codigo> (DadosInvalidosException e LeadsException do Java).
+// regra é um 422 COMERCIAL.<codigo> (DadosInvalidosException e LeadsException do Java).
 func regra(codigo, mensagem string) error {
 	return erros.Novo(erros.RegraDeNegocio, prefixoDosCodigos+codigo, mensagem)
 }
 
-// dadosInvalidos é o 422 LEADS.DADOS_INVALIDOS.
+// dadosInvalidos é o 422 COMERCIAL.DADOS_INVALIDOS.
 func dadosInvalidos(mensagem string) error { return regra("DADOS_INVALIDOS", mensagem) }
 
 func naoEncontrado(codigo, mensagem string) error {

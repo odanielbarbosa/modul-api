@@ -166,7 +166,7 @@ func montar(t *testing.T, comAsaas bool) *ambiente {
 	a.licencas = &licencasFalsas{situacao: map[string]licencasapi.SituacaoDoPlano{
 		a.empresaA.String(): {TesteAte: "2026-12-20"},
 	}, planos: []licencasapi.PlanoAVenda{
-		{ID: "plano-pro", Codigo: "PRO", Nome: "Pro", Modulos: []string{"COGNITIVO"}, PrecoMensal: &precoMensal,
+		{ID: "plano-pro", Codigo: "PRO", Nome: "Pro", Modulos: []string{"LIA"}, PrecoMensal: &precoMensal,
 			PrecoAnual: &precoAnual},
 		{ID: "plano-mensal", Codigo: "MENSAL", Nome: "Só mensal", Modulos: []string{}, PrecoMensal: &precoMensal},
 	}}

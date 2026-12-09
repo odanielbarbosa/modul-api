@@ -12,7 +12,7 @@
     "bearer" : [ ]
   } ],
   "paths" : {
-    "/gestao-contratos/contratos" : {
+    "/contratos" : {
       "get" : {
         "operationId" : "listar",
         "parameters" : [ {
@@ -83,14 +83,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PaginaGestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/PaginaContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       },
       "post" : {
         "operationId" : "criar",
@@ -108,7 +108,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosCriarContratoCommand"
+                "$ref" : "#/components/schemas/ContratosCriarContratoCommand"
               }
             }
           },
@@ -119,17 +119,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/aditivos" : {
+    "/contratos/{contratoId}/aditivos" : {
       "post" : {
         "operationId" : "aditivo",
         "parameters" : [ {
@@ -154,7 +154,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosRegistrarAditivoCommand"
+                "$ref" : "#/components/schemas/ContratosRegistrarAditivoCommand"
               }
             }
           },
@@ -165,17 +165,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/alteracoes" : {
+    "/contratos/{contratoId}/alteracoes" : {
       "get" : {
         "operationId" : "alteracoes",
         "parameters" : [ {
@@ -194,7 +194,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/GestaoDeContratosAlteracaoResponse"
+                    "$ref" : "#/components/schemas/ContratosAlteracaoResponse"
                   }
                 }
               }
@@ -202,10 +202,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/anexos" : {
+    "/contratos/{contratoId}/anexos" : {
       "get" : {
         "operationId" : "listar_1",
         "parameters" : [ {
@@ -224,7 +224,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/GestaoDeContratosAnexoResponse"
+                    "$ref" : "#/components/schemas/ContratosAnexoResponse"
                   }
                 }
               }
@@ -232,7 +232,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-anexo-controller" ]
+        "tags" : [ "contratos-anexo-controller" ]
       },
       "post" : {
         "operationId" : "anexar",
@@ -276,17 +276,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosAnexoResponse"
+                  "$ref" : "#/components/schemas/ContratosAnexoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-anexo-controller" ]
+        "tags" : [ "contratos-anexo-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/anexos/{anexoId}" : {
+    "/contratos/{contratoId}/anexos/{anexoId}" : {
       "delete" : {
         "operationId" : "excluir_1",
         "parameters" : [ {
@@ -311,7 +311,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-anexo-controller" ]
+        "tags" : [ "contratos-anexo-controller" ]
       },
       "get" : {
         "operationId" : "baixar",
@@ -345,10 +345,10 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-anexo-controller" ]
+        "tags" : [ "contratos-anexo-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/lancamentos" : {
+    "/contratos/{contratoId}/lancamentos" : {
       "get" : {
         "operationId" : "consultar",
         "parameters" : [ {
@@ -365,14 +365,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContasDoContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContasDoContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contas-do-contrato-controller" ]
+        "tags" : [ "contratos-contas-do-contrato-controller" ]
       },
       "post" : {
         "description" : "Uma conta pendente por parcela (a receber de cliente, a pagar a fornecedor), com a obra do contrato e a parte como fornecedor ou cliente.",
@@ -399,7 +399,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosLancarNoFinanceiroCommand"
+                "$ref" : "#/components/schemas/ContratosLancarNoFinanceiroCommand"
               }
             }
           }
@@ -409,7 +409,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContasDoContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContasDoContratoResponse"
                 }
               }
             },
@@ -417,10 +417,10 @@
           }
         },
         "summary" : "Lança as parcelas do contrato no financeiro",
-        "tags" : [ "gestao-de-contratos-contas-do-contrato-controller" ]
+        "tags" : [ "contratos-contas-do-contrato-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/reajuste" : {
+    "/contratos/{contratoId}/reajuste" : {
       "get" : {
         "operationId" : "sugestao",
         "parameters" : [ {
@@ -437,17 +437,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosSugestaoDeReajusteResponse"
+                  "$ref" : "#/components/schemas/ContratosSugestaoDeReajusteResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{contratoId}/reajustes" : {
+    "/contratos/{contratoId}/reajustes" : {
       "post" : {
         "operationId" : "reajustar",
         "parameters" : [ {
@@ -472,7 +472,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosAplicarReajusteCommand"
+                "$ref" : "#/components/schemas/ContratosAplicarReajusteCommand"
               }
             }
           },
@@ -483,17 +483,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{id}" : {
+    "/contratos/{id}" : {
       "delete" : {
         "operationId" : "excluir",
         "parameters" : [ {
@@ -510,7 +510,7 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       },
       "get" : {
         "operationId" : "buscar",
@@ -528,14 +528,14 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       },
       "put" : {
         "operationId" : "editar",
@@ -552,7 +552,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosEditarContratoCommand"
+                "$ref" : "#/components/schemas/ContratosEditarContratoCommand"
               }
             }
           },
@@ -563,17 +563,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{id}/encerrar" : {
+    "/contratos/{id}/encerrar" : {
       "post" : {
         "operationId" : "encerrar",
         "parameters" : [ {
@@ -598,7 +598,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosEncerrarContratoCommand"
+                "$ref" : "#/components/schemas/ContratosEncerrarContratoCommand"
               }
             }
           },
@@ -609,17 +609,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       }
     },
-    "/gestao-contratos/contratos/{id}/renovar" : {
+    "/contratos/{id}/renovar" : {
       "post" : {
         "operationId" : "renovar",
         "parameters" : [ {
@@ -644,7 +644,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/GestaoDeContratosRenovarContratoCommand"
+                "$ref" : "#/components/schemas/ContratosRenovarContratoCommand"
               }
             }
           },
@@ -655,20 +655,20 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+                  "$ref" : "#/components/schemas/ContratosContratoResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "gestao-de-contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ]
       }
     }
   },
   "components" : {
     "schemas" : {
-      "GestaoDeContratosAlteracaoResponse" : {
+      "ContratosAlteracaoResponse" : {
         "type" : "object",
         "properties" : {
           "criadoEm" : {
@@ -716,7 +716,7 @@
           }
         }
       },
-      "GestaoDeContratosAnexoResponse" : {
+      "ContratosAnexoResponse" : {
         "type" : "object",
         "properties" : {
           "criadoEm" : {
@@ -739,7 +739,7 @@
           }
         }
       },
-      "GestaoDeContratosAplicarReajusteCommand" : {
+      "ContratosAplicarReajusteCommand" : {
         "type" : "object",
         "properties" : {
           "dataBase" : {
@@ -756,7 +756,7 @@
         },
         "required" : [ "percentual" ]
       },
-      "GestaoDeContratosContasDoContratoResponse" : {
+      "ContratosContasDoContratoResponse" : {
         "type" : "object",
         "properties" : {
           "pagas" : {
@@ -785,7 +785,7 @@
           }
         }
       },
-      "GestaoDeContratosContratoResponse" : {
+      "ContratosContratoResponse" : {
         "type" : "object",
         "properties" : {
           "criadoEm" : {
@@ -839,7 +839,7 @@
             "type" : "string"
           },
           "parte" : {
-            "$ref" : "#/components/schemas/GestaoDeContratosParteResponse"
+            "$ref" : "#/components/schemas/ContratosParteResponse"
           },
           "periodicidade" : {
             "type" : "string",
@@ -881,7 +881,7 @@
           }
         }
       },
-      "GestaoDeContratosCriarContratoCommand" : {
+      "ContratosCriarContratoCommand" : {
         "type" : "object",
         "properties" : {
           "dataFim" : {
@@ -921,7 +921,7 @@
             "minLength" : 0
           },
           "parte" : {
-            "$ref" : "#/components/schemas/GestaoDeContratosParteCommand"
+            "$ref" : "#/components/schemas/ContratosParteCommand"
           },
           "periodicidade" : {
             "type" : "string"
@@ -945,7 +945,7 @@
         },
         "required" : [ "dataInicio", "parte", "tipo", "titulo" ]
       },
-      "GestaoDeContratosEditarContratoCommand" : {
+      "ContratosEditarContratoCommand" : {
         "type" : "object",
         "properties" : {
           "dataFim" : {
@@ -985,7 +985,7 @@
             "minLength" : 0
           },
           "parte" : {
-            "$ref" : "#/components/schemas/GestaoDeContratosParteCommand"
+            "$ref" : "#/components/schemas/ContratosParteCommand"
           },
           "periodicidade" : {
             "type" : "string"
@@ -1013,7 +1013,7 @@
         },
         "required" : [ "dataInicio", "parte", "tipo", "titulo" ]
       },
-      "GestaoDeContratosEncerrarContratoCommand" : {
+      "ContratosEncerrarContratoCommand" : {
         "type" : "object",
         "properties" : {
           "cancelarContasFuturas" : {
@@ -1035,7 +1035,7 @@
         },
         "required" : [ "data" ]
       },
-      "GestaoDeContratosLancarNoFinanceiroCommand" : {
+      "ContratosLancarNoFinanceiroCommand" : {
         "type" : "object",
         "properties" : {
           "categoria" : {
@@ -1063,7 +1063,7 @@
           }
         }
       },
-      "GestaoDeContratosParteCommand" : {
+      "ContratosParteCommand" : {
         "type" : "object",
         "properties" : {
           "documento" : {
@@ -1084,7 +1084,7 @@
         },
         "required" : [ "nome" ]
       },
-      "GestaoDeContratosParteResponse" : {
+      "ContratosParteResponse" : {
         "type" : "object",
         "properties" : {
           "documento" : {
@@ -1098,7 +1098,7 @@
           }
         }
       },
-      "GestaoDeContratosRegistrarAditivoCommand" : {
+      "ContratosRegistrarAditivoCommand" : {
         "type" : "object",
         "properties" : {
           "dataAssinatura" : {
@@ -1125,7 +1125,7 @@
         },
         "required" : [ "descricao" ]
       },
-      "GestaoDeContratosRenovarContratoCommand" : {
+      "ContratosRenovarContratoCommand" : {
         "type" : "object",
         "properties" : {
           "novaDataFim" : {
@@ -1143,7 +1143,7 @@
         },
         "required" : [ "novaDataFim" ]
       },
-      "GestaoDeContratosSugestaoDeReajusteResponse" : {
+      "ContratosSugestaoDeReajusteResponse" : {
         "type" : "object",
         "properties" : {
           "dataBase" : {
@@ -1173,13 +1173,13 @@
           }
         }
       },
-      "PaginaGestaoDeContratosContratoResponse" : {
+      "PaginaContratosContratoResponse" : {
         "type" : "object",
         "properties" : {
           "itens" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/GestaoDeContratosContratoResponse"
+              "$ref" : "#/components/schemas/ContratosContratoResponse"
             }
           },
           "pagina" : {

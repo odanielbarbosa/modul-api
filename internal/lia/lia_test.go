@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// /cognitivo e a gestão do saldo da Lia no handler real, com o DynamoDB Local e um MODELO FALSO no lugar do provedor
+// /lia e a gestão do saldo da Lia no handler real, com o DynamoDB Local e um MODELO FALSO no lugar do provedor
 // (o CognitivoControllerTest do Java): cotas pequenas (3 com a licença, 2 sem) e franquia padrão de 2 por mês.
 
 type conferenciaVigente struct{}
@@ -94,7 +94,7 @@ func (f *modeloFalso) Interpretar(_ context.Context, texto string, hoje time.Tim
 
 func (f *modeloFalso) repertorio() Repertorio { f.mu.Lock(); defer f.mu.Unlock(); return f.recebido }
 
-const lancar = "GESTAO_FINANCEIRA.REGISTRAR_LANCAMENTO"
+const lancar = "FINANCEIRO.REGISTRAR_LANCAMENTO"
 
 type ambiente struct {
 	t        *testing.T
@@ -134,12 +134,12 @@ type membro struct {
 	token   string
 }
 
-// membro de uma empresa nova, com GESTAO_FINANCEIRA (e COGNITIVO, se licenciada) liberados.
+// membro de uma empresa nova, com FINANCEIRO (e LIA, se licenciada) liberados.
 func (a *ambiente) membro(razao string, licenciada bool, acessos ...string) membro {
 	a.t.Helper()
 	e := uuid.New()
 	a.empresas[e] = razao
-	a.licencas.liberados[e] = []string{"GESTAO_FINANCEIRA"}
+	a.licencas.liberados[e] = []string{"FINANCEIRO"}
 	if licenciada {
 		a.licencas.liberados[e] = append(a.licencas.liberados[e], Codigo)
 	}
@@ -197,7 +197,7 @@ func (a *ambiente) erro(status int, codigo, token, metodo, caminho, corpo string
 
 func (a *ambiente) pedir(token, texto string) *httptest.ResponseRecorder {
 	corpo, _ := json.Marshal(map[string]string{"texto": texto})
-	return a.chamar(token, "POST", "/cognitivo/interpretar", string(corpo))
+	return a.chamar(token, "POST", "/lia/interpretar", string(corpo))
 }
 
 func (a *ambiente) pedirOK(token, texto string) map[string]any {
@@ -260,8 +260,8 @@ func naoContem(t *testing.T, o string, lista []string, proibidos ...string) {
 
 func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoAjuda Ltda", false)
-	corpo := a.ok(200, m.token, "GET", "/cognitivo/status", "", nil)
+	m := a.membro("LiaAjuda Ltda", false)
+	corpo := a.ok(200, m.token, "GET", "/lia/status", "", nil)
 	if corpo != `{"ativo":true,"acoes":[],"licenciado":false,"saldo":null}` {
 		t.Fatalf("status: %s", corpo)
 	}
@@ -276,8 +276,8 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 		t.Fatalf("modo: %+v", r)
 	}
 	topicos := codigos(r.Topicos, func(t Topico) string { return t.Codigo })
-	contem(t, "tópicos", topicos, "IDENTIDADE_ACESSO.PERFIL", "COGNITIVO.ASSISTENTE", "GESTAO_FINANCEIRA.LANCAMENTOS")
-	naoContem(t, "tópicos", topicos, "CONTRATOS.CONTRATOS", "LEADS.BUSCA", "ESTOQUE.MATERIAIS")
+	contem(t, "tópicos", topicos, "IDENTIDADE_ACESSO.PERFIL", "LIA.ASSISTENTE", "FINANCEIRO.LANCAMENTOS")
+	naoContem(t, "tópicos", topicos, "CONTRATOS.CONTRATOS", "COMERCIAL.BUSCA", "ESTOQUE.MATERIAIS")
 	var restritos []string
 	for _, tp := range r.Topicos {
 		if tp.Restrito {
@@ -287,9 +287,9 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 			}
 		}
 	}
-	contem(t, "restritos", restritos, "IDENTIDADE_ACESSO.USUARIOS", "GESTAO_FINANCEIRA.LANCAMENTOS")
+	contem(t, "restritos", restritos, "IDENTIDADE_ACESSO.USUARIOS", "FINANCEIRO.LANCAMENTOS")
 	contrataveis := codigos(r.Contrataveis, func(c Contratavel) string { return c.Codigo })
-	if strings.Join(contrataveis, ",") != "COGNITIVO,CONTRATOS,ESTOQUE,LEADS" {
+	if strings.Join(contrataveis, ",") != "COMERCIAL,CONTRATOS,ESTOQUE,LIA" {
 		t.Fatalf("contratáveis: %v", contrataveis)
 	}
 	if !a.modelo.hoje.Equal(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)) {
@@ -302,14 +302,14 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 
 func TestSemLicencaPedirUmaAcaoRespondeQueEDaLicencaEApontaATela(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoUpgrade Ltda", false, "GESTAO_FINANCEIRA_VISUALIZAR", "GESTAO_FINANCEIRA_EDITAR")
+	m := a.membro("LiaUpgrade Ltda", false, "FINANCEIRO_VISUALIZAR", "FINANCEIRO_EDITAR")
 	a.modelo.resposta = RespostaDoModelo{Tipo: "ACAO_DA_LICENCA", Acao: lancar,
-		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "GESTAO_FINANCEIRA.LANCAMENTOS", TokensEntrada: 900, TokensSaida: 20}
+		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "FINANCEIRO.LANCAMENTOS", TokensEntrada: 900, TokensSaida: 20}
 	rec := a.pedir(m.token, "lança uma despesa de 130 para fevereiro")
 	want := `{"acao":null,"valores":{},"faltando":[],"mensagem":"Fazer isso pelo assistente faz parte da licença da ` +
 		`Lia. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
 		`Financeiro › Contas.","tipo":"ACAO_DA_LICENCA","tela":{"rotulo":"Financeiro › Contas",` +
-		`"caminho":"/gestao-financeira/contas"},"licencaNecessaria":true}`
+		`"caminho":"/financeiro/contas"},"licencaNecessaria":true}`
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("interpretar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -320,19 +320,19 @@ func TestSemLicencaPedirUmaAcaoRespondeQueEDaLicencaEApontaATela(t *testing.T) {
 
 func TestComLicencaEAcessoAAcaoFunciona(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoAcao Ltda", true, "COGNITIVO_VISUALIZAR", "GESTAO_FINANCEIRA_VISUALIZAR", "GESTAO_FINANCEIRA_EDITAR")
+	m := a.membro("LiaAcao Ltda", true, "LIA_VISUALIZAR", "FINANCEIRO_VISUALIZAR", "FINANCEIRO_EDITAR")
 	a.modelo.resposta = RespostaDoModelo{Tipo: "ACAO", Acao: lancar,
 		Valores:  Valores{{"tipo", json.RawMessage(`"DESPESA"`)}, {"inventado", json.RawMessage("1")}},
 		Mensagem: "Despesa; falta o valor.", TokensEntrada: 900, TokensSaida: 30}
-	corpo := a.ok(200, m.token, "GET", "/cognitivo/status", "", nil)
-	want := `{"ativo":true,"acoes":[{"codigo":"GESTAO_FINANCEIRA.REGISTRAR_LANCAMENTO","modulo":"GESTAO_FINANCEIRA",` +
+	corpo := a.ok(200, m.token, "GET", "/lia/status", "", nil)
+	want := `{"ativo":true,"acoes":[{"codigo":"FINANCEIRO.REGISTRAR_LANCAMENTO","modulo":"FINANCEIRO",` +
 		`"descricao":"Registrar um lançamento financeiro: uma despesa (conta a pagar) ou uma receita (valor a receber)."}],"licenciado":true,` +
 		`"saldo":{"franquiaDoMes":2,"usadosDoMes":0,"restanteDoMes":2,"emPacotes":0,"disponivel":2,"renovaEm":"2027-01-01"}}`
 	if corpo != want {
 		t.Fatalf("status: %s", corpo)
 	}
 	rec := a.pedir(m.token, "lança uma despesa")
-	want = `{"acao":{"codigo":"GESTAO_FINANCEIRA.REGISTRAR_LANCAMENTO","modulo":"GESTAO_FINANCEIRA",` +
+	want = `{"acao":{"codigo":"FINANCEIRO.REGISTRAR_LANCAMENTO","modulo":"FINANCEIRO",` +
 		`"descricao":"Registrar um lançamento financeiro: uma despesa (conta a pagar) ou uma receita (valor a receber)."},"valores":{"tipo":"DESPESA"},` +
 		`"faltando":["valor","descricao","categoria","dataVencimento"],"mensagem":"Despesa; falta o valor.","tipo":"ACAO",` +
 		`"tela":null,"licencaNecessaria":false}`
@@ -346,10 +346,10 @@ func TestComLicencaEAcessoAAcaoFunciona(t *testing.T) {
 
 func TestComLicencaESemOAcessoDoAssistenteSoAjuda(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoSemAcesso Ltda", true, "GESTAO_FINANCEIRA_EDITAR")
+	m := a.membro("LiaSemAcesso Ltda", true, "FINANCEIRO_EDITAR")
 	a.modelo.resposta = RespostaDoModelo{Tipo: "ACAO_DA_LICENCA", Acao: lancar, TokensEntrada: 900, TokensSaida: 20}
 	var st statusResposta
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if !st.Licenciado || len(st.Acoes) != 0 || st.Saldo == nil {
 		t.Fatalf("status: %+v", st)
 	}
@@ -365,38 +365,38 @@ func TestComLicencaESemOAcessoDoAssistenteSoAjuda(t *testing.T) {
 
 func TestOperadorSemEmpresaE403AnonimoE401EDesligado404(t *testing.T) {
 	a := montar(t)
-	operador := a.operador("COGNITIVO_VISUALIZAR")
-	a.erro(403, "COMUM.OPERADOR_SEM_EMPRESA", operador, "GET", "/cognitivo/status", "")
-	a.erro(403, "COMUM.OPERADOR_SEM_EMPRESA", operador, "POST", "/cognitivo/interpretar", `{"texto":"oi"}`)
-	a.erro(401, "COMUM.NAO_AUTENTICADO", "", "GET", "/cognitivo/status", "")
+	operador := a.operador("LIA_VISUALIZAR")
+	a.erro(403, "COMUM.OPERADOR_SEM_EMPRESA", operador, "GET", "/lia/status", "")
+	a.erro(403, "COMUM.OPERADOR_SEM_EMPRESA", operador, "POST", "/lia/interpretar", `{"texto":"oi"}`)
+	a.erro(401, "COMUM.NAO_AUTENTICADO", "", "GET", "/lia/status", "")
 
-	m := a.membro("CognitivoDesligadoPeloOperador Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaDesligadoPeloOperador Ltda", true, "LIA_VISUALIZAR")
 	a.licencas.desligados[Codigo] = true
-	p := a.erro(404, "COMUM.NAO_ENCONTRADO", m.token, "GET", "/cognitivo/status", "")
-	if p.Detail != "Módulo COGNITIVO desligado." {
+	p := a.erro(404, "COMUM.NAO_ENCONTRADO", m.token, "GET", "/lia/status", "")
+	if p.Detail != "Módulo LIA desligado." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
-	a.erro(404, "COMUM.NAO_ENCONTRADO", m.token, "POST", "/cognitivo/interpretar", `{"texto":"oi"}`)
+	a.erro(404, "COMUM.NAO_ENCONTRADO", m.token, "POST", "/lia/interpretar", `{"texto":"oi"}`)
 }
 
 func TestACotaDoDiaEMenorSemALicenca(t *testing.T) {
 	a := montar(t)
-	gratis := a.membro("CognitivoCotaGratis Ltda", false)
+	gratis := a.membro("LiaCotaGratis Ltda", false)
 	a.pedirOK(gratis.token, "a")
 	a.pedirOK(gratis.token, "b")
-	p := a.erro(422, "COGNITIVO.COTA_ESGOTADA", gratis.token, "POST", "/cognitivo/interpretar", `{"texto":"c"}`)
+	p := a.erro(422, "LIA.COTA_ESGOTADA", gratis.token, "POST", "/lia/interpretar", `{"texto":"c"}`)
 	if p.Detail != "A empresa já usou os 2 pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a "+
 		"licença da Lia o limite é maior." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
-	licenciada := a.membro("CognitivoCotaPaga Ltda", true, "COGNITIVO_VISUALIZAR")
+	licenciada := a.membro("LiaCotaPaga Ltda", true, "LIA_VISUALIZAR")
 	if rec := a.lancarPacote(licenciada.empresa, `{"quantidade":5}`); rec.Code != 201 {
 		t.Fatalf("pacote: %d %s", rec.Code, rec.Body.String())
 	}
 	for _, texto := range []string{"a", "b", "c"} {
 		a.pedirOK(licenciada.token, texto)
 	}
-	p = a.erro(422, "COGNITIVO.COTA_ESGOTADA", licenciada.token, "POST", "/cognitivo/interpretar", `{"texto":"d"}`)
+	p = a.erro(422, "LIA.COTA_ESGOTADA", licenciada.token, "POST", "/lia/interpretar", `{"texto":"d"}`)
 	if p.Detail != "A empresa já fez 3 pedidos à Lia hoje, o máximo por dia. Amanhã libera de novo." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
@@ -412,12 +412,12 @@ func TestTetoDiarioSomaTodasAsEmpresasEDevolveACota(t *testing.T) {
 	a := montar(t)
 	a.relogio.Avancar(37 * 24 * time.Hour) // um dia só deste teste, se a tabela for compartilhada
 	a.m.cfg.PedidosGlobaisPorDia = 3
-	um := a.membro("CognitivoTetoUm Ltda", false)
-	dois := a.membro("CognitivoTetoDois Ltda", false)
+	um := a.membro("LiaTetoUm Ltda", false)
+	dois := a.membro("LiaTetoDois Ltda", false)
 	a.pedirOK(um.token, "a")
 	a.pedirOK(um.token, "b")
 	a.pedirOK(dois.token, "c")
-	p := a.erro(422, "COGNITIVO.TETO_DIARIO", dois.token, "POST", "/cognitivo/interpretar", `{"texto":"d"}`)
+	p := a.erro(422, "LIA.TETO_DIARIO", dois.token, "POST", "/lia/interpretar", `{"texto":"d"}`)
 	if p.Detail != "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
@@ -441,16 +441,16 @@ func TestTetoDiarioSomaTodasAsEmpresasEDevolveACota(t *testing.T) {
 
 func TestComALicencaOSaldoDoMesAcabaEOPacoteDoOperadorLibera(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoSaldo Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaSaldo Ltda", true, "LIA_VISUALIZAR")
 	a.pedirOK(m.token, "a")
 	a.pedirOK(m.token, "b")
-	p := a.erro(422, "COGNITIVO.SALDO_ESGOTADO", m.token, "POST", "/cognitivo/interpretar", `{"texto":"c"}`)
+	p := a.erro(422, "LIA.SALDO_ESGOTADO", m.token, "POST", "/lia/interpretar", `{"texto":"c"}`)
 	if p.Detail != "Os pedidos da Lia deste mês acabaram. O saldo renova em 01/01; para continuar antes disso, "+
 		"compre um pacote de pedidos." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 	var st statusResposta
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if st.Saldo.UsadosDoMes != 2 || st.Saldo.Disponivel != 0 {
 		t.Fatalf("saldo: %+v", st.Saldo)
 	}
@@ -468,7 +468,7 @@ func TestComALicencaOSaldoDoMesAcabaEOPacoteDoOperadorLibera(t *testing.T) {
 	}
 	a.pedirOK(m.token, "c")
 	corpo := a.ok(200, a.operador("GESTAO_DO_NEGOCIO_VISUALIZAR"), "GET", "/operacao/empresas/"+m.empresa.String()+"/lia", "", nil)
-	want = `{"empresaId":"` + m.empresa.String() + `","razaoSocial":"CognitivoSaldo Ltda","franquiaDoMes":2,"usadosDoMes":2,` +
+	want = `{"empresaId":"` + m.empresa.String() + `","razaoSocial":"LiaSaldo Ltda","franquiaDoMes":2,"usadosDoMes":2,` +
 		`"restanteDoMes":0,"emPacotes":199,"disponivel":199,"renovaEm":"2027-01-01","pacotes":[{"id":"` + id +
 		`","quantidade":200,"restante":199,"validoAte":"2027-12-07","valor":9.90,"cortesia":false,"observacao":"Pix",` +
 		`"criadoEm":"2026-12-07T12:00:00Z","vencido":false}]}`
@@ -482,7 +482,7 @@ func TestComALicencaOSaldoDoMesAcabaEOPacoteDoOperadorLibera(t *testing.T) {
 
 func TestFranquiaDoPlanoEPacoteQueVenceAntesEVencido(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoPlano Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaPlano Ltda", true, "LIA_VISUALIZAR")
 	a.licencas.porMes[m.empresa] = 0 // o plano não dá franquia: só pacote
 	a.lancarPacote(m.empresa, `{"quantidade":1,"validoAte":"2027-06-30","cortesia":true,"valor":10}`)
 	a.relogio.Avancar(time.Minute)
@@ -509,24 +509,24 @@ func TestFranquiaDoPlanoEPacoteQueVenceAntesEVencido(t *testing.T) {
 	a.pedirOK(m.token, "a") // gasta do que vence hoje
 	a.relogio.Avancar(24 * time.Hour)
 	operador = a.operador("GESTAO_DO_NEGOCIO_VISUALIZAR")
-	m.token = a.token(uuid.New(), m.empresa, []string{"COGNITIVO_VISUALIZAR"})
+	m.token = a.token(uuid.New(), m.empresa, []string{"LIA_VISUALIZAR"})
 	a.ok(200, operador, "GET", "/operacao/empresas/"+m.empresa.String()+"/lia", "", &lia)
 	if lia.EmPacotes != 2 || lia.Pacotes[0].Restante != 4 || !lia.Pacotes[0].Vencido {
 		t.Fatalf("depois de vencer: %+v", lia)
 	}
 	a.pedirOK(m.token, "b") // o de 10/12
 	a.pedirOK(m.token, "c") // o de cortesia
-	a.erro(422, "COGNITIVO.SALDO_ESGOTADO", m.token, "POST", "/cognitivo/interpretar", `{"texto":"d"}`)
+	a.erro(422, "LIA.SALDO_ESGOTADO", m.token, "POST", "/lia/interpretar", `{"texto":"d"}`)
 }
 
 func TestProvedorForaDevolveCotaESaldo(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoFora Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaFora Ltda", true, "LIA_VISUALIZAR")
 	a.modelo.falha = indisponivel("Gemini respondeu 503", nil)
 	rec := a.pedir(m.token, "a")
 	want := `{"type":"about:blank","title":"Assistente indisponível","status":503,"detail":"O assistente não ` +
-		`conseguiu falar com o provedor agora. Tente de novo em instantes.","instance":"/cognitivo/interpretar",` +
-		`"codigo":"COGNITIVO.INDISPONIVEL"}`
+		`conseguiu falar com o provedor agora. Tente de novo em instantes.","instance":"/lia/interpretar",` +
+		`"codigo":"LIA.INDISPONIVEL"}`
 	if rec.Code != 503 || rec.Header().Get("Retry-After") != "30" || strings.TrimSpace(rec.Body.String()) != want ||
 		rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("indisponível: %d %v %s", rec.Code, rec.Header(), rec.Body.String())
@@ -535,7 +535,7 @@ func TestProvedorForaDevolveCotaESaldo(t *testing.T) {
 		t.Fatalf("a cota devia voltar: %d", n)
 	}
 	var st statusResposta
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if st.Saldo.UsadosDoMes != 0 {
 		t.Fatalf("o saldo devia voltar: %+v", st.Saldo)
 	}
@@ -543,7 +543,7 @@ func TestProvedorForaDevolveCotaESaldo(t *testing.T) {
 	a.licencas.porMes[m.empresa] = 0
 	a.lancarPacote(m.empresa, `{"quantidade":1}`)
 	a.pedir(m.token, "b")
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if st.Saldo.EmPacotes != 1 {
 		t.Fatalf("o pacote devia voltar: %+v", st.Saldo)
 	}
@@ -560,13 +560,13 @@ func TestProvedorForaDevolveCotaESaldo(t *testing.T) {
 func TestSemChaveOAssistenteFicaDesligado(t *testing.T) {
 	a := montar(t)
 	a.modelo.ativo = false
-	m := a.membro("CognitivoDesligado Ltda", true, "COGNITIVO_VISUALIZAR", "GESTAO_FINANCEIRA_EDITAR")
+	m := a.membro("LiaDesligado Ltda", true, "LIA_VISUALIZAR", "FINANCEIRO_EDITAR")
 	var st statusResposta
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if st.Ativo || len(st.Acoes) != 0 || !st.Licenciado {
 		t.Fatalf("status: %+v", st)
 	}
-	p := a.erro(422, "COGNITIVO.DESLIGADO", m.token, "POST", "/cognitivo/interpretar", `{"texto":"despesa de 130"}`)
+	p := a.erro(422, "LIA.DESLIGADO", m.token, "POST", "/lia/interpretar", `{"texto":"despesa de 130"}`)
 	if p.Detail != "A Lia não está ligada neste ambiente." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
@@ -574,13 +574,13 @@ func TestSemChaveOAssistenteFicaDesligado(t *testing.T) {
 
 func TestTextoVazioDa400ComOCampoEGrandeDa422(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoVazio Ltda", false)
-	p := a.erro(400, "COMUM.DADOS_INVALIDOS", m.token, "POST", "/cognitivo/interpretar", `{"texto":" "}`)
+	m := a.membro("LiaVazio Ltda", false)
+	p := a.erro(400, "COMUM.DADOS_INVALIDOS", m.token, "POST", "/lia/interpretar", `{"texto":" "}`)
 	if len(p.Campos) != 1 || p.Campos[0].Campo != "texto" || p.Campos[0].Mensagem != "escreva o pedido" {
 		t.Fatalf("campos: %+v", p.Campos)
 	}
-	a.erro(400, "COMUM.DADOS_INVALIDOS", m.token, "POST", "/cognitivo/interpretar", `{}`)
-	p = a.erro(422, "COGNITIVO.TEXTO_INVALIDO", m.token, "POST", "/cognitivo/interpretar",
+	a.erro(400, "COMUM.DADOS_INVALIDOS", m.token, "POST", "/lia/interpretar", `{}`)
+	p = a.erro(422, "LIA.TEXTO_INVALIDO", m.token, "POST", "/lia/interpretar",
 		`{"texto":"`+strings.Repeat("a", 1001)+`"}`)
 	if p.Detail != "Escreva o pedido com até 1000 caracteres." {
 		t.Fatalf("detalhe: %q", p.Detail)
@@ -594,15 +594,15 @@ func TestTextoVazioDa400ComOCampoEGrandeDa422(t *testing.T) {
 // Isolamento: o uso, a franquia e os pacotes de uma empresa não aparecem nem gastam na outra.
 func TestEmpresasNaoSeMisturam(t *testing.T) {
 	a := montar(t)
-	x := a.membro("Empresa X Ltda", true, "COGNITIVO_VISUALIZAR")
-	y := a.membro("Empresa Y Ltda", true, "COGNITIVO_VISUALIZAR")
+	x := a.membro("Empresa X Ltda", true, "LIA_VISUALIZAR")
+	y := a.membro("Empresa Y Ltda", true, "LIA_VISUALIZAR")
 	a.lancarPacote(x.empresa, `{"quantidade":10}`)
 	a.pedirOK(x.token, "a")
 	a.pedirOK(x.token, "b")
 	a.pedirOK(x.token, "c") // do pacote de X
 	var sx, sy statusResposta
-	a.ok(200, x.token, "GET", "/cognitivo/status", "", &sx)
-	a.ok(200, y.token, "GET", "/cognitivo/status", "", &sy)
+	a.ok(200, x.token, "GET", "/lia/status", "", &sx)
+	a.ok(200, y.token, "GET", "/lia/status", "", &sy)
 	if sx.Saldo.UsadosDoMes != 2 || sx.Saldo.EmPacotes != 9 {
 		t.Fatalf("X: %+v", sx.Saldo)
 	}
@@ -634,7 +634,7 @@ func TestEmpresasNaoSeMisturam(t *testing.T) {
 			break
 		}
 	}
-	a.ok(200, x.token, "GET", "/cognitivo/status", "", &sx)
+	a.ok(200, x.token, "GET", "/lia/status", "", &sx)
 	if sx.Saldo.EmPacotes != 9 || a.pedidosGravados(x.empresa) != 3 || a.pedidosGravados(y.empresa) != 0 {
 		t.Fatalf("X depois da limpeza de Y: %+v", sx.Saldo)
 	}
@@ -643,7 +643,7 @@ func TestEmpresasNaoSeMisturam(t *testing.T) {
 // Pedidos simultâneos não passam juntos da cota (a reserva é uma gravação condicional).
 func TestPedidosSimultaneosRespeitamACota(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoCorrida Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaCorrida Ltda", true, "LIA_VISUALIZAR")
 	a.licencas.porMes[m.empresa] = 100
 	var wg sync.WaitGroup
 	codigos := make([]int, 8)
@@ -671,7 +671,7 @@ func TestPedidosSimultaneosRespeitamACota(t *testing.T) {
 // O saldo também: com 1 de franquia e 1 de pacote, só 2 de 6 pedidos simultâneos passam.
 func TestSaldoSimultaneoNaoPassaDoLimite(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoCorridaSaldo Ltda", true, "COGNITIVO_VISUALIZAR")
+	m := a.membro("LiaCorridaSaldo Ltda", true, "LIA_VISUALIZAR")
 	a.licencas.porMes[m.empresa] = 1
 	a.m.cfg.PedidosPorDia = 100
 	a.lancarPacote(m.empresa, `{"quantidade":1}`)
@@ -692,10 +692,10 @@ func TestSaldoSimultaneoNaoPassaDoLimite(t *testing.T) {
 
 func TestGestaoDaLiaAcessoEErros(t *testing.T) {
 	a := montar(t)
-	m := a.membro("CognitivoPacoteRuim Ltda", true)
+	m := a.membro("LiaPacoteRuim Ltda", true)
 	caminho := "/operacao/empresas/" + m.empresa.String() + "/lia"
 	editor := a.operador("GESTAO_DO_NEGOCIO_EDITAR")
-	p := a.erro(422, "COGNITIVO.PACOTE_INVALIDO", editor, "POST", caminho+"/pacotes", `{"quantidade":10,"validoAte":"2000-01-01"}`)
+	p := a.erro(422, "LIA.PACOTE_INVALIDO", editor, "POST", caminho+"/pacotes", `{"quantidade":10,"validoAte":"2000-01-01"}`)
 	if p.Detail != "A validade do pacote não pode ser antes de hoje." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
@@ -735,7 +735,7 @@ func TestGestaoDaLiaAcessoEErros(t *testing.T) {
 	a.erro(403, "COMUM.ACESSO_NEGADO", membroComAcesso, "GET", caminho, "")
 	// cortesia ignora o valor; nada lançado acima
 	var st statusResposta
-	a.ok(200, m.token, "GET", "/cognitivo/status", "", &st)
+	a.ok(200, m.token, "GET", "/lia/status", "", &st)
 	if st.Saldo.EmPacotes != 0 {
 		t.Fatalf("saldo: %+v", st.Saldo)
 	}

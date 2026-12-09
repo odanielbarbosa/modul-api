@@ -40,7 +40,7 @@ func TestRotinaDiaria(t *testing.T) {
 		t.Fatalf("alterados: %d", n)
 	}
 	a.processarFila()
-	link := `<p><a href="https://app.modul.com.br/gestao-contratos">Abrir os Contratos</a></p>`
+	link := `<p><a href="https://app.modul.com.br/contratos">Abrir os Contratos</a></p>`
 	vencimento := email.Mensagem{Assunto: "Contrato nº 2 vence em 13 dias",
 		CorpoHTML: "<p>O contrato nº 2 — <b>Obra &lt;A&gt; &amp; cia</b>, com Zé — vence em 13 dias (20/12/2026).</p>" +
 			"<p>Ele <b>não</b> tem renovação automática: renove ou encerre no Modul.</p>" + link}

@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 import (
 	"context"
@@ -88,7 +88,7 @@ type Contratavel struct {
 }
 
 // Repertorio é o que o modelo pode usar para responder a este usuário desta empresa: no modo ação (licença do
-// COGNITIVO e COGNITIVO_VISUALIZAR), ajuda + as ações que ele pode propor; no modo ajuda, só ajuda, com as ações que
+// LIA e LIA_VISUALIZAR), ajuda + as ações que ele pode propor; no modo ajuda, só ajuda, com as ações que
 // ele poderia pedir em AcoesDaLicenca (para o modelo reconhecer o pedido e responder que é da licença).
 type Repertorio struct {
 	Licenciado     bool

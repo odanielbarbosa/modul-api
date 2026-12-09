@@ -12,14 +12,14 @@
     "bearer" : [ ]
   } ],
   "paths" : {
-    "/cognitivo/interpretar" : {
+    "/lia/interpretar" : {
       "post" : {
         "operationId" : "interpretar",
         "requestBody" : {
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/CognitivoInterpretarPedidoCommand"
+                "$ref" : "#/components/schemas/LiaInterpretarPedidoCommand"
               }
             }
           },
@@ -30,17 +30,17 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CognitivoPropostaResponse"
+                  "$ref" : "#/components/schemas/LiaPropostaResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "cognitivo-controller" ]
+        "tags" : [ "lia-controller" ]
       }
     },
-    "/cognitivo/status" : {
+    "/lia/status" : {
       "get" : {
         "operationId" : "status",
         "responses" : {
@@ -48,20 +48,20 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/CognitivoStatusResponse"
+                  "$ref" : "#/components/schemas/LiaStatusResponse"
                 }
               }
             },
             "description" : "OK"
           }
         },
-        "tags" : [ "cognitivo-controller" ]
+        "tags" : [ "lia-controller" ]
       }
     }
   },
   "components" : {
     "schemas" : {
-      "CognitivoAcaoResponse" : {
+      "LiaAcaoResponse" : {
         "type" : "object",
         "properties" : {
           "codigo" : {
@@ -75,7 +75,7 @@
           }
         }
       },
-      "CognitivoInterpretarPedidoCommand" : {
+      "LiaInterpretarPedidoCommand" : {
         "type" : "object",
         "properties" : {
           "texto" : {
@@ -85,11 +85,11 @@
         },
         "required" : [ "texto" ]
       },
-      "CognitivoPropostaResponse" : {
+      "LiaPropostaResponse" : {
         "type" : "object",
         "properties" : {
           "acao" : {
-            "$ref" : "#/components/schemas/CognitivoAcaoResponse"
+            "$ref" : "#/components/schemas/LiaAcaoResponse"
           },
           "faltando" : {
             "type" : "array",
@@ -99,13 +99,13 @@
           },
           "licencaNecessaria" : {
             "type" : "boolean",
-            "description" : "true = a ação pedida faz parte da licença do ModulAI Cognitivo, que a empresa não tem (o front oferece contratar)."
+            "description" : "true = a ação pedida faz parte da licença da Lia, que a empresa não tem (o front oferece contratar)."
           },
           "mensagem" : {
             "type" : "string"
           },
           "tela" : {
-            "$ref" : "#/components/schemas/CognitivoTelaResponse",
+            "$ref" : "#/components/schemas/LiaTelaResponse",
             "description" : "Tela onde fazer o que foi explicado (link do chat); nula quando não há."
           },
           "tipo" : {
@@ -119,7 +119,7 @@
           }
         }
       },
-      "CognitivoSaldoResponse" : {
+      "LiaSaldoResponse" : {
         "type" : "object",
         "properties" : {
           "disponivel" : {
@@ -148,13 +148,13 @@
           }
         }
       },
-      "CognitivoStatusResponse" : {
+      "LiaStatusResponse" : {
         "type" : "object",
         "properties" : {
           "acoes" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/CognitivoAcaoResponse"
+              "$ref" : "#/components/schemas/LiaAcaoResponse"
             }
           },
           "ativo" : {
@@ -164,11 +164,11 @@
             "type" : "boolean"
           },
           "saldo" : {
-            "$ref" : "#/components/schemas/CognitivoSaldoResponse"
+            "$ref" : "#/components/schemas/LiaSaldoResponse"
           }
         }
       },
-      "CognitivoTelaResponse" : {
+      "LiaTelaResponse" : {
         "type" : "object",
         "properties" : {
           "caminho" : {

@@ -11,7 +11,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// pedidoDeContrato é o corpo do POST /contratos (o CriarContratoRequest do Java): operação do operador da plataforma
+// pedidoDeContrato é o corpo do POST /contratos-de-licenca (o CriarContratoRequest do Java): operação do operador da plataforma
 // que mira a empresa do corpo.
 type pedidoDeContrato struct {
 	EmpresaID      *uuid.UUID `json:"empresaId" validate:"required" msg:"required:empresaId é obrigatório"`
@@ -73,7 +73,7 @@ func (m *Modulo) criarContrato(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	m.acesso.limpar()
-	w.Header().Set("Location", "/contratos/"+k.ID)
+	w.Header().Set("Location", "/contratos-de-licenca/"+k.ID)
 	return web.JSON(w, http.StatusCreated, contratoResposta{
 		ID: k.ID, EmpresaID: empresa.String(), Status: k.Status, InicioVigencia: inicio, FimVigencia: opcional(fim),
 		CriadoEm: instante(agora),

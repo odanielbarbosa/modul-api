@@ -21,7 +21,7 @@ import (
 
 // Licencas é o que os outros módulos usam do módulo licencas.
 type Licencas interface {
-	// EmpresaTemAcessoAoModulo: o módulo (código do catálogo, ex.: GESTAO_FINANCEIRA) está no plano da empresa ou ela
+	// EmpresaTemAcessoAoModulo: o módulo (código do catálogo, ex.: FINANCEIRO) está no plano da empresa ou ela
 	// tem licença vigente dele hoje. Guarda a resposta por até 60 s, como o Java.
 	EmpresaTemAcessoAoModulo(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error)
 	// ModuloLigado: o módulo não está desligado (pelo ambiente nem pelo operador da plataforma).
@@ -29,7 +29,7 @@ type Licencas interface {
 	// ItensDaEmpresaNova monta o que uma empresa nova passa a usar, para entrar na transação de quem a cria:
 	//   - módulos informados → um contrato com eles e uma licença por módulo;
 	//   - nenhum informado → o plano padrão, se houver;
-	//   - sem plano padrão → o contrato padrão do catálogo (GESTAO_FINANCEIRA).
+	//   - sem plano padrão → o contrato padrão do catálogo (FINANCEIRO).
 	// Módulo que não é de negócio → 422 CONTRATO_LICENCA.MODULO_INVALIDO.
 	ItensDaEmpresaNova(ctx context.Context, empresa tenant.EmpresaID, modulos []string) (EmpresaNova, error)
 	// ItensDoCadastro monta o trial do cadastro: um contrato com os módulos até fim (AAAA-MM-DD) e o plano padrão, se
@@ -70,8 +70,8 @@ var (
 //
 // A checagem de acesso da tela (auth.ExigirAcesso) vem depois, por dentro:
 //
-//	rt.Handle("GET /gestao-financeira/lancamentos",
-//		api.ExigirModulo(l, "GESTAO_FINANCEIRA")(auth.ExigirAcesso("GESTAO_FINANCEIRA_VISUALIZAR")(h)))
+//	rt.Handle("GET /financeiro/lancamentos",
+//		api.ExigirModulo(l, "FINANCEIRO")(auth.ExigirAcesso("FINANCEIRO_VISUALIZAR")(h)))
 func ExigirModulo(l Licencas, modulo string) web.Middleware {
 	return func(next http.Handler) http.Handler {
 		return auth.Exigir(web.Handler(func(w http.ResponseWriter, r *http.Request) error {

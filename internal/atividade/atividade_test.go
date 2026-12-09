@@ -99,10 +99,10 @@ func montar(t *testing.T) *ambiente {
 		},
 		Contratado: contratadoFalso{a.a: {
 			Plano: &licencasapi.PlanoResumo{Codigo: "ESSENCIAL", Nome: "Essencial", LimiteDeUsuarios: &limite,
-				Modulos: []string{"GESTAO_FINANCEIRA"}},
-			Modulos: []licencasapi.ModuloLiberado{{Codigo: "GESTAO_FINANCEIRA", Nome: "Financeiro", DoPlano: true,
+				Modulos: []string{"FINANCEIRO"}},
+			Modulos: []licencasapi.ModuloLiberado{{Codigo: "FINANCEIRO", Nome: "Financeiro", DoPlano: true,
 				LicencaVigente: true, ValidadeDaLicenca: "2027-01-31"}},
-			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "GESTAO_FINANCEIRA", Nome: "Financeiro",
+			Licencas: []licencasapi.LicencaDaEmpresa{{Modulo: "FINANCEIRO", Nome: "Financeiro",
 				Status: "ATIVA", Validade: "2027-01-31", Vigente: true}},
 		}},
 	})
@@ -299,7 +299,7 @@ func TestSoAPropriaEmpresaEOperadorEscolhe(t *testing.T) {
 	a := montar(t)
 	agora := a.relogio.Agora()
 	a.gravar(a.tokB, a.b, agora, "lancamento", "B1", auditoriaapi.Criou, map[string]auditoriaapi.Alteracao{"x": {Depois: 1}})
-	a.gravar(a.operador, a.b, agora.Add(time.Second), "licenca", "GESTAO_FINANCEIRA", auditoriaapi.Criou,
+	a.gravar(a.operador, a.b, agora.Add(time.Second), "licenca", "FINANCEIRO", auditoriaapi.Criou,
 		map[string]auditoriaapi.Alteracao{"status": {Depois: "ATIVA"}})
 	_, corpo, _ := a.get(a.tokB, "/atividade/auditoria?entidade=lancamento")
 	deB := campo(corpo, "itens", 0, "id").(string)
@@ -330,7 +330,7 @@ func TestSoAPropriaEmpresaEOperadorEscolhe(t *testing.T) {
 		t.Fatalf("operador busca o de B: %d", st)
 	}
 
-	semAcesso := a.token(uuid.New(), a.a.UUID(), "GESTAO_FINANCEIRA_VISUALIZAR")
+	semAcesso := a.token(uuid.New(), a.a.UUID(), "FINANCEIRO_VISUALIZAR")
 	if st, _, _ = a.get(semAcesso, "/atividade/acessos"); st != http.StatusForbidden {
 		t.Fatalf("sem acesso: %d", st)
 	}
@@ -385,9 +385,9 @@ func TestUsoEPlano(t *testing.T) {
 	if st != http.StatusOK {
 		t.Fatalf("%d %s", st, texto)
 	}
-	esperado := `{"plano":{"codigo":"ESSENCIAL","nome":"Essencial","limiteDeUsuarios":5,"modulos":["GESTAO_FINANCEIRA"]},` +
-		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"GESTAO_FINANCEIRA","nome":"Financeiro",` +
-		`"doPlano":true,"licencaVigente":true,"validadeDaLicenca":"2027-01-31"}],"licencas":[{"modulo":"GESTAO_FINANCEIRA",` +
+	esperado := `{"plano":{"codigo":"ESSENCIAL","nome":"Essencial","limiteDeUsuarios":5,"modulos":["FINANCEIRO"]},` +
+		`"usuariosAtivos":2,"limiteDeUsuarios":5,"modulos":[{"codigo":"FINANCEIRO","nome":"Financeiro",` +
+		`"doPlano":true,"licencaVigente":true,"validadeDaLicenca":"2027-01-31"}],"licencas":[{"modulo":"FINANCEIRO",` +
 		`"nome":"Financeiro","status":"ATIVA","validade":"2027-01-31","vigente":true,"avulsa":false}]}`
 	if strings.TrimSpace(texto) != esperado {
 		t.Fatalf("uso e plano:\n%s\nesperava\n%s", texto, esperado)
@@ -403,11 +403,11 @@ func TestErrosSemNadaTecnico(t *testing.T) {
 	a := montar(t)
 	a.operacao.erros[a.a] = []ErrosDoDia{
 		{Dia: "2026-12-05", Modulo: "", Quantidade: 2},
-		{Dia: "2026-12-07", Modulo: "GESTAO_FINANCEIRA", Quantidade: 1},
+		{Dia: "2026-12-07", Modulo: "FINANCEIRO", Quantidade: 1},
 		{Dia: "2026-12-07", Modulo: "XYZ", Quantidade: 4},
 	}
 	st, _, texto := a.get(a.tokA, "/atividade/erros?dias=3")
-	esperado := `[{"dia":"2026-12-07","modulo":"GESTAO_FINANCEIRA","nomeDoModulo":"Financeiro","quantidade":1,` +
+	esperado := `[{"dia":"2026-12-07","modulo":"FINANCEIRO","nomeDoModulo":"Financeiro","quantidade":1,` +
 		`"mensagem":"Instabilidade em Financeiro"},{"dia":"2026-12-07","modulo":"XYZ","nomeDoModulo":"XYZ",` +
 		`"quantidade":4,"mensagem":"Instabilidade em XYZ"},{"dia":"2026-12-05","modulo":"","nomeDoModulo":null,` +
 		`"quantidade":2,"mensagem":"Instabilidade no sistema"}]`

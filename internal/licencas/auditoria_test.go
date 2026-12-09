@@ -93,9 +93,9 @@ func TestAuditoriaDasLicencas(t *testing.T) {
 	a := montar(t)
 	caminho := a.licencas(a.empresaA)
 
-	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"COGNITIVO","validade":"2027-06-30"}`), 200, "")
-	r := a.umRegistro(a.empresaA, "licenca", "COGNITIVO", auditoriaapi.Criou, map[string]alt{
-		"modulo": {Depois: "COGNITIVO"}, "status": {Depois: "ATIVA"}, "validade": {Depois: "2027-06-30"},
+	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"LIA","validade":"2027-06-30"}`), 200, "")
+	r := a.umRegistro(a.empresaA, "licenca", "LIA", auditoriaapi.Criou, map[string]alt{
+		"modulo": {Depois: "LIA"}, "status": {Depois: "ATIVA"}, "validade": {Depois: "2027-06-30"},
 	})
 	if !r.Operador || r.UsuarioID == uuid.Nil {
 		t.Fatalf("quem: %+v", r)
@@ -104,30 +104,30 @@ func TestAuditoriaDasLicencas(t *testing.T) {
 		t.Fatalf("itens da trilha gravados: %d", n)
 	}
 
-	a.exigir(a.chamar("POST", caminho+"/COGNITIVO/suspender", a.operador, ""), 200, "")
-	a.umRegistro(a.empresaA, "licenca", "COGNITIVO", auditoriaapi.Alterou, map[string]alt{
+	a.exigir(a.chamar("POST", caminho+"/LIA/suspender", a.operador, ""), 200, "")
+	a.umRegistro(a.empresaA, "licenca", "LIA", auditoriaapi.Alterou, map[string]alt{
 		"status": {Antes: "ATIVA", Depois: "SUSPENSA"},
 	})
 
 	// Renovar: volta a ATIVA e troca a validade.
-	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"COGNITIVO","validade":"2028-01-31"}`), 200, "")
-	a.umRegistro(a.empresaA, "licenca", "COGNITIVO", auditoriaapi.Alterou, map[string]alt{
+	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"LIA","validade":"2028-01-31"}`), 200, "")
+	a.umRegistro(a.empresaA, "licenca", "LIA", auditoriaapi.Alterou, map[string]alt{
 		"status": {Antes: "SUSPENSA", Depois: "ATIVA"}, "validade": {Antes: "2027-06-30", Depois: "2028-01-31"},
 	})
 	// Sem validade: a validade deixa de existir.
-	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"COGNITIVO"}`), 200, "")
-	a.umRegistro(a.empresaA, "licenca", "COGNITIVO", auditoriaapi.Alterou, map[string]alt{
+	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"LIA"}`), 200, "")
+	a.umRegistro(a.empresaA, "licenca", "LIA", auditoriaapi.Alterou, map[string]alt{
 		"validade": {Antes: "2028-01-31"},
 	})
 
 	// Nada mudou (reativar a ativa, conceder igual): nada na trilha, como o UPDATE sem mudança do Java.
-	a.exigir(a.chamar("POST", caminho+"/COGNITIVO/reativar", a.operador, ""), 200, "")
-	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"COGNITIVO"}`), 200, "")
+	a.exigir(a.chamar("POST", caminho+"/LIA/reativar", a.operador, ""), 200, "")
+	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"LIA"}`), 200, "")
 	if regs := a.trilha.tirar(); len(regs) != 0 {
 		t.Fatalf("registro sem mudança: %+v", regs)
 	}
 	// Recusado: nada na trilha.
-	a.erro(a.chamar("POST", caminho+"/LEADS/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
+	a.erro(a.chamar("POST", caminho+"/COMERCIAL/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
 	if regs := a.trilha.tirar(); len(regs) != 0 {
 		t.Fatalf("registro de pedido recusado: %+v", regs)
 	}
@@ -139,8 +139,8 @@ func TestAuditoriaDasLicencas(t *testing.T) {
 // Atribuir, trocar e tirar o plano da empresa: entidade plano_empresa, id = a empresa, campo planoId.
 func TestAuditoriaDoPlanoDaEmpresa(t *testing.T) {
 	a := montar(t)
-	basico := a.criarPlano(`{"codigo":"BASICO","nome":"Básico","modulos":["COGNITIVO"]}`)
-	avancado := a.criarPlano(`{"codigo":"AVANCADO","nome":"Avançado","modulos":["LEADS"]}`)
+	basico := a.criarPlano(`{"codigo":"BASICO","nome":"Básico","modulos":["LIA"]}`)
+	avancado := a.criarPlano(`{"codigo":"AVANCADO","nome":"Avançado","modulos":["COMERCIAL"]}`)
 	a.trilha.tirar() // plano é da plataforma, sem empresa: a trilha não grava (como no Java)
 	caminho := "/empresas/" + a.empresaA.String() + "/plano"
 	id := a.empresaA.String()
@@ -171,11 +171,11 @@ func TestAuditoriaDoPlanoDaEmpresa(t *testing.T) {
 func TestAuditoriaDaEmpresaNova(t *testing.T) {
 	a := montar(t)
 	ctx := context.Background()
-	padrao := a.criarPlano(`{"codigo":"INICIAL","nome":"Inicial","modulos":["LEADS"],"padrao":true}`)
+	padrao := a.criarPlano(`{"codigo":"INICIAL","nome":"Inicial","modulos":["COMERCIAL"],"padrao":true}`)
 	a.trilha.tirar()
 
 	e := tenant.ParaOperador(uuid.New())
-	nova, err := a.m.ItensDoCadastro(ctx, e, []string{"COGNITIVO"}, "2099-01-31")
+	nova, err := a.m.ItensDoCadastro(ctx, e, []string{"LIA"}, "2099-01-31")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +188,7 @@ func TestAuditoriaDaEmpresaNova(t *testing.T) {
 		map[string]alt{"status": {Depois: "ATIVO"}, "inicioVigencia": {Depois: "2026-12-07"}, "fimVigencia": {Depois: "2099-01-31"}}) {
 		t.Fatalf("contrato: %+v", regs[0])
 	}
-	if regs[1].Entidade != "licenca" || regs[1].EntidadeID != "COGNITIVO" || regs[1].Acao != auditoriaapi.Criou ||
+	if regs[1].Entidade != "licenca" || regs[1].EntidadeID != "LIA" || regs[1].Acao != auditoriaapi.Criou ||
 		regs[1].Alteracoes["contratoId"] != (alt{Depois: contratoID}) {
 		t.Fatalf("licença: %+v", regs[1])
 	}
@@ -219,14 +219,14 @@ func TestAuditoriaDaEmpresaNova(t *testing.T) {
 
 	// Setup com os módulos informados: contrato e licenças, sem plano.
 	outra := tenant.ParaOperador(uuid.New())
-	if _, err := a.m.ItensDaEmpresaNova(ctx, outra, []string{"COGNITIVO", "LEADS"}); err != nil {
+	if _, err := a.m.ItensDaEmpresaNova(ctx, outra, []string{"LIA", "COMERCIAL"}); err != nil {
 		t.Fatal(err)
 	}
 	var entidades []string
 	for _, r := range a.trilha.tirar() {
 		entidades = append(entidades, r.Entidade+":"+r.EntidadeID)
 	}
-	if len(entidades) != 3 || entidades[1] != "licenca:COGNITIVO" || entidades[2] != "licenca:LEADS" {
+	if len(entidades) != 3 || entidades[1] != "licenca:COMERCIAL" || entidades[2] != "licenca:LIA" {
 		t.Fatalf("registros do setup: %v", entidades)
 	}
 }

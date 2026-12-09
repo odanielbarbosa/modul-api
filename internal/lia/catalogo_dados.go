@@ -1,4 +1,4 @@
-package cognitivo
+package lia
 
 // Código gerado a partir dos @Bean AjudaCognitiva e AcaoCognitiva do Java (origin/main do modul-backend): os mesmos
 // códigos, títulos, caminhos, acessos e textos. Ao mudar um texto no módulo dono, mude aqui também.
@@ -20,19 +20,19 @@ var ajudas = []Ajuda{
 	{
 		Modulo: "CONTRATOS", Codigo: "CONTRATOS.CONTRATOS",
 		Titulo:  "Contratos › Contratos",
-		Caminho: "/gestao-contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
+		Caminho: "/contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
 		Texto: "Contratos: contratos com clientes, fornecedores e parceiros.\n- Lista: Buscar e filtros Tipo (Cliente, Fornecedor, Parceiro, Outro) e Situação (A iniciar, Vigente, A vencer, Vencido, Encerrado). Clique no contrato para abrir o detalhe.\n- Novo: botão \"Novo contrato\" → Tipo, Do que se trata, Com quem (nome ou razão social; com o Financeiro, sugere os fornecedores e clientes cadastrados), Começa em e Termina em (vazio = sem data para terminar), Valor e Periodicidade do valor → Salvar. Em \"Mais detalhes\": CPF ou CNPJ e e-mail, Índice de reajuste, Renovação automática (Renovar por meses), aviso de vencimento (Avisar quantos dias antes do fim, E-mail extra para o aviso) e Observações.\n- No detalhe: Editar, Renovar (nova data de fim e, se quiser, novo valor), Registrar aditivo, Aplicar reajuste, Encerrar (data do encerramento e motivo) e a aba Histórico.\n- Anexos, no detalhe: \"Anexar PDF\" (contrato assinado e outros documentos, até 10 MB cada).\n- Avisos por e-mail: nos dias antes do fim (vencimento) e antes da data-base do reajuste, para quem edita contratos e para o e-mail extra do contrato.",
 	},
 	{
 		Modulo: "CONTRATOS", Codigo: "CONTRATOS.REAJUSTE_E_ADITIVOS",
 		Titulo:  "Contratos › Reajuste, aditivos e histórico",
-		Caminho: "/gestao-contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
+		Caminho: "/contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
 		Texto: "Contratos › Reajuste, aditivos e histórico (no detalhe do contrato).\n- Reajuste anual: contrato com valor e Índice de reajuste (IPCA, IGP-M, INPC ou Outro) mostra \"Próximo reajuste em\" (aniversário do início), na lista e no detalhe. \"Aplicar reajuste\" abre o percentual sugerido (IPCA, IGP-M ou INPC acumulado em 12 meses, da série do Banco Central) já preenchido e editável, com o valor atual → o novo. Com índice Outro, ou se o índice não puder ser consultado agora, digite o percentual. O Modul nunca aplica o reajuste sozinho: nos dias de aviso antes da data-base chega um e-mail com o percentual e o valor sugeridos.\n- Registrar aditivo: data de assinatura, descrição do que o termo aditivo muda (obrigatória) e, se mudar, nova data de fim e/ou novo valor; aditivo só de texto também vale. É o caminho recomendado para mudar prazo ou valor (Editar não guarda o antes e o depois).\n- Histórico: aditivos, reajustes e renovações (à mão ou automáticas), do mais recente ao mais antigo, com data, valor e fim antes e depois, percentual do reajuste e quem fez (Sistema = renovação automática).",
 	},
 	{
 		Modulo: "CONTRATOS", Codigo: "CONTRATOS.OBRA_E_FINANCEIRO",
 		Titulo:  "Contratos › Obra e contas no financeiro",
-		Caminho: "/gestao-contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
+		Caminho: "/contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",
 		Texto: "Com o Financeiro também contratado:\n- Obra: no cadastro do contrato, escolha a Obra (centro de custo); na lista de contratos dá para filtrar por obra. As contas lançadas do contrato entram no resultado e no orçado × realizado da obra.\n- \"Lançar no financeiro\": no contrato aberto e com valor, cria as contas de uma vez — uma por período (mensal, trimestral, semestral, anual) até o fim do contrato (prazo indeterminado: um ano; valor único: dividido no número de parcelas escolhido), a receber de cliente ou a pagar a fornecedor, com a parte como fornecedor ou cliente e a categoria escolhida (padrão \"Contratos\"). Dá para mudar o 1º vencimento e o número de parcelas.\n- O contrato mostra quantas contas tem no financeiro, o pago e o pendente e o próximo vencimento. Enquanto houver conta pendente, não lança de novo: para refazer, cancele as pendentes no Financeiro (Contas › Cancelar parcelas restantes).\n- Lançar exige o acesso de edição dos Contratos.",
 	},
 	{
@@ -44,61 +44,61 @@ var ajudas = []Ajuda{
 	{
 		Modulo: "ESTOQUE", Codigo: "ESTOQUE.MATERIAIS",
 		Titulo:  "Estoque › Materiais",
-		Caminho: "/gestao-estoque/materiais", Acesso: "ESTOQUE_VISUALIZAR",
+		Caminho: "/estoque/materiais", Acesso: "ESTOQUE_VISUALIZAR",
 		Texto: "Estoque › Materiais: o que a empresa guarda, com o saldo somado em todos os locais.\n- Cadastrar: \"Adicionar material\" → Nome, Unidade (saco, metro, litro, peça...), Código \t\t\t\t\t\t(opcional) e Estoque mínimo (opcional: abaixo dele o material ganha o selo \"Abaixo do \t\t\t\t\t\tmínimo\") → Salvar.\n- Filtros: Buscar (nome ou código), Situação (Ativos, Inativos, Todos) e Estoque (Todos, Com \t\t\t\t\t\tsaldo, Abaixo do mínimo). Clicar no nome abre os Saldos daquele material.\n- Editar e Excluir na linha. Material com movimentações não se exclui: desative (Ativo \t\t\t\t\t\tdesligado) para ele não aparecer em movimentações novas.",
 	},
 	{
 		Modulo: "ESTOQUE", Codigo: "ESTOQUE.MOVIMENTACOES",
 		Titulo:  "Estoque › Movimentações",
-		Caminho: "/gestao-estoque/movimentacoes", Acesso: "ESTOQUE_VISUALIZAR",
+		Caminho: "/estoque/movimentacoes", Acesso: "ESTOQUE_VISUALIZAR",
 		Texto: "Estoque › Movimentações: tudo que entrou, saiu ou mudou de lugar, do mais recente \t\t\t\t\t\tpara o mais antigo.\n- Registrar: \"Nova movimentação\" → escolha Entrada (chegou material), Saída (usado, vendido, \t\t\t\t\t\tperdido), Transferência (de um local para outro: De e Para) ou Ajuste (contagem: informe o \t\t\t\t\t\tSaldo contado e o sistema grava a diferença) → Material, Local, Quantidade, Data e, se quiser, \t\t\t\t\t\tCusto unitário (na entrada) e Observação → Salvar.\n- Saída maior que o saldo do local não é aceita: o aviso mostra quanto há.\n- Filtros: Tipo, Material e Local.\n- Movimentação não se edita: \"Cancelar\" na linha desfaz no saldo (a linha fica marcada) e \t\t\t\t\t\tdepois registre de novo.",
 	},
 	{
 		Modulo: "ESTOQUE", Codigo: "ESTOQUE.SALDOS",
 		Titulo:  "Estoque › Saldos",
-		Caminho: "/gestao-estoque/saldos", Acesso: "ESTOQUE_VISUALIZAR",
+		Caminho: "/estoque/saldos", Acesso: "ESTOQUE_VISUALIZAR",
 		Texto: "Estoque › Saldos: quanto há de cada material em cada local (só consulta).\n- Abre em \"Com saldo\". Filtros: Local e, em \"Mais filtros\", Material.\n- O saldo só muda pelas Movimentações (entrada, saída, transferência, ajuste).",
 	},
 	{
 		Modulo: "ESTOQUE", Codigo: "ESTOQUE.LOCAIS",
 		Titulo:  "Estoque › Locais",
-		Caminho: "/gestao-estoque/locais", Acesso: "ESTOQUE_VISUALIZAR",
+		Caminho: "/estoque/locais", Acesso: "ESTOQUE_VISUALIZAR",
 		Texto: "Estoque › Locais: onde o material fica (depósito, obra, loja, veículo).\n- Cadastrar: \"Adicionar local\" → Nome e Descrição (opcional) → Salvar.\n- Editar e Excluir na linha. Local com movimentações não se exclui: desative (Ativo desligado).",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.PAINEL",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.PAINEL",
 		Titulo:  "Financeiro › Resumo",
-		Caminho: "/gestao-financeira/resumo", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/resumo", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Financeiro › Resumo: a visão geral do dinheiro da empresa, em gráficos.\n- No alto, o Centro de custo (todos ou um) e o Período: botão com Mês atual, 3 meses, 6 meses, Ano ou \"Escolher as datas\" (De e Até).\n- Totais do período: Receitas, Despesas e Saldo.\n- Gráficos: Receitas × despesas (barras) e o Saldo ao longo do período (linha).\n- \"Por categoria\": para onde foi o dinheiro no período (despesas e receitas somadas por categoria, o pago e o pendente), da maior para a menor.\n- Sem lançamentos no período, \"Ir para as contas\" leva à tela de Contas.",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.LANCAMENTOS",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.LANCAMENTOS",
 		Titulo:  "Financeiro › Contas",
-		Caminho: "/gestao-financeira/contas", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/contas", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Financeiro › Contas: o que a empresa tem a receber e a pagar, numa lista só, por vencimento. É a tela de entrada do Financeiro.\n- Filtros no alto: Período (botão com Mês atual, 3 meses, 6 meses, Ano ou \"Escolher as datas\"; no mês, as setas trocam de mês), Tipo (Todos, A receber ou A pagar), Situação (Pendentes, o padrão, Pagos ou Todos) e Centro de custo (todos, Geral da empresa ou um). Pendente vencido aparece como Atrasado. \"Limpar filtros\" volta ao padrão.\n- \"Calendário\": o que entra e o que sai em cada dia do mês. Embaixo dos filtros, o que sobra no período.\n- Novo: botão \"Novo lançamento\" → Tipo (Receita ou Despesa), Valor, Descrição, Categoria (escolha uma do cadastro ou digite uma nova), Vencimento, Fornecedor ou cliente e o Centro de custo (se for de um) → salvar. Em \"Repetir?\": Recorrente (Mensal ou Anual; os próximos aparecem como projeções) ou Parcelado (número de parcelas e se o valor é o total ou o de cada parcela; vira uma conta por mês, \"Descrição (1/3)\", \"(2/3)\"...).\n- Dar baixa: botão \"Recebi\" (receita) ou \"Paguei\" (despesa) na linha.\n- Na linha também: Editar (só pendente), Cancelar, num recorrente Desativar recorrência e, numa parcela, Cancelar parcelas restantes (as pagas ficam).\n- Criar, editar e dar baixa exigem o acesso de edição do Financeiro.",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.CONTAS_MAIS",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.CONTAS_MAIS",
 		Titulo:  "Financeiro › Contas: comprovantes, planilha e aviso",
-		Caminho: "/gestao-financeira/contas", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/contas", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Mais da tela Financeiro › Contas:\n- Comprovantes: o clipe na linha anexa a nota, o boleto ou a foto do recibo (PDF, JPG, PNG ou WebP, até 10 MB, até 10 por conta), também depois de paga; dali dá para baixar e excluir.\n- \"Exportar\": baixa uma planilha (CSV, abre no Excel) com as contas dos filtros da tela, para o contador.\n- \"Aviso por e-mail\": cada pessoa escolhe se quer receber, uma vez por dia, as contas atrasadas e as que vencem nos próximos dias (de 0 a 30; padrão 3). Começa desligado; quem só visualiza também pode ligar o seu.\n- Filtros também por Fornecedor ou cliente e por Categoria.",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.OBRAS",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.OBRAS",
 		Titulo:  "Financeiro › Centros de custo",
-		Caminho: "/gestao-financeira/centros-de-custo", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/centros-de-custo", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Financeiro › Centros de custo: separe as contas por obra, pelo escritório, por veículo ou equipamento (ou outro grupo) e veja quanto cada um recebeu, gastou e deu de resultado.\n- Novo: botão \"Novo centro de custo\" → Tipo (Obra, Escritório, Veículo ou equipamento, Outro) e Nome (obrigatório e sem repetir); numa Obra também Cliente, Endereço, Início, Fim e Valor contratado → salvar.\n- Ligar dinheiro ao centro de custo: ao registrar uma conta (receita ou despesa), escolha o Centro de custo. Deixe \"Geral da empresa\" para o que não é de nenhum. Num lançamento recorrente, o centro escolhido vale para todas as ocorrências.\n- Resultado: abra o centro de custo para ver o que já foi recebido e o que falta receber, o que já foi gasto e o que falta pagar, e o Resultado (receitas − despesas: lucro ou prejuízo). Lançamentos cancelados não entram.\n- Em Contas, dá para filtrar por centro de custo ou só os gerais da empresa.\n- Orçamento (orçado × realizado): no centro de custo, \"Editar orçamento\" → uma linha por categoria com o valor previsto. A tabela mostra, por categoria, o orçado, o pago, o que falta pagar e o saldo (em vermelho quando estourou); gasto numa categoria sem orçamento aparece como \"Fora do orçamento\".\n- Terminou (uma obra entregue): edite e marque a Situação como Concluído (ou Cancelado). Só dá para excluir um centro de custo sem lançamentos.\n- Criar, editar e excluir exigem o acesso de edição do Financeiro.",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.CONTRAPARTES",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.CONTRAPARTES",
 		Titulo:  "Financeiro › Fornecedores e clientes",
-		Caminho: "/gestao-financeira/fornecedores-e-clientes", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/fornecedores-e-clientes", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Financeiro › Fornecedores e clientes: com quem a empresa compra e para quem vende (o depósito, o empreiteiro, a construtora que paga as medições).\n- Novo: botão \"Novo fornecedor ou cliente\" → Nome (obrigatório e sem repetir), Tipo (Fornecedor, Cliente ou Os dois), CPF ou CNPJ, Telefone, E-mail e Observações (ex.: chave Pix).\n- Abrir um deles mostra quanto já foi pago e recebido e quanto falta pagar (\"quanto devo ao depósito?\") e receber, e leva às contas dele.\n- Na conta (Novo lançamento), escolha o Fornecedor ou cliente; em Contas, filtre por ele.\n- Só dá para excluir quem não tem contas; para tirar das sugestões, desative.\n- Criar, editar e excluir exigem o acesso de edição do Financeiro.",
 	},
 	{
-		Modulo: "GESTAO_FINANCEIRA", Codigo: "GESTAO_FINANCEIRA.CATEGORIAS",
+		Modulo: "FINANCEIRO", Codigo: "FINANCEIRO.CATEGORIAS",
 		Titulo:  "Financeiro › Categorias",
-		Caminho: "/gestao-financeira/categorias", Acesso: "GESTAO_FINANCEIRA_VISUALIZAR",
+		Caminho: "/financeiro/categorias", Acesso: "FINANCEIRO_VISUALIZAR",
 		Texto: "Financeiro › Categorias: a lista das categorias das contas (Material, Mão de obra, Medição...). Uma categoria nova digitada numa conta entra aqui sozinha, e \"material\" vira a \"Material\" que já existe, para o relatório por categoria não se dividir.\n- Renomear vale também para as contas antigas. Desativar tira das sugestões. Excluir só a que nenhuma conta usa.\n- Tipo: Despesa, Receita ou as duas (onde ela aparece como sugestão).\n- Criar, editar e excluir exigem o acesso de edição do Financeiro.",
 	},
 	{
@@ -126,19 +126,19 @@ var ajudas = []Ajuda{
 		Texto: "- Esqueceu: na tela de entrada, clique em \"Esqueceu a senha?\", informe o e-mail de login e abra o link que chega por e-mail (vale 30 minutos e uma vez só) para definir a nova senha. Não chegou? Confira o spam.\n- Trocar estando logado: saia e use \"Esqueceu a senha?\" na tela de entrada.\n- Sem acesso ao e-mail: o administrador da empresa usa \"Resetar senha\" em Configurações › Usuários e passa uma senha provisória; no próximo login você define a sua.",
 	},
 	{
-		Modulo: "LEADS", Codigo: "LEADS.BUSCA",
+		Modulo: "COMERCIAL", Codigo: "COMERCIAL.BUSCA",
 		Titulo:  "Comercial › Buscar empresas",
-		Caminho: "/rastreador-clientes/busca", Acesso: "LEADS_VISUALIZAR",
+		Caminho: "/comercial/busca", Acesso: "COMERCIAL_VISUALIZAR",
 		Texto: "Comercial › Buscar empresas: empresas ATIVAS da base pública do CNPJ da Receita Federal.\n1. Escolha o Estado e o Ramo de atividade (CNAE); o Município é opcional (vazio = todos).\n2. Opcional: o Tempo de mercado (até 1 ano, 1 a 3, 3 a 10 ou mais de 10 anos), pela data de abertura.\n3. Clique em \"Buscar\": vêm CNPJ, cidade, porte, há quanto tempo está aberta, telefone e e-mail públicos.\n4. Nas que interessam, clique em \"Salvar no funil\": ela entra na coluna Novo do funil; as que já estão aparecem como \"Já está no funil\".\n- Nada encontrado: tente outro município, o estado todo, outro tempo de mercado ou um ramo parecido.\n- Há um limite diário de buscas por empresa.",
 	},
 	{
-		Modulo: "LEADS", Codigo: "LEADS.FUNIL",
+		Modulo: "COMERCIAL", Codigo: "COMERCIAL.FUNIL",
 		Titulo:  "Comercial › Funil",
-		Caminho: "/rastreador-clientes/empresas", Acesso: "LEADS_VISUALIZAR",
+		Caminho: "/comercial/empresas", Acesso: "COMERCIAL_VISUALIZAR",
 		Texto: "Comercial › Funil: as empresas salvas da busca, num quadro (Kanban) com uma coluna por etapa: Novo, Contatado, Interessado, Cliente e Descartado. \"Lista\" troca o quadro pela tabela.\n- Arraste o cartão para a coluna da etapa nova (ou use a seta \"Avançar\" do cartão): salva na hora.\n- Clicar no cartão abre o acompanhamento: Etapa, Próximo contato, WhatsApp, Instagram e Anotações.\n- Buscar por razão social, fantasia ou CNPJ.\n- \"Para contatar hoje\": o filtro rápido no alto mostra os contatos marcados para hoje e os atrasados (em destaque); o número também aparece no Início.\n- Histórico (ícone do documento no cartão ou na linha): registre cada contato (ligação, WhatsApp, e-mail, reunião, visita ou nota) com o que foi dito; dá para já mudar a etapa e marcar o próximo contato no mesmo passo. A lixeira da interação apaga um registro errado.\n- \"Exportar\" baixa a lista (com os filtros da tela) numa planilha CSV que abre no Excel.\n- \"Tirar do funil\" (lixeira na linha da Lista) tira a empresa e apaga o histórico dela.\n- Para adicionar empresas, use Comercial › Buscar empresas.",
 	},
 	{
-		Modulo: "COGNITIVO", Codigo: "COGNITIVO.ASSISTENTE",
+		Modulo: "LIA", Codigo: "LIA.ASSISTENTE",
 		Titulo:  "Lia, a assistente",
 		Caminho: "", Acesso: "",
 		Texto: "A Lia é a assistente do ModulAI: o botão flutuante no canto da tela abre a conversa com ela.\n- Sem licença: qualquer pessoa da empresa pergunta como usar o sistema (telas, configurações, passo a passo), com um limite diário de pedidos por empresa.\n- Com a licença, cada pedido gasta 1 do saldo da Lia: o plano dá um saldo de pedidos por mês, que renova todo dia 1º e não acumula. Quem gastar tudo compra um pacote extra de pedidos, que soma no saldo e vale 12 meses. O saldo aparece na conversa com a Lia.\n- Com a licença da Lia, quem tem o acesso \"Lia\" também pede ações em texto (ex.: \"lançar uma despesa de R$ 130 para fevereiro\", \"cadastrar um contrato com a ACME\"): a Lia abre o formulário do módulo já preenchido; a pessoa revisa, completa e salva. Ela nunca grava nada sozinha.\n- A licença é contratada pelo gestor da empresa; o administrador concede o acesso em Configurações › Usuários (Editar a pessoa). Sem a licença vale o limite diário da ajuda.\n- O texto dos pedidos não é guardado.",
@@ -166,7 +166,7 @@ var acoes = []Acao{
 		Esquema:    esquemaCriarMaterial,
 	},
 	{
-		Codigo: "GESTAO_FINANCEIRA.REGISTRAR_LANCAMENTO", Modulo: "GESTAO_FINANCEIRA", Acesso: "GESTAO_FINANCEIRA_EDITAR",
+		Codigo: "FINANCEIRO.REGISTRAR_LANCAMENTO", Modulo: "FINANCEIRO", Acesso: "FINANCEIRO_EDITAR",
 		Descricao:  "Registrar um lançamento financeiro: uma despesa (conta a pagar) ou uma receita (valor a receber).",
 		Instrucoes: "tipo: DESPESA para gasto, compra, conta, pagamento; RECEITA para venda, recebimento. descricao: o título curto da conta, com a 1ª letra maiúscula: o lugar, a pessoa ou a coisa (\"despesa de R$ 125 da padaria\" → Padaria; \"paguei 80 de gasolina no posto\" → Gasolina), nunca a frase inteira nem o valor. valor: só o número (R$ 125 → 125). dataVencimento: a data dita (vence, pago, comprado); sem data dita, use HOJE e não coloque em faltando. categoria: deduza uma curta pelo assunto e não coloque em faltando (padaria, mercado, restaurante → Alimentação; posto, gasolina → Combustível; aluguel → Aluguel; luz, água, internet → Contas de consumo; cimento, areia → Material; venda → Vendas); só fica faltando se não der para deduzir. Não preencha recorrenteId, obraId nem contraparteId.",
 		Esquema:    esquemaRegistrarLancamento,
