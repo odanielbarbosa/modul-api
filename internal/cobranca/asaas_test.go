@@ -37,6 +37,11 @@ func TestClienteDoAsaas(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"object":"customer","id":"cus_1"}`))
 		case "POST /v3/subscriptions":
+			if _, pix := corpo["pixAutomaticAuthorizationMode"]; pix && corpo["description"] == "sem-pix" {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"errors":[{"code":"invalid_action","description":"Você não possui permissão para utilizar este recurso. Entre em contato com seu gerente de contas."}]}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"object":"subscription","id":"sub_1"}`))
 		case "GET /v3/subscriptions/sub_1/payments":
 			_, _ = w.Write([]byte(`{"data":[{"id":"pay_2","dueDate":"2027-01-07","value":49.9,"invoiceUrl":"u2"},` +
@@ -104,6 +109,24 @@ func TestClienteDoAsaas(t *testing.T) {
 	if err := a.CancelarAssinatura(ctx, "sub_sumiu"); err != nil {
 		t.Fatalf("já removida: %v", err)
 	}
+	// conta sem Pix Automático: recusa com ele, cria sem ele e não pede mais
+	n := len(pedidos)
+	if id, err := a.CriarAssinatura(ctx, AssinaturaNova{Cliente: "cus_1", Ciclo: cicloMensalDoAsaas, Vencimento: "2026-12-07",
+		Descricao: "sem-pix", Referencia: "e", Valor: 4990}); err != nil || id != "sub_1" {
+		t.Fatalf("assinatura sem pix automático: %q %v", id, err)
+	}
+	if _, pix := corpos[len(corpos)-1]["pixAutomaticAuthorizationMode"]; pix || len(pedidos)-n != 2 {
+		t.Fatalf("esperava 2 pedidos, o último sem Pix Automático: %v", pedidos[n:])
+	}
+	n = len(pedidos)
+	if _, err := a.CriarAssinatura(ctx, AssinaturaNova{Cliente: "cus_1", Ciclo: cicloMensalDoAsaas, Vencimento: "2026-12-07",
+		Descricao: "d", Referencia: "e", Valor: 4990}); err != nil || len(pedidos)-n != 1 {
+		t.Fatalf("depois da recusa, um pedido só: %v %v", pedidos[n:], err)
+	}
+	if _, pix := corpos[len(corpos)-1]["pixAutomaticAuthorizationMode"]; pix {
+		t.Fatal("voltou a pedir o Pix Automático")
+	}
+
 	_, err = a.BuscarAssinatura(ctx, "sub_erro")
 	if !errors.As(err, &e) || e.Codigo != "COBRANCA.ASAAS_INDISPONIVEL" {
 		t.Fatalf("5xx: %v", err)

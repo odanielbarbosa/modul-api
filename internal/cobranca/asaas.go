@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
@@ -72,6 +73,8 @@ type FaturaDoAsaas struct {
 type Asaas struct {
 	url, chave string
 	http       *http.Client
+	// semPixAutomatico: a conta recusou o Pix Automático; as assinaturas saem sem ele.
+	semPixAutomatico atomic.Bool
 }
 
 // NovoAsaas cria o cliente. endereco é a base da API com o /v3 (no sandbox, https://api-sandbox.asaas.com/v3).
@@ -95,13 +98,24 @@ func (a *Asaas) CriarCliente(ctx context.Context, c ClienteNovo) (string, error)
 	return r.ID, a.chamar(ctx, http.MethodPost, "/customers", corpo, &r)
 }
 
-// CriarAssinatura cria a assinatura de Pix ou boleto e devolve o id (sub_...).
+// CriarAssinatura cria a assinatura de Pix ou boleto e devolve o id (sub_...). Pede o Pix Automático (opcional para
+// o pagador); se o Asaas recusar (conta sem o recurso liberado: "Você não possui permissão para utilizar este
+// recurso"), cria sem ele, com Pix comum e boleto a cada fatura, e não pede mais até a API reiniciar.
 func (a *Asaas) CriarAssinatura(ctx context.Context, n AssinaturaNova) (string, error) {
 	corpo := map[string]any{"customer": n.Cliente, "billingType": "UNDEFINED", "value": reais(n.Valor),
-		"nextDueDate": n.Vencimento, "cycle": n.Ciclo, "description": n.Descricao, "externalReference": n.Referencia,
-		"pixAutomaticAuthorizationMode": "OPTIONAL"}
+		"nextDueDate": n.Vencimento, "cycle": n.Ciclo, "description": n.Descricao, "externalReference": n.Referencia}
 	var r struct {
 		ID string `json:"id"`
+	}
+	if !a.semPixAutomatico.Load() {
+		corpo["pixAutomaticAuthorizationMode"] = "OPTIONAL"
+		err := a.chamar(ctx, http.MethodPost, "/subscriptions", corpo, &r)
+		if e, ok := erros.Como(err); !ok || e.Codigo != codigoRecusou || !strings.Contains(e.Mensagem, "permissão") {
+			return r.ID, err
+		}
+		slog.WarnContext(ctx, "asaas recusou a assinatura com Pix Automático: crio sem ele")
+		a.semPixAutomatico.Store(true)
+		delete(corpo, "pixAutomaticAuthorizationMode")
 	}
 	return r.ID, a.chamar(ctx, http.MethodPost, "/subscriptions", corpo, &r)
 }
@@ -172,6 +186,9 @@ func (a *Asaas) CancelarAssinatura(ctx context.Context, id string) error {
 
 var errNaoEncontrado = errors.New("asaas: não encontrado")
 
+// codigoRecusou é o erro de um 400 do Asaas (pedido recusado, com a descrição dele).
+const codigoRecusou = "COBRANCA.ASAAS_RECUSOU"
+
 // chamar faz a chamada e lê a resposta em r (nil = ignora). 400 do Asaas vira 422 COBRANCA.ASAAS_RECUSOU com a
 // descrição dele; o resto (rede, 401, 5xx) vira 503 COBRANCA.ASAAS_INDISPONIVEL.
 func (a *Asaas) chamar(ctx context.Context, metodo, caminho string, corpo, r any) error {
@@ -219,7 +236,7 @@ func (a *Asaas) chamar(ctx context.Context, metodo, caminho string, corpo, r any
 			descricoes = append(descricoes, e.Description)
 		}
 		slog.WarnContext(ctx, "asaas recusou", "metodo", metodo, "caminho", caminho, "erros", descricoes)
-		return erros.Novo(erros.RegraDeNegocio, "COBRANCA.ASAAS_RECUSOU",
+		return erros.Novo(erros.RegraDeNegocio, codigoRecusou,
 			strings.TrimSpace("O serviço de pagamentos recusou o pedido. "+strings.Join(descricoes, " ")))
 	case resp.StatusCode >= 300:
 		slog.WarnContext(ctx, "asaas falhou", "metodo", metodo, "caminho", caminho, "status", resp.StatusCode)
