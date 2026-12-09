@@ -81,11 +81,11 @@ type Config struct {
 	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: LEADS), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
-	// Fonte do acumulado dos índices da Gestão de Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
+	// Fonte do acumulado dos índices dos Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
 	// "exemplo" (série fixa, sem rede). A base da API do Banco Central vem de MODUL_CONTRATOS_INDICES_URL.
 	FonteDosIndices string
 	URLDosIndices   string
-	// Gestão de Clientes (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
+	// Comercial (modul.leads do Java): MODUL_LEADS_FONTE ("minha-receita" ou "exemplo"), MODUL_LEADS_FONTE_URL,
 	// MODUL_LEADS_CHAMADAS_POR_MINUTO (teto nosso na fonte) e MODUL_LEADS_COTA_DIARIA (buscas por empresa e dia).
 	FonteDosLeads             string
 	URLDaFonteDosLeads        string
@@ -109,7 +109,7 @@ type Config struct {
 	ChaveDoAsaas        string
 	TokenDoWebhookAsaas string
 
-	// ModulAI Cognitivo (a Lia), com as variáveis do Java (modul.cognitivo).
+	// Lia, com as variáveis do Java (modul.cognitivo).
 	Cognitivo Cognitivo
 }
 

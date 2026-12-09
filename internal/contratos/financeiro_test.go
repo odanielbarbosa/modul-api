@@ -57,14 +57,14 @@ func TestLancarNoFinanceiro(t *testing.T) {
 	}
 	a.regra("CONTRATOS.CONTRATO_ENCERRADO", "O contrato 1 está encerrado.", a.a, "POST", caminho, "")
 
-	// sem a Gestão Financeira: contas zeradas e nada de lançar
+	// sem o Financeiro: contas zeradas e nada de lançar
 	a.licencas.ligar(ModuloFinanceiro, false)
 	rec = a.ok(200, a.a, "GET", caminho, "", nil)
 	if corpo(rec) != `{"quantidade":0,"pendentes":0,"valorPendente":0,"pagas":0,"valorPago":0,"proximoVencimento":null}` {
 		t.Fatalf("sem financeiro: %s", corpo(rec))
 	}
 	outro := a.criar(a.a, `{"tipo":"CLIENTE","titulo":"x","parte":{"nome":"y"},"valor":100,"dataInicio":"2026-12-01"}`)
-	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Gestão Financeira.",
+	a.regra("CONTRATOS.FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Financeiro.",
 		a.a, "POST", "/"+outro.ID+"/lancamentos", "")
 	a.licencas.ligar(ModuloFinanceiro, true)
 

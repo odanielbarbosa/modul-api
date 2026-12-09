@@ -16,7 +16,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
-// A porta internal/financeiro/api (o GestaoFinanceiraApiImpl do Java): o que a Gestão de Contratos usa do
+// A porta internal/financeiro/api (o GestaoFinanceiraApiImpl do Java): o que os Contratos usa do
 // financeiro. As contas de um contrato ficam listadas no item CONTRATOLANC#<contrato> (os ids, em ordem de
 // lançamento), gravado na mesma transação que as contas; cada conta guarda o contratoId.
 

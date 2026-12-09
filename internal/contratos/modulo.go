@@ -1,4 +1,4 @@
-// Package contratos é o módulo Gestão de Contratos (no Java: contratos): contratos da empresa com clientes,
+// Package contratos é o módulo Contratos (no Java: contratos): contratos da empresa com clientes,
 // fornecedores e parceiros — vigência, renovação (à mão e automática), encerramento, reajuste anual com a sugestão
 // do índice acumulado (série do Banco Central), aditivos e o histórico, PDFs anexados, a ligação com a Gestão
 // Financeira (obra e contas das parcelas) e a rotina diária dos avisos de vencimento e de reajuste por e-mail.
@@ -42,7 +42,7 @@ import (
 // Codigo do módulo (licença e acessos).
 const Codigo = "CONTRATOS"
 
-// ModuloFinanceiro é o código da Gestão Financeira: obra e contas do contrato exigem a licença dela.
+// ModuloFinanceiro é o código do Financeiro: obra e contas do contrato exigem a licença dela.
 const ModuloFinanceiro = "GESTAO_FINANCEIRA"
 
 // Acessos do recurso CONTRATOS.
@@ -98,7 +98,7 @@ type Deps struct {
 	Arquivos arquivos.Arquivos
 	Licencas Licencas
 	Usuarios Usuarios
-	// Financeiro é a porta da Gestão Financeira (internal/financeiro/api).
+	// Financeiro é a porta do Financeiro (internal/financeiro/api).
 	Financeiro financeiroapi.Financeiro
 	// Indices é a série dos índices de reajuste; nil = a do Banco Central da Config.
 	Indices SerieDeIndices
@@ -117,7 +117,7 @@ type Config struct {
 	URLDosIndices string
 }
 
-// Modulo Gestão de Contratos.
+// Modulo Contratos.
 type Modulo struct {
 	c          *dynamo.Cliente
 	tabela     string
@@ -226,7 +226,7 @@ func (m *Modulo) agora() time.Time { return m.relogio.Agora() }
 
 func (m *Modulo) hoje() Data { return hojeEm(m.relogio.Agora()) }
 
-// temFinanceiro diz se a empresa tem a Gestão Financeira (e se o main ligou a porta dela).
+// temFinanceiro diz se a empresa tem o Financeiro (e se o main ligou a porta dela).
 func (m *Modulo) temFinanceiro(ctx context.Context, e tenant.EmpresaID) (bool, error) {
 	if m.financeiro == nil {
 		return false, nil
@@ -241,13 +241,13 @@ func (m *Modulo) exigirFinanceiro(ctx context.Context, e tenant.EmpresaID) error
 		return err
 	}
 	if !ok {
-		return regra("FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Gestão Financeira.")
+		return regra("FINANCEIRO_INDISPONIVEL", "Ligar o contrato a obras e contas exige o módulo Financeiro.")
 	}
 	return nil
 }
 
 // obraConferida é o FinanceiroDoContrato.obraConferida do Java: vazia = sem obra (nada a conferir); senão exige a
-// Gestão Financeira e a obra da empresa.
+// Financeiro e a obra da empresa.
 func (m *Modulo) obraConferida(ctx context.Context, e tenant.EmpresaID, obra string) (string, error) {
 	if obra == "" {
 		return "", nil

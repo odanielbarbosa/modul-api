@@ -126,7 +126,7 @@ func (m *Modulo) definirMeuAviso(w http.ResponseWriter, r *http.Request) error {
 // Rotina diária
 
 // EnviarAvisos é a rotina das 7h10: para cada aviso ligado que ainda não saiu hoje, manda as contas pendentes até
-// hoje + a antecedência (atrasadas inclusive) a quem ainda pode ver a Gestão Financeira. Devolve quantos e-mails.
+// hoje + a antecedência (atrasadas inclusive) a quem ainda pode ver o Financeiro. Devolve quantos e-mails.
 func (m *Modulo) EnviarAvisos(ctx context.Context) (int, error) {
 	itens, err := m.doIndice(ctx, 5, pkDasRotinas("AVISOS"), "", 0)
 	if err != nil {
@@ -300,6 +300,6 @@ func (m *Modulo) corpoDoAviso(contas []Lancamento, hoje Data) string {
 	b.WriteString("<p>A pagar: <b>" + aPagar.reais() + "</b> · A receber: <b>" + aReceber.reais() + "</b></p>")
 	b.WriteString(`<p><a href="` + url + `">Abrir as contas</a></p>`)
 	b.WriteString(`<p style="color:#667085;font-size:12px">Você recebe este aviso porque ligou o aviso de ` +
-		"contas a vencer na Gestão Financeira. Para parar, desligue lá em Contas.</p>")
+		"contas a vencer no Financeiro. Para parar, desligue lá em Contas.</p>")
 	return b.String()
 }

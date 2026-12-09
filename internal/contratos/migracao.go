@@ -6,7 +6,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// Cópia do Postgres (cmd/migrar, fase 6): os itens da Gestão de Contratos de uma empresa, com as mesmas chaves e
+// Cópia do Postgres (cmd/migrar, fase 6): os itens dos Contratos de uma empresa, com as mesmas chaves e
 // índices que as rotas gravam (o GSI1 da rotina só para os contratos que entram nela).
 
 // PastaDosArquivos é a pasta dos PDFs no serviço de arquivos (<empresa>/<pasta>/<id>, a mesma do Java).

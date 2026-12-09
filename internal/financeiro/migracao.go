@@ -11,7 +11,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// Cópia do Postgres (cmd/migrar, fase 6): os itens da Gestão Financeira de uma empresa, montados pelas mesmas
+// Cópia do Postgres (cmd/migrar, fase 6): os itens do Financeiro de uma empresa, montados pelas mesmas
 // funções de chave, de índice e de resumo que as rotas usam. Os resumos saem recalculados dos lançamentos (como a
 // conferência noturna), com o valor absoluto: gravar de novo dá o mesmo item.
 

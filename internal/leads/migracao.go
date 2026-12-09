@@ -7,7 +7,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
-// Cópia do Postgres (cmd/migrar): os itens da Gestão de Clientes de uma empresa, com as mesmas chaves que as rotas
+// Cópia do Postgres (cmd/migrar): os itens do Comercial de uma empresa, com as mesmas chaves que as rotas
 // gravam.
 
 // UsoMigrado é uma linha de leads.uso_da_busca: as buscas da empresa num dia (AAAA-MM-DD).

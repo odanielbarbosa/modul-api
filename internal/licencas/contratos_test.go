@@ -22,8 +22,8 @@ func TestCriarContrato(t *testing.T) {
 		t.Fatalf("Location: %s", rec.Header().Get("Location"))
 	}
 	a.exigir(a.chamar("GET", a.licencas(a.empresaA), a.operador, ""), 200, `[
-		{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":"2027-11-30","vigente":true},
-		{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
+		{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":"2027-11-30","vigente":true},
+		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
 	a.exigir(a.chamar("GET", "/cognitivo/acoes", a.membroA, ""), 204, "")
 
 	// Sem fim: licenças sem validade; o contrato novo toma o lugar da licença do mesmo módulo.
@@ -35,8 +35,8 @@ func TestCriarContrato(t *testing.T) {
 		t.Fatalf("contrato sem fim: %s", rec.Body.String())
 	}
 	a.exigir(a.chamar("GET", a.licencas(a.empresaA), a.operador, ""), 200, `[
-		{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":null,"vigente":true},
-		{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
+		{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":null,"vigente":true},
+		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
 
 	// Isolamento: o contrato da A não dá nada à B.
 	a.exigir(a.chamar("GET", a.licencas(a.empresaB), a.operador, ""), 200, `[]`)
@@ -125,7 +125,7 @@ func TestLimparEmpresa(t *testing.T) {
 		`{"empresaId":"`+a.empresaA.String()+`","plano":null,"atribuidoEm":null,"validoAte":null}`)
 	// A B continua com tudo (e o plano continua em uso por ela).
 	a.exigir(a.chamar("GET", a.licencas(a.empresaB), a.operador, ""), 200,
-		`[{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
+		`[{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
 	if n, _ := a.m.s.contarEmpresasDoPlano(ctx, plano.ID); n != 1 {
 		t.Fatalf("empresas no plano: %d", n)
 	}

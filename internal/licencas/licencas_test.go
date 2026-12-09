@@ -179,7 +179,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 	}
 
 	desligar := a.chamar("PUT", "/plataforma/modulos/leads", a.operador, `{"ligado":false}`)
-	a.exigir(desligar, 200, `{"codigo":"LEADS","nome":"Gestão de Clientes",
+	a.exigir(desligar, 200, `{"codigo":"LEADS","nome":"Comercial",
 		"descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
 		"tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":false,"podeDesligar":true,
 		"desligadoEm":"2026-12-07T12:00:00Z"}`)
@@ -226,7 +226,7 @@ func TestModuloDesligadoPorAmbiente(t *testing.T) {
 	a.erro(a.chamar("PUT", "/plataforma/modulos/COGNITIVO", a.operador, `{"ligado":true}`), 409,
 		"CONTRATO_LICENCA.MODULO_DESLIGADO_POR_AMBIENTE")
 	if !strings.Contains(a.chamar("GET", "/plataforma/modulos", a.operador, "").Body.String(),
-		`"codigo":"COGNITIVO","nome":"ModulAI Cognitivo","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":true,"podeDesligar":false,"desligadoEm":null`) {
+		`"codigo":"COGNITIVO","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":true,"podeDesligar":false,"desligadoEm":null`) {
 		t.Fatal("COGNITIVO desligado por ambiente fora da lista")
 	}
 	a.erro(a.chamar("GET", "/cognitivo/status", a.membroA, ""), 404, "COMUM.NAO_ENCONTRADO")
@@ -248,15 +248,15 @@ func TestMeusModulosECatalogo(t *testing.T) {
 	a.exigir(a.chamar("GET", "/modulos", a.membroA, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.",
 		 "licenciavel":false,"disponivel":true,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"COGNITIVO","nome":"ModulAI Cognitivo","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
+		{"codigo":"COGNITIVO","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"CONTRATOS","nome":"Gestão de Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.",
+		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"ESTOQUE","nome":"Gestão de Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
+		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
+		{"codigo":"GESTAO_FINANCEIRA","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
-		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
+		{"codigo":"LEADS","nome":"Comercial","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false}]`)
 
 	// Passou da validade (no fuso de São Paulo): a licença continua ATIVA, mas não está mais disponível.
@@ -274,11 +274,11 @@ func TestMeusModulosECatalogo(t *testing.T) {
 
 	a.exigir(a.chamar("GET", "/modulos/catalogo", a.operador, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.","licenciavel":false},
-		{"codigo":"COGNITIVO","nome":"ModulAI Cognitivo","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
-		{"codigo":"CONTRATOS","nome":"Gestão de Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
-		{"codigo":"ESTOQUE","nome":"Gestão de Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
-		{"codigo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
-		{"codigo":"LEADS","nome":"Gestão de Clientes","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.","licenciavel":true}]`)
+		{"codigo":"COGNITIVO","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
+		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
+		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
+		{"codigo":"GESTAO_FINANCEIRA","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
+		{"codigo":"LEADS","nome":"Comercial","descricao":"Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")
 }
 
@@ -288,20 +288,20 @@ func TestLicencasDaEmpresa(t *testing.T) {
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `[]`)
 
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":" cognitivo ","validade":"2027-06-30"}`), 200,
-		`{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
+		`{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"CONTRATOS"}`), 200,
-		`{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":null,"vigente":true}`)
+		`{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true}`)
 	a.exigir(a.chamar("POST", caminho+"/cognitivo/suspender", a.operador, ""), 200,
-		`{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"SUSPENSA","validade":"2027-06-30","vigente":false}`)
+		`{"modulo":"COGNITIVO","nome":"Lia","status":"SUSPENSA","validade":"2027-06-30","vigente":false}`)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `[
-		{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"SUSPENSA","validade":"2027-06-30","vigente":false},
-		{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
+		{"modulo":"COGNITIVO","nome":"Lia","status":"SUSPENSA","validade":"2027-06-30","vigente":false},
+		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
 	a.exigir(a.chamar("POST", caminho+"/COGNITIVO/reativar", a.operador, ""), 200,
-		`{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
+		`{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
 	// Conceder de novo renova: ATIVA com a validade nova (aqui, sem validade).
 	a.exigir(a.chamar("POST", caminho+"/COGNITIVO/suspender", a.operador, ""), 200, "")
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"COGNITIVO","validade":null}`), 200,
-		`{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":null,"vigente":true}`)
+		`{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":null,"vigente":true}`)
 
 	p := a.erro(a.chamar("POST", caminho+"/LEADS/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
 	if p.Detail != "Licença não encontrada para o módulo LEADS da empresa "+a.empresaA.String()+"." {
@@ -324,7 +324,7 @@ func TestIsolamentoEntreEmpresas(t *testing.T) {
 	a := montar(t)
 	a.exigir(a.chamar("POST", a.licencas(a.empresaA), a.operador, `{"modulo":"COGNITIVO"}`), 200, "")
 
-	if !strings.Contains(a.chamar("GET", "/modulos", a.membroA, "").Body.String(), `"codigo":"COGNITIVO","nome":"ModulAI Cognitivo"`) {
+	if !strings.Contains(a.chamar("GET", "/modulos", a.membroA, "").Body.String(), `"codigo":"COGNITIVO","nome":"Lia"`) {
 		t.Fatal("A sem o COGNITIVO")
 	}
 	b := a.chamar("GET", "/modulos", a.membroB, "").Body.String()
@@ -487,8 +487,8 @@ func TestItensDoCadastro(t *testing.T) {
 		t.Fatal("licenças do trial")
 	}
 	rec := a.chamar("GET", a.licencas(noTrial.UUID()), a.operador, "")
-	a.exigir(rec, 200, `[{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":"2099-01-31","vigente":true},
-		{"modulo":"GESTAO_FINANCEIRA","nome":"Gestão Financeira","status":"ATIVA","validade":"2099-01-31","vigente":true}]`)
+	a.exigir(rec, 200, `[{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":"2099-01-31","vigente":true},
+		{"modulo":"GESTAO_FINANCEIRA","nome":"Financeiro","status":"ATIVA","validade":"2099-01-31","vigente":true}]`)
 
 	vencido := tenant.ParaOperador(uuid.New())
 	gravar(vencido, "2000-01-31")
@@ -553,8 +553,8 @@ func TestItensDaEmpresaNova(t *testing.T) {
 		t.Fatal("licenças dos módulos informados")
 	}
 	rec := a.chamar("GET", a.licencas(informados.UUID()), a.operador, "")
-	a.exigir(rec, 200, `[{"modulo":"COGNITIVO","nome":"ModulAI Cognitivo","status":"ATIVA","validade":null,"vigente":true},
-		{"modulo":"CONTRATOS","nome":"Gestão de Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
+	a.exigir(rec, 200, `[{"modulo":"COGNITIVO","nome":"Lia","status":"ATIVA","validade":null,"vigente":true},
+		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true}]`)
 	if _, err := a.m.ItensDaEmpresaNova(ctx, tenant.ParaOperador(uuid.New()), []string{"EMPRESA"}); err == nil {
 		t.Fatal("módulo de plataforma no contrato")
 	} else if e, ok := erros.Como(err); !ok || e.Codigo != "CONTRATO_LICENCA.MODULO_INVALIDO" {

@@ -42,7 +42,7 @@ func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, 
 	return m.licencas.ItensDoCadastro(ctx, empresa, catalogo.Licenciaveis(), fim)
 }
 
-// UsuariosDaEmpresa lista os usuários da empresa (para os destinatários dos avisos da Gestão de Contratos).
+// UsuariosDaEmpresa lista os usuários da empresa (para os destinatários dos avisos dos Contratos).
 func (m *Modulo) UsuariosDaEmpresa(ctx context.Context, e tenant.EmpresaID) ([]Usuario, error) {
 	return m.usuarios.daEmpresa(ctx, e)
 }

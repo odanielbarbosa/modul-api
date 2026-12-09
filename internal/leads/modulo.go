@@ -1,4 +1,4 @@
-// Package leads é o módulo Gestão de Clientes (antes "Rastreador de Clientes"; no Java: leads, código LEADS):
+// Package leads é o módulo Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS):
 // prospecção. Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
 // (estado e município) e tempo de mercado, guarda as escolhidas como leads e acompanha cada uma num funil (Novo →
 // Contatado → Interessado → Cliente / Descartado), com o próximo contato, o histórico de interações e a exportação em
@@ -12,7 +12,7 @@
 //	SK = USO#<dia>                      quantas buscas a empresa fez na base pública no dia (a cota; TTL de 90 dias)
 //
 // Os leads de uma empresa são poucos (centenas, o front lê até 1.000 no quadro): a lista, o funil e o "para contatar"
-// leem a partição e filtram aqui, como a Gestão de Contratos.
+// leem a partição e filtram aqui, como os Contratos.
 package leads
 
 import (
@@ -103,7 +103,7 @@ type Config struct {
 	EmpresasPorPagina int
 }
 
-// Modulo Gestão de Clientes.
+// Modulo Comercial.
 type Modulo struct {
 	c        *dynamo.Cliente
 	tabela   string

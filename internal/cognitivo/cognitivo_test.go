@@ -306,9 +306,9 @@ func TestSemLicencaPedirUmaAcaoRespondeQueEDaLicencaEApontaATela(t *testing.T) {
 	a.modelo.resposta = RespostaDoModelo{Tipo: "ACAO_DA_LICENCA", Acao: lancar,
 		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "GESTAO_FINANCEIRA.LANCAMENTOS", TokensEntrada: 900, TokensSaida: 20}
 	rec := a.pedir(m.token, "lança uma despesa de 130 para fevereiro")
-	want := `{"acao":null,"valores":{},"faltando":[],"mensagem":"Fazer isso pelo assistente faz parte da licença do ` +
-		`ModulAI Cognitivo. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
-		`Gestão Financeira › Contas.","tipo":"ACAO_DA_LICENCA","tela":{"rotulo":"Gestão Financeira › Contas",` +
+	want := `{"acao":null,"valores":{},"faltando":[],"mensagem":"Fazer isso pelo assistente faz parte da licença da ` +
+		`Lia. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
+		`Financeiro › Contas.","tipo":"ACAO_DA_LICENCA","tela":{"rotulo":"Financeiro › Contas",` +
 		`"caminho":"/gestao-financeira/contas"},"licencaNecessaria":true}`
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("interpretar: %d %s", rec.Code, rec.Body.String())
@@ -386,7 +386,7 @@ func TestACotaDoDiaEMenorSemALicenca(t *testing.T) {
 	a.pedirOK(gratis.token, "b")
 	p := a.erro(422, "COGNITIVO.COTA_ESGOTADA", gratis.token, "POST", "/cognitivo/interpretar", `{"texto":"c"}`)
 	if p.Detail != "A empresa já usou os 2 pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a "+
-		"licença do ModulAI Cognitivo o limite é maior." {
+		"licença da Lia o limite é maior." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 	licenciada := a.membro("CognitivoCotaPaga Ltda", true, "COGNITIVO_VISUALIZAR")
@@ -567,7 +567,7 @@ func TestSemChaveOAssistenteFicaDesligado(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	p := a.erro(422, "COGNITIVO.DESLIGADO", m.token, "POST", "/cognitivo/interpretar", `{"texto":"despesa de 130"}`)
-	if p.Detail != "O ModulAI Cognitivo não está ligado neste ambiente." {
+	if p.Detail != "A Lia não está ligada neste ambiente." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 }
