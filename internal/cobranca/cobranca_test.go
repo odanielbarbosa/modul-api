@@ -111,8 +111,8 @@ func (f *asaasFalso) CriarAssinatura(_ context.Context, a AssinaturaNova) (strin
 	return f.id("sub_"), nil
 }
 
-func (f *asaasFalso) PrimeiraCobranca(_ context.Context, assinatura string) (CobrancaDoAsaas, error) {
-	return CobrancaDoAsaas{ID: "pay_" + assinatura, Link: "https://asaas.test/i/" + assinatura}, nil
+func (f *asaasFalso) PrimeiraCobranca(_ context.Context, assinatura string) (FaturaDoAsaas, error) {
+	return FaturaDoAsaas{ID: "pay_" + assinatura, Link: "https://asaas.test/i/" + assinatura}, nil
 }
 
 func (f *asaasFalso) CriarCheckout(_ context.Context, c CheckoutNovo) (CheckoutCriado, error) {

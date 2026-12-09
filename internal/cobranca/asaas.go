@@ -23,7 +23,7 @@ type Gateway interface {
 	// CriarAssinatura cria a assinatura de Pix ou boleto (billingType UNDEFINED, com Pix Automático opcional).
 	CriarAssinatura(ctx context.Context, a AssinaturaNova) (string, error)
 	// PrimeiraCobranca é a cobrança que a assinatura acabou de gerar (o link da fatura).
-	PrimeiraCobranca(ctx context.Context, assinatura string) (CobrancaDoAsaas, error)
+	PrimeiraCobranca(ctx context.Context, assinatura string) (FaturaDoAsaas, error)
 	// CriarCheckout cria o checkout recorrente de cartão: o Asaas cria a assinatura quando o pagador conclui.
 	CriarCheckout(ctx context.Context, c CheckoutNovo) (CheckoutCriado, error)
 	// BuscarAssinatura devolve a assinatura, com o checkout que a criou (se veio de um).
@@ -62,8 +62,8 @@ type CheckoutCriado struct{ ID, Link string }
 // AssinaturaDoAsaas é o que interessa de uma assinatura do Asaas.
 type AssinaturaDoAsaas struct{ ID, Cliente, Checkout string }
 
-// CobrancaDoAsaas é o que interessa de uma cobrança do Asaas.
-type CobrancaDoAsaas struct {
+// FaturaDoAsaas é o que interessa de uma cobrança do Asaas.
+type FaturaDoAsaas struct {
 	ID, Assinatura, Cliente, Vencimento, Forma, Situacao, Link, Referencia string
 	Valor                                                                  int64
 }
@@ -107,15 +107,15 @@ func (a *Asaas) CriarAssinatura(ctx context.Context, n AssinaturaNova) (string, 
 }
 
 // PrimeiraCobranca é a cobrança de vencimento mais cedo da assinatura.
-func (a *Asaas) PrimeiraCobranca(ctx context.Context, assinatura string) (CobrancaDoAsaas, error) {
+func (a *Asaas) PrimeiraCobranca(ctx context.Context, assinatura string) (FaturaDoAsaas, error) {
 	var r struct {
 		Data []cobrancaJSON `json:"data"`
 	}
 	if err := a.chamar(ctx, http.MethodGet, "/subscriptions/"+url.PathEscape(assinatura)+"/payments", nil, &r); err != nil {
-		return CobrancaDoAsaas{}, err
+		return FaturaDoAsaas{}, err
 	}
 	if len(r.Data) == 0 {
-		return CobrancaDoAsaas{}, erroDoAsaas("A assinatura foi criada, mas o Asaas ainda não gerou a cobrança. " +
+		return FaturaDoAsaas{}, erroDoAsaas("A assinatura foi criada, mas o Asaas ainda não gerou a cobrança. " +
 			"Tente de novo em alguns minutos.")
 	}
 	primeira := r.Data[0]
@@ -198,7 +198,7 @@ func (a *Asaas) chamar(ctx context.Context, metodo, caminho string, corpo, r any
 		slog.WarnContext(ctx, "asaas fora do alcance", "metodo", metodo, "caminho", caminho, "erro", err)
 		return erroDoAsaas("")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return erroDoAsaas("")
@@ -255,8 +255,8 @@ type cobrancaJSON struct {
 	ExternalReference string      `json:"externalReference"`
 }
 
-func (c cobrancaJSON) cobranca() CobrancaDoAsaas {
-	return CobrancaDoAsaas{ID: c.ID, Assinatura: c.Subscription, Cliente: c.Customer, Vencimento: c.DueDate,
+func (c cobrancaJSON) cobranca() FaturaDoAsaas {
+	return FaturaDoAsaas{ID: c.ID, Assinatura: c.Subscription, Cliente: c.Customer, Vencimento: c.DueDate,
 		Forma: c.BillingType, Situacao: c.Status, Link: c.InvoiceURL, Referencia: c.ExternalReference,
 		Valor: centavos(c.Value)}
 }

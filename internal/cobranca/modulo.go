@@ -89,7 +89,7 @@ const (
 	cabecalhoDoToken = "asaas-access-token"
 )
 
-// Rotas: as da empresa do token (MINHA_EMPRESA_*), a do operador (LICENCAS_VISUALIZAR) e o webhook (público, com o
+// Rotas registra as da empresa do token (MINHA_EMPRESA_*), a do operador (LICENCAS_VISUALIZAR) e o webhook (público, com o
 // token do Asaas).
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("GET /cobranca/assinatura", daEmpresa(acessoVer, m.verAssinatura))

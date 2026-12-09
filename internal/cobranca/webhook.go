@@ -111,7 +111,7 @@ func (m *Modulo) vinculoDaAssinatura(ctx context.Context, assinatura, checkout s
 }
 
 // tratarCobranca guarda a cobrança e, no pagamento, renova o plano; no estorno, encerra.
-func (m *Modulo) tratarCobranca(ctx context.Context, evento string, c CobrancaDoAsaas) error {
+func (m *Modulo) tratarCobranca(ctx context.Context, evento string, c FaturaDoAsaas) error {
 	v, conhecida, err := m.vinculoDaAssinatura(ctx, c.Assinatura, "")
 	if err != nil {
 		return err
@@ -162,7 +162,7 @@ func (m *Modulo) tratarCobranca(ctx context.Context, evento string, c CobrancaDo
 
 // pago renova o plano até o fim do período pago mais a tolerância e, no primeiro pagamento de uma assinatura nova,
 // faz dela a vigente (cancelando a anterior no Asaas).
-func (m *Modulo) pago(ctx context.Context, e tenant.EmpresaID, v vinculo, c CobrancaDoAsaas) error {
+func (m *Modulo) pago(ctx context.Context, e tenant.EmpresaID, v vinculo, c FaturaDoAsaas) error {
 	ate, ok := fimDoPeriodo(c.Vencimento, v.Ciclo)
 	if !ok {
 		slog.WarnContext(ctx, "cobrança do asaas sem vencimento", "cobranca", c.ID)
