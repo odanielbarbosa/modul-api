@@ -52,9 +52,9 @@ type AssinaturaNova struct {
 
 // CheckoutNovo é o checkout recorrente de cartão.
 type CheckoutNovo struct {
-	Cliente, Ciclo, Vencimento, Nome, Descricao, Referencia string
-	Valor                                                   int64
-	URLDeSucesso, URLDeCancelamento                         string
+	Ciclo, Vencimento, Nome, Descricao, Referencia string
+	Valor                                          int64
+	URLDeSucesso, URLDeCancelamento                string
 }
 
 // CheckoutCriado é o id e o link do checkout.
@@ -141,14 +141,16 @@ func (a *Asaas) PrimeiraCobranca(ctx context.Context, assinatura string) (Fatura
 	return primeira.cobranca(), nil
 }
 
-// CriarCheckout cria o checkout recorrente de cartão (vale por 60 minutos).
+// CriarCheckout cria o checkout recorrente de cartão (vale por 60 minutos). Vai sem cliente: o Asaas exige do cliente
+// do checkout telefone e endereço completo, que não temos; sem ele, o pagador preenche os dados na tela do Asaas.
+// A assinatura que o checkout cria é ligada à empresa pelo id do checkout (o vínculo).
 func (a *Asaas) CriarCheckout(ctx context.Context, n CheckoutNovo) (CheckoutCriado, error) {
 	nome := []rune(n.Nome)
 	if len(nome) > 30 {
 		nome = nome[:30]
 	}
 	corpo := map[string]any{
-		"customer": n.Cliente, "billingTypes": []string{"CREDIT_CARD"}, "chargeTypes": []string{"RECURRENT"},
+		"billingTypes": []string{"CREDIT_CARD"}, "chargeTypes": []string{"RECURRENT"},
 		"minutesToExpire": 60, "externalReference": n.Referencia,
 		"callback": map[string]any{"successUrl": n.URLDeSucesso, "cancelUrl": n.URLDeCancelamento,
 			"expiredUrl": n.URLDeCancelamento},

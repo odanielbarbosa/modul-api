@@ -89,14 +89,14 @@ func TestClienteDoAsaas(t *testing.T) {
 		t.Fatalf("primeira: %+v %v", c, err)
 	}
 
-	k, err := a.CriarCheckout(ctx, CheckoutNovo{Cliente: "cus_1", Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
+	k, err := a.CriarCheckout(ctx, CheckoutNovo{Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
 		Nome: "Plano com um nome bem comprido demais", Valor: 49900, URLDeSucesso: "s", URLDeCancelamento: "c"})
 	if err != nil || k.ID != "chk-1" || !strings.HasSuffix(k.Link, "/chk-1") {
 		t.Fatalf("checkout: %+v %v", k, err)
 	}
 	b, _ = json.Marshal(corpos[4])
 	if !strings.Contains(string(b), `"chargeTypes":["RECURRENT"]`) || !strings.Contains(string(b), `"billingTypes":["CREDIT_CARD"]`) ||
-		!strings.Contains(string(b), `"name":"Plano com um nome bem comprido"`) || !strings.Contains(string(b), `"cycle":"YEARLY"`) {
+		!strings.Contains(string(b), `"name":"Plano com um nome bem comprido"`) || !strings.Contains(string(b), `"cycle":"YEARLY"`) || strings.Contains(string(b), `"customer"`) {
 		t.Fatalf("corpo do checkout: %s", b)
 	}
 

@@ -373,7 +373,7 @@ func TestAssinaturaCartao(t *testing.T) {
 	if r.Pendente == nil || valor(r.Pendente.Link) != "https://asaas.test/c/chk_2" || r.Pendente.Valor.String() != "999.00" {
 		t.Fatalf("checkout: %+v", r.Pendente)
 	}
-	if c := a.asaas.checkouts[0]; c.Cliente != "cus_1" || c.Ciclo != "YEARLY" || c.Valor != 99900 ||
+	if c := a.asaas.checkouts[0]; c.Ciclo != "YEARLY" || c.Valor != 99900 ||
 		c.URLDeSucesso != "https://app.test/assinatura?pagamento=concluido" || c.URLDeCancelamento != "https://app.test/assinatura" {
 		t.Fatalf("checkout pedido: %+v", c)
 	}
