@@ -1,0 +1,565 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/atividade/acessos" : {
+      "get" : {
+        "operationId" : "consultar_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "dias",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AtividadeAcessosResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "atividade-acessos-controller" ]
+      }
+    },
+    "/atividade/auditoria" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "usuarioId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "entidade",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "acao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "de",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ate",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: quando.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "quando,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaAtividadeMudancaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "atividade-auditoria-controller" ]
+      }
+    },
+    "/atividade/auditoria/{id}" : {
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AtividadeMudancaDetalheResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "atividade-auditoria-controller" ]
+      }
+    },
+    "/atividade/erros" : {
+      "get" : {
+        "operationId" : "consultar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "dias",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AtividadeErroDoDiaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "atividade-erros-controller" ]
+      }
+    },
+    "/atividade/uso-e-plano" : {
+      "get" : {
+        "operationId" : "consultar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AtividadeUsoEPlanoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "atividade-uso-e-plano-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "AtividadeAcessosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "loginsFalhos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtividadeLoginFalhoResponse"
+            }
+          },
+          "totalDeLoginsFalhos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usuarios" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtividadeUltimoAcessoResponse"
+            }
+          }
+        }
+      },
+      "AtividadeErroDoDiaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dia" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "nomeDoModulo" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AtividadeLicencaDaEmpresa" : {
+        "type" : "object",
+        "properties" : {
+          "avulsa" : {
+            "type" : "boolean"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vigente" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AtividadeLoginFalhoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "hora" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ip" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "AtividadeModuloLiberado" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "doPlano" : {
+            "type" : "boolean"
+          },
+          "licencaVigente" : {
+            "type" : "boolean"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "validadeDaLicenca" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "AtividadeMudancaDetalheResponse" : {
+        "type" : "object",
+        "properties" : {
+          "acao" : {
+            "type" : "string"
+          },
+          "alteracoes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : { }
+            }
+          },
+          "entidade" : {
+            "type" : "string"
+          },
+          "entidadeId" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "quando" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "quem" : {
+            "$ref" : "#/components/schemas/AtividadeQuemFezResponse"
+          },
+          "requestId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AtividadeMudancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "acao" : {
+            "type" : "string"
+          },
+          "camposAlterados" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "entidade" : {
+            "type" : "string"
+          },
+          "entidadeId" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "quando" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "quem" : {
+            "$ref" : "#/components/schemas/AtividadeQuemFezResponse"
+          },
+          "requestId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AtividadePlanoDaEmpresa" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        }
+      },
+      "AtividadeQuemFezResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "operador" : {
+            "type" : "boolean"
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "AtividadeUltimoAcessoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativo" : {
+            "type" : "boolean"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "ultimoAcessoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "AtividadeUsoEPlanoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "licencas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtividadeLicencaDaEmpresa"
+            }
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtividadeModuloLiberado"
+            }
+          },
+          "plano" : {
+            "$ref" : "#/components/schemas/AtividadePlanoDaEmpresa"
+          },
+          "usuariosAtivos" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PaginaAtividadeMudancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AtividadeMudancaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

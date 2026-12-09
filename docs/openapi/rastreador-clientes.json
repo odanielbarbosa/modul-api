@@ -1,0 +1,853 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/rastreador-clientes/busca" : {
+      "get" : {
+        "operationId" : "buscar_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "municipio",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cnae",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cursor",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "tempoDeMercado",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsBuscaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-busca-controller" ]
+      }
+    },
+    "/rastreador-clientes/catalogo/cnaes" : {
+      "get" : {
+        "operationId" : "cnaes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LeadsCnae"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-busca-controller" ]
+      }
+    },
+    "/rastreador-clientes/catalogo/municipios" : {
+      "get" : {
+        "operationId" : "municipios",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/LeadsMunicipio"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-busca-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "etapa",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "proximoContatoAte",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: razaoSocial, criadoEm, proximoContato, etapa.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "criadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaLeadsLeadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      },
+      "post" : {
+        "operationId" : "adicionar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LeadsAdicionarLeadCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas/exportar" : {
+      "get" : {
+        "operationId" : "exportar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "etapa",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "proximoContatoAte",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "text/csv" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "o arquivo leads-AAAA-MM-DD.csv"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas/para-contatar" : {
+      "get" : {
+        "operationId" : "paraContatar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsParaContatarResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas/{id}" : {
+      "delete" : {
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      },
+      "put" : {
+        "operationId" : "acompanhar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LeadsAcompanharLeadCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsLeadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-lead-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas/{id}/interacoes" : {
+      "get" : {
+        "operationId" : "listar_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: dataHora.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "dataHora,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaLeadsInteracaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-interacao-controller" ]
+      },
+      "post" : {
+        "operationId" : "registrar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LeadsRegistrarInteracaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LeadsInteracaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-interacao-controller" ]
+      }
+    },
+    "/rastreador-clientes/empresas/{id}/interacoes/{interacaoId}" : {
+      "delete" : {
+        "operationId" : "excluir_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "interacaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-interacao-controller" ]
+      }
+    },
+    "/rastreador-clientes/funil" : {
+      "get" : {
+        "operationId" : "funil",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "integer",
+                    "format" : "int64"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "leads-busca-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "LeadsAcompanharLeadCommand" : {
+        "type" : "object",
+        "properties" : {
+          "anotacoes" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "etapa" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "instagram" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "whatsapp" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "etapa" ]
+      },
+      "LeadsAdicionarLeadCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cnpj" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "cnpj" ]
+      },
+      "LeadsBuscaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeadsEmpresaEncontradaResponse"
+            }
+          },
+          "proximoCursor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsCnae" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsEmpresaEncontradaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresa" : {
+            "$ref" : "#/components/schemas/LeadsEmpresaResponse"
+          },
+          "leadId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "LeadsEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "cnae" : {
+            "type" : "string"
+          },
+          "cnaeDescricao" : {
+            "type" : "string"
+          },
+          "cnpj" : {
+            "type" : "string"
+          },
+          "dataAbertura" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "municipio" : {
+            "type" : "string"
+          },
+          "municipioIbge" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nomeFantasia" : {
+            "type" : "string"
+          },
+          "porte" : {
+            "type" : "string"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsInteracaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "autorId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "autorNome" : {
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "dataHora" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "leadId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsLeadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "anotacoes" : {
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/LeadsEmpresaResponse"
+          },
+          "etapa" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "instagram" : {
+            "type" : "string"
+          },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "whatsapp" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsMunicipio" : {
+        "type" : "object",
+        "properties" : {
+          "ibge" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        }
+      },
+      "LeadsParaContatarResponse" : {
+        "type" : "object",
+        "properties" : {
+          "atrasados" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "hoje" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "LeadsRegistrarInteracaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "dataHora" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "etapa" : {
+            "type" : "string"
+          },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "texto" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "texto", "tipo" ]
+      },
+      "PaginaLeadsInteracaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeadsInteracaoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaLeadsLeadResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LeadsLeadResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

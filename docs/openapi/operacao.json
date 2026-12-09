@@ -1,0 +1,2781 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/operacao/alertas" : {
+      "get" : {
+        "operationId" : "consultarAlertas",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoAlertasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Regras de alerta, resumo diário e destinatários",
+        "tags" : [ "operacao-alerta-controller" ]
+      },
+      "put" : {
+        "operationId" : "alterarAlertas",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoAlterarAlertasCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoAlertasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Altera regras, resumo diário e destinatários (409 se a versão mudou)",
+        "tags" : [ "operacao-alerta-controller" ]
+      }
+    },
+    "/operacao/alertas/disparos" : {
+      "get" : {
+        "operationId" : "listarDisparos",
+        "parameters" : [ {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: disparadoEm, tipo.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "disparadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoDisparoDeAlertaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Histórico dos e-mails de alerta disparados",
+        "tags" : [ "operacao-alerta-controller" ]
+      }
+    },
+    "/operacao/alertas/teste" : {
+      "post" : {
+        "operationId" : "enviarAlertaDeTeste",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoAlertaDeTesteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Envia um e-mail de teste para os destinatários efetivos",
+        "tags" : [ "operacao-alerta-controller" ]
+      }
+    },
+    "/operacao/assistente" : {
+      "get" : {
+        "operationId" : "consultarAssistente",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "dias",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoGastoDoAssistenteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Gasto do ModulAI Cognitivo (pedidos, tokens e custo estimado) por empresa e por dia",
+        "tags" : [ "operacao-assistente-controller" ]
+      }
+    },
+    "/operacao/backups" : {
+      "get" : {
+        "operationId" : "listarBackups",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "tipo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: fim, inicio, tamanhoBytes, situacao.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "fim,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoBackupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Histórico de backups (tipo=restore: os testes semanais de restore)",
+        "tags" : [ "operacao-backup-controller" ]
+      },
+      "post" : {
+        "operationId" : "registrar",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoRegistrarBackupCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Resumo de uma execução do backup (chamado pelo backup.sh com Authorization: Bearer <BACKUP_NOTIFICAR_TOKEN>)",
+        "tags" : [ "operacao-backup-controller" ]
+      }
+    },
+    "/operacao/consultas-lentas" : {
+      "get" : {
+        "operationId" : "consultasLentas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "limite",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "20",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoConsultasLentasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Consultas que mais somam tempo no banco (pg_stat_statements); disponivel=false sem a extensão",
+        "tags" : [ "operacao-desempenho-controller" ]
+      }
+    },
+    "/operacao/csp" : {
+      "post" : {
+        "operationId" : "registrarRelatorioCsp",
+        "requestBody" : {
+          "content" : {
+            "*/*" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Relatório de violação da CSP (navegador, público)",
+        "tags" : [ "operacao-csp-controller" ]
+      }
+    },
+    "/operacao/deploys" : {
+      "get" : {
+        "operationId" : "listarDeploys",
+        "parameters" : [ {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: iniciadoEm, versao.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "iniciadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoDeployResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Histórico de deploys (versão, SHA, hora do build e da subida)",
+        "tags" : [ "operacao-deploy-controller" ]
+      }
+    },
+    "/operacao/desempenho" : {
+      "get" : {
+        "operationId" : "desempenho",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "periodo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "24h",
+            "enum" : [ "1h", "24h", "7d", "30d" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoDesempenhoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Volume, % de 5xx e p95 por módulo no período, e os endpoints mais lentos",
+        "tags" : [ "operacao-desempenho-controller" ]
+      }
+    },
+    "/operacao/emails" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: criadoEm, proximaTentativaEm, finalizadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "criadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoEmailNaFilaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fila de e-mails: pendentes, enviados e falhas (situacao=PENDENTE|ENVIADO|FALHOU)",
+        "tags" : [ "operacao-email-controller" ]
+      }
+    },
+    "/operacao/emails/{id}/reenviar" : {
+      "post" : {
+        "operationId" : "reenviar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Põe um e-mail que desistiu (FALHOU) de volta na fila",
+        "tags" : [ "operacao-email-controller" ]
+      }
+    },
+    "/operacao/empresas" : {
+      "get" : {
+        "operationId" : "listarEmpresas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ATIVA", "INATIVA" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: razaoSocial, situacao, criadaEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "razaoSocial,asc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoUsoDaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Empresas com situação, usuários, módulos licenciados e último acesso",
+        "tags" : [ "operacao-uso-das-empresas-controller" ]
+      }
+    },
+    "/operacao/empresas/{empresaId}/lia" : {
+      "get" : {
+        "operationId" : "consultarLia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoLiaDaEmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Saldo de pedidos da Lia da empresa (franquia do mês e pacotes extras)",
+        "tags" : [ "operacao-lia-da-empresa-controller" ]
+      }
+    },
+    "/operacao/empresas/{empresaId}/lia/pacotes" : {
+      "post" : {
+        "operationId" : "lancarPacote",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoLancarPacoteDaLiaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoPacoteResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Lança um pacote extra de pedidos da Lia (venda ou cortesia)",
+        "tags" : [ "operacao-lia-da-empresa-controller" ]
+      }
+    },
+    "/operacao/erros" : {
+      "get" : {
+        "operationId" : "listarErros",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ABERTO", "RESOLVIDO", "IGNORADO" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "origem",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "BACKEND", "FRONT" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: ultimaVez, primeiraVez, ocorrencias, empresasAfetadas.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ultimaVez,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoErroResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Grupos de erro, filtrados por status, origem e busca (tipo, mensagem, rota ou fingerprint)",
+        "tags" : [ "operacao-erro-controller" ]
+      }
+    },
+    "/operacao/erros/{id}" : {
+      "get" : {
+        "operationId" : "buscarErro",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoErroDetalheResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Grupo de erro com stack, versões e empresas afetadas",
+        "tags" : [ "operacao-erro-controller" ]
+      }
+    },
+    "/operacao/erros/{id}/status" : {
+      "put" : {
+        "operationId" : "alterarStatusDoErro",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoAlterarStatusDoErroCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoErroDetalheResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Resolve (guarda a versão), ignora ou reabre um grupo de erro",
+        "tags" : [ "operacao-erro-controller" ]
+      }
+    },
+    "/operacao/eventos" : {
+      "get" : {
+        "operationId" : "listarEntregas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: criadoEm, proximaTentativaEm, finalizadoEm.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "criadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoEntregaDeEventoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Fila de eventos duráveis: entregas pendentes, processadas e falhas (situacao=PENDENTE|PROCESSADO|FALHOU)",
+        "tags" : [ "operacao-evento-controller" ]
+      }
+    },
+    "/operacao/eventos/{id}/reprocessar" : {
+      "post" : {
+        "operationId" : "reprocessarEntrega",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Põe uma entrega de evento que desistiu (FALHOU) de volta na fila",
+        "tags" : [ "operacao-evento-controller" ]
+      }
+    },
+    "/operacao/exclusoes-de-empresas" : {
+      "get" : {
+        "operationId" : "listarExclusoes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OperacaoExclusaoDeEmpresaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Exclusões de empresa em andamento: etapa atual e linhas já apagadas",
+        "tags" : [ "operacao-exclusao-de-empresa-controller" ]
+      }
+    },
+    "/operacao/logs" : {
+      "get" : {
+        "operationId" : "listarLogs",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "periodo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "1h", "24h", "7d" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "nivel",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "INFO", "WARN", "ERROR" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "modulo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "empresaId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "traceId",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: instante.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "instante,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOperacaoLogResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Logs da aplicação, mais novos primeiro, filtrados por período, nível mínimo, módulo, empresa, texto (mensagem ou logger) e trace ID (inteiro ou o começo)",
+        "tags" : [ "operacao-log-controller" ]
+      }
+    },
+    "/operacao/logs/trace/{traceId}" : {
+      "get" : {
+        "operationId" : "buscarTrace",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "traceId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoTraceResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Todas as linhas de um trace (request, e-mails e eventos que ele gerou), do começo ao fim; aceita o trace ID inteiro ou o começo dele (ex.: o código de 8 caracteres do aviso de erro)",
+        "tags" : [ "operacao-log-controller" ]
+      }
+    },
+    "/operacao/seguranca" : {
+      "get" : {
+        "operationId" : "seguranca",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "periodo",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "24h",
+            "enum" : [ "1h", "24h", "7d", "30d" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoSegurancaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Eventos de segurança por tipo ao longo do período e os IPs, e-mails e rotas mais frequentes",
+        "tags" : [ "operacao-seguranca-controller" ]
+      }
+    },
+    "/operacao/tarefas" : {
+      "get" : {
+        "operationId" : "listarTarefas",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OperacaoTarefaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Tarefas em segundo plano: última execução de cada uma desde a subida (em memória)",
+        "tags" : [ "operacao-tarefa-controller" ]
+      }
+    },
+    "/operacao/visao-geral" : {
+      "get" : {
+        "operationId" : "visaoGeral",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoVisaoGeralResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Saúde agora, versão no ar, último deploy e backup, uptime, erros abertos e a última hora",
+        "tags" : [ "operacao-visao-geral-controller" ]
+      }
+    },
+    "/operacao/web-vitals" : {
+      "get" : {
+        "operationId" : "consultarWebVitals",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "periodo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoWebVitalsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Web Vitals por rota e versão do front (p75)",
+        "tags" : [ "operacao-web-vitals-controller" ]
+      },
+      "post" : {
+        "operationId" : "registrarWebVitals",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoWebVitalsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Registrar Web Vitals do navegador (público, amostrado)",
+        "tags" : [ "operacao-web-vitals-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "OperacaoAlertaDeTesteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "destinatarios" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "disparadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoAlertasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "destinatarios" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "destinatariosEfetivos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "emailConfigurado" : {
+            "type" : "boolean"
+          },
+          "regras" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoRegraConfigurada"
+            }
+          },
+          "resumoDiarioHora" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "resumoDiarioLigado" : {
+            "type" : "boolean"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoAlterarAlertasCommand" : {
+        "type" : "object",
+        "properties" : {
+          "destinatarios" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "email",
+              "minLength" : 1
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "regras" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoAlterarRegraDeAlerta"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "resumoDiarioHora" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 23,
+            "minimum" : 0
+          },
+          "resumoDiarioLigado" : {
+            "type" : "boolean"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "destinatarios", "regras", "resumoDiarioHora", "resumoDiarioLigado", "versao" ]
+      },
+      "OperacaoAlterarRegraDeAlerta" : {
+        "type" : "object",
+        "properties" : {
+          "intervaloMinutos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1440,
+            "minimum" : 1
+          },
+          "ligada" : {
+            "type" : "boolean"
+          },
+          "limite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minimoDeRequisicoes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "regra" : {
+            "type" : "string",
+            "enum" : [ "ERRO_NOVO", "TAXA_DE_ERRO", "BACKUP_ATRASADO", "DISCO", "SAUDE_DOWN" ],
+            "minLength" : 1
+          }
+        },
+        "required" : [ "intervaloMinutos", "ligada", "regra" ]
+      },
+      "OperacaoAlterarStatusDoErroCommand" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ABERTO", "RESOLVIDO", "IGNORADO" ],
+            "minLength" : 1
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "OperacaoAmostra" : {
+        "type" : "object",
+        "properties" : {
+          "metrica" : {
+            "type" : "string",
+            "maxLength" : 10,
+            "minLength" : 0
+          },
+          "rota" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "valor" : {
+            "type" : "number",
+            "format" : "double",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "metrica", "rota", "valor" ]
+      },
+      "OperacaoBackupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "arquivo" : {
+            "type" : "string"
+          },
+          "destino" : {
+            "type" : "string"
+          },
+          "duracaoSegundos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "host" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "recebidoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "OK", "FALHA" ]
+          },
+          "tamanhoBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "BACKUP", "RESTORE" ]
+          }
+        }
+      },
+      "OperacaoConsultaLenta" : {
+        "type" : "object",
+        "properties" : {
+          "chamadas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "consulta" : {
+            "type" : "string"
+          },
+          "linhas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mediaMs" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "totalMs" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "OperacaoConsultasLentasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "consultas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoConsultaLenta"
+            }
+          },
+          "disponivel" : {
+            "type" : "boolean"
+          },
+          "motivo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoConsumoDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "consumo" : {
+            "$ref" : "#/components/schemas/OperacaoConsumoResponse"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoConsumoDoDiaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "consumo" : {
+            "$ref" : "#/components/schemas/OperacaoConsumoResponse"
+          },
+          "dia" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "OperacaoConsumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "custoBrl" : {
+            "type" : "number"
+          },
+          "custoUsd" : {
+            "type" : "number"
+          },
+          "pedidos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tokensEntrada" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tokensSaida" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoContagemDeSeguranca" : {
+        "type" : "object",
+        "properties" : {
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoDeployResponse" : {
+        "type" : "object",
+        "properties" : {
+          "construidoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "iniciadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "sha" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoDesempenhoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "endpointsMaisLentos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoEndpointLento"
+            }
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "granularidade" : {
+            "type" : "string",
+            "enum" : [ "MINUTO", "HORA", "DIA" ]
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoSerieDoModulo"
+            }
+          },
+          "periodo" : {
+            "type" : "string"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/OperacaoRequisicoesResponse"
+          }
+        }
+      },
+      "OperacaoDisparoDeAlertaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assunto" : {
+            "type" : "string"
+          },
+          "destinatarios" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detalhe" : {
+            "type" : "string"
+          },
+          "disparadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "ERRO_NOVO", "TAXA_DE_ERRO", "BACKUP_ATRASADO", "DISCO", "SAUDE_DOWN", "RESUMO_DIARIO", "TESTE" ]
+          }
+        }
+      },
+      "OperacaoEmailNaFilaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assunto" : {
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "finalizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "paraMascarado" : {
+            "type" : "string"
+          },
+          "proximaTentativaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "tentativas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ultimoErro" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoEmpresaAfetada" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoEndpointLento" : {
+        "type" : "object",
+        "properties" : {
+          "erros5xxPercentual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "maximoMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mediaMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "metodo" : {
+            "type" : "string"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "p95Ms" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requisicoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rota" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoEntregaDeEventoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "eventoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "finalizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "ouvinte" : {
+            "type" : "string"
+          },
+          "proximaTentativaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "situacao" : {
+            "type" : "string"
+          },
+          "tentativas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "ultimoErro" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoErroDetalheResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoEmpresaAfetada"
+            }
+          },
+          "empresasAfetadas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fingerprint" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "novoDesde" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ocorrencias" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "BACKEND", "FRONT" ]
+          },
+          "primeiraVez" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resolvidoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resolvidoNaVersao" : {
+            "type" : "string"
+          },
+          "rota" : {
+            "type" : "string"
+          },
+          "stack" : {
+            "type" : "string"
+          },
+          "stackOriginal" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ABERTO", "RESOLVIDO", "IGNORADO" ]
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "ultimaVez" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ultimoRequestId" : {
+            "type" : "string"
+          },
+          "versoes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "OperacaoErroResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresasAfetadas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "ocorrencias" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "BACKEND", "FRONT" ]
+          },
+          "primeiraVez" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "rota" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ABERTO", "RESOLVIDO", "IGNORADO" ]
+          },
+          "tipo" : {
+            "type" : "string"
+          },
+          "ultimaVersao" : {
+            "type" : "string"
+          },
+          "ultimaVez" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoExclusaoDeEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "etapa" : {
+            "type" : "string"
+          },
+          "linhasApagadas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "solicitadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoFilaDeEmailsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "enviadosUltimas24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "falhas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "falhasUltimas24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pendenteMaisAntigoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pendentes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ultimaFalhaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoFilaDeEventosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "falhas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "falhasUltimas24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pendenteMaisAntigoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "pendentes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "processadosUltimas24h" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ultimaFalhaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoGastoDoAssistenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "cotacaoDolar" : {
+            "type" : "number"
+          },
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "entradaPorMilhaoUsd" : {
+            "type" : "number"
+          },
+          "modelo" : {
+            "type" : "string"
+          },
+          "porDia" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoConsumoDoDiaResponse"
+            }
+          },
+          "porEmpresa" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoConsumoDaEmpresaResponse"
+            }
+          },
+          "saidaPorMilhaoUsd" : {
+            "type" : "number"
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/OperacaoConsumoResponse"
+          }
+        }
+      },
+      "OperacaoLancarPacoteDaLiaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cortesia" : {
+            "type" : "boolean"
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100000,
+            "minimum" : 1
+          },
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "quantidade" ]
+      },
+      "OperacaoLiaDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "disponivel" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "emPacotes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "franquiaDoMes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pacotes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoPacoteResponse"
+            }
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "renovaEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "restanteDoMes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "usadosDoMes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "OperacaoLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "instante" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "logger" : {
+            "type" : "string"
+          },
+          "mensagem" : {
+            "type" : "string"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "nivel" : {
+            "type" : "string",
+            "enum" : [ "INFO", "WARN", "ERROR" ]
+          },
+          "stack" : {
+            "type" : "string"
+          },
+          "thread" : {
+            "type" : "string"
+          },
+          "traceId" : {
+            "type" : "string"
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "OperacaoMetrica" : {
+        "type" : "object",
+        "properties" : {
+          "amostras" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "avaliacao" : {
+            "type" : "string"
+          },
+          "metrica" : {
+            "type" : "string",
+            "enum" : [ "LCP", "INP", "CLS", "TTFB", "FCP" ]
+          },
+          "p75" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoPacoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cortesia" : {
+            "type" : "boolean"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "restante" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "vencido" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OperacaoPontoDeDesempenho" : {
+        "type" : "object",
+        "properties" : {
+          "erros5xx" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "erros5xxPercentual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "mediaMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "p95Ms" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requisicoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoPontoDeSeguranca" : {
+        "type" : "object",
+        "properties" : {
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "LOGIN_FALHO", "NAO_AUTENTICADO", "ACESSO_NEGADO", "LIMITE_EXCEDIDO" ]
+          }
+        }
+      },
+      "OperacaoRegistrarBackupCommand" : {
+        "type" : "object",
+        "properties" : {
+          "arquivo" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "destino" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "host" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "maxLength" : 10,
+            "minLength" : 0
+          },
+          "tamanho_bytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 0
+          },
+          "tipo" : {
+            "type" : "string",
+            "maxLength" : 10,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "fim", "inicio", "status", "tamanho_bytes" ]
+      },
+      "OperacaoRegraConfigurada" : {
+        "type" : "object",
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "intervaloMinutos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ligada" : {
+            "type" : "boolean"
+          },
+          "limite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limiteMaximo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limiteMinimo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minimoDeRequisicoes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "regra" : {
+            "type" : "string",
+            "enum" : [ "ERRO_NOVO", "TAXA_DE_ERRO", "BACKUP_ATRASADO", "DISCO", "SAUDE_DOWN" ]
+          },
+          "ultimoDisparoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "unidade" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoRequisicoesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "erros4xx" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "erros503" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "erros503Percentual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "erros5xx" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "erros5xxPercentual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "maximoMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "mediaMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "p95Ms" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requisicoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoRota" : {
+        "type" : "object",
+        "properties" : {
+          "amostras" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "metricas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoMetrica"
+            }
+          },
+          "rota" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoSaudeAtual" : {
+        "type" : "object",
+        "properties" : {
+          "app" : {
+            "type" : "string"
+          },
+          "banco" : {
+            "type" : "string"
+          },
+          "disco" : {
+            "type" : "string"
+          },
+          "discoLivreBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "discoTotalBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "discoUsadoPercentual" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "emailConfigurado" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OperacaoSegurancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "emails" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoContagemDeSeguranca"
+            }
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "granularidade" : {
+            "type" : "string",
+            "enum" : [ "MINUTO", "HORA", "DIA" ]
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ips" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoContagemDeSeguranca"
+            }
+          },
+          "periodo" : {
+            "type" : "string"
+          },
+          "rotas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoContagemDeSeguranca"
+            }
+          },
+          "serie" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoPontoDeSeguranca"
+            }
+          },
+          "totaisPorTipo" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoContagemDeSeguranca"
+            }
+          }
+        }
+      },
+      "OperacaoSerieDoModulo" : {
+        "type" : "object",
+        "properties" : {
+          "modulo" : {
+            "type" : "string"
+          },
+          "pontos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoPontoDeDesempenho"
+            }
+          },
+          "total" : {
+            "$ref" : "#/components/schemas/OperacaoRequisicoesResponse"
+          }
+        }
+      },
+      "OperacaoSituacaoDosBackups" : {
+        "type" : "object",
+        "properties" : {
+          "atrasado" : {
+            "type" : "boolean"
+          },
+          "horasDesdeOSucesso" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ligados" : {
+            "type" : "boolean"
+          },
+          "limiteHoras" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "restoreAtrasado" : {
+            "type" : "boolean"
+          },
+          "ultimo" : {
+            "$ref" : "#/components/schemas/OperacaoBackupResponse"
+          },
+          "ultimoRestore" : {
+            "$ref" : "#/components/schemas/OperacaoBackupResponse"
+          },
+          "ultimoRestoreSucessoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ultimoSucessoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoTarefaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "detalhe" : {
+            "type" : "string"
+          },
+          "duracaoMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "falhas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "itens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "sucesso" : {
+            "type" : "boolean"
+          },
+          "ultimaExecucaoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "ultimoSucessoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "OperacaoTraceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "informado" : {
+            "type" : "string"
+          },
+          "linhas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoLogResponse"
+            }
+          },
+          "traceIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "truncado" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "OperacaoUptime" : {
+        "type" : "object",
+        "properties" : {
+          "ultimas24h" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ultimos30d" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "OperacaoUsoDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulosLicenciados" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "semAdministrador" : {
+            "type" : "boolean"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ATIVA", "INATIVA" ]
+          },
+          "ultimoAcessoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "usuarios" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usuariosAtivos" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperacaoVersaoNoAr" : {
+        "type" : "object",
+        "properties" : {
+          "sha" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OperacaoVisaoGeralResponse" : {
+        "type" : "object",
+        "properties" : {
+          "backups" : {
+            "$ref" : "#/components/schemas/OperacaoSituacaoDosBackups"
+          },
+          "emails" : {
+            "$ref" : "#/components/schemas/OperacaoFilaDeEmailsResponse"
+          },
+          "errosAbertos" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eventos" : {
+            "$ref" : "#/components/schemas/OperacaoFilaDeEventosResponse"
+          },
+          "geradaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "saude" : {
+            "$ref" : "#/components/schemas/OperacaoSaudeAtual"
+          },
+          "ultimaHora" : {
+            "$ref" : "#/components/schemas/OperacaoRequisicoesResponse"
+          },
+          "ultimoDeploy" : {
+            "$ref" : "#/components/schemas/OperacaoDeployResponse"
+          },
+          "uptime" : {
+            "$ref" : "#/components/schemas/OperacaoUptime"
+          },
+          "versaoNoAr" : {
+            "$ref" : "#/components/schemas/OperacaoVersaoNoAr"
+          }
+        }
+      },
+      "OperacaoWebVitalsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "amostras" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoAmostra"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "versao" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "amostras" ]
+      },
+      "OperacaoWebVitalsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "periodo" : {
+            "type" : "string"
+          },
+          "rotas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoRota"
+            }
+          }
+        }
+      },
+      "PaginaOperacaoBackupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoBackupResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoDeployResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoDeployResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoDisparoDeAlertaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoDisparoDeAlertaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoEmailNaFilaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoEmailNaFilaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoEntregaDeEventoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoEntregaDeEventoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoErroResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoErroResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoLogResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaOperacaoUsoDaEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoUsoDaEmpresaResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}
