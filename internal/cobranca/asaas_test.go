@@ -48,6 +48,11 @@ func TestClienteDoAsaas(t *testing.T) {
 				`{"id":"pay_1","subscription":"sub_1","customer":"cus_1","dueDate":"2026-12-07","value":49.9,` +
 				`"billingType":"UNDEFINED","status":"PENDING","invoiceUrl":"https://sandbox.asaas.com/i/1"}]}`))
 		case "POST /v3/checkouts":
+			if d, ok := corpo["customerData"].(map[string]any); ok && d["name"] == "Recusa" {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = w.Write([]byte(`{"errors":[{"code":"invalid_customerData","description":"Dados inválidos."}]}`))
+				return
+			}
 			_, _ = w.Write([]byte(`{"id":"chk-1","link":"https://sandbox.asaas.com/checkoutSession/show/chk-1"}`))
 		case "GET /v3/subscriptions/sub_1":
 			_, _ = w.Write([]byte(`{"id":"sub_1","customer":"cus_1","checkoutSession":"chk-1"}`))
@@ -89,15 +94,26 @@ func TestClienteDoAsaas(t *testing.T) {
 		t.Fatalf("primeira: %+v %v", c, err)
 	}
 
-	k, err := a.CriarCheckout(ctx, CheckoutNovo{Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
+	k, err := a.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: "Beta Ltda", CpfCnpj: "11222333000181"}, Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
 		Nome: "Plano com um nome bem comprido demais", Valor: 49900, URLDeSucesso: "s", URLDeCancelamento: "c"})
 	if err != nil || k.ID != "chk-1" || !strings.HasSuffix(k.Link, "/chk-1") {
 		t.Fatalf("checkout: %+v %v", k, err)
 	}
 	b, _ = json.Marshal(corpos[4])
 	if !strings.Contains(string(b), `"chargeTypes":["RECURRENT"]`) || !strings.Contains(string(b), `"billingTypes":["CREDIT_CARD"]`) ||
-		!strings.Contains(string(b), `"name":"Plano com um nome bem comprido"`) || !strings.Contains(string(b), `"cycle":"YEARLY"`) || strings.Contains(string(b), `"customer"`) {
+		!strings.Contains(string(b), `"name":"Plano com um nome bem comprido"`) || !strings.Contains(string(b), `"cycle":"YEARLY"`) || strings.Contains(string(b), `"customer"`) ||
+		!strings.Contains(string(b), `"customerData":{"cpfCnpj":"11222333000181","name":"Beta Ltda"}`) {
 		t.Fatalf("corpo do checkout: %s", b)
+	}
+
+	// customerData recusado: cria sem ele
+	n0 := len(pedidos)
+	if k, err := a.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: "Recusa"}, Ciclo: cicloMensalDoAsaas,
+		Vencimento: "2026-12-07", Nome: "P", Valor: 500}); err != nil || k.ID != "chk-1" || len(pedidos)-n0 != 2 {
+		t.Fatalf("checkout sem customerData: %+v %v %v", k, err, pedidos[n0:])
+	}
+	if _, tem := corpos[len(corpos)-1]["customerData"]; tem {
+		t.Fatal("a segunda tentativa levou o customerData")
 	}
 
 	if s, err := a.BuscarAssinatura(ctx, "sub_1"); err != nil || s.Checkout != "chk-1" || s.Cliente != "cus_1" {

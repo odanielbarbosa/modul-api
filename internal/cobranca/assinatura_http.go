@@ -288,7 +288,14 @@ func (m *Modulo) assinar(w http.ResponseWriter, r *http.Request) error {
 		v.Ciclo == pedido.Ciclo && v.Forma == pedido.Forma {
 		return errJaAssinado
 	}
-	cliente, err := m.garantirCliente(ctx, e, atual, u.ID.String())
+	pagador, ok, err := m.empresas.Pagador(ctx, e, u.ID.String())
+	if err != nil {
+		return err
+	}
+	if !ok || pagador.Cnpj == "" || pagador.RazaoSocial == "" {
+		return errSemCnpj
+	}
+	cliente, err := m.garantirCliente(ctx, e, atual, pagador)
 	if err != nil {
 		return err
 	}
@@ -299,7 +306,7 @@ func (m *Modulo) assinar(w http.ResponseWriter, r *http.Request) error {
 	}
 	novo := &assinado{PlanoID: plano.ID, PlanoNome: plano.Nome, Ciclo: pedido.Ciclo, Forma: pedido.Forma,
 		Valor: valor, CriadaEm: m.relogio.Agora().UnixMilli()}
-	if err := m.criarNoAsaas(ctx, e, cliente, novo); err != nil {
+	if err := m.criarNoAsaas(ctx, e, cliente, pagador, novo); err != nil {
 		return err
 	}
 	v := vinculo{EmpresaID: e.String(), PlanoID: novo.PlanoID, PlanoNome: novo.PlanoNome, Ciclo: novo.Ciclo,
@@ -348,16 +355,9 @@ func (m *Modulo) planoPedido(ctx context.Context, pedido pedidoDeAssinatura) (li
 }
 
 // garantirCliente devolve o cliente do Asaas da empresa, criando-o (com o vínculo) na primeira assinatura.
-func (m *Modulo) garantirCliente(ctx context.Context, e tenant.EmpresaID, a assinaturaDaEmpresa, usuario string) (string, error) {
+func (m *Modulo) garantirCliente(ctx context.Context, e tenant.EmpresaID, a assinaturaDaEmpresa, pagador Pagador) (string, error) {
 	if a.ClienteAsaas != "" {
 		return a.ClienteAsaas, nil
-	}
-	pagador, ok, err := m.empresas.Pagador(ctx, e, usuario)
-	if err != nil {
-		return "", err
-	}
-	if !ok || pagador.Cnpj == "" || pagador.RazaoSocial == "" {
-		return "", errSemCnpj
 	}
 	cliente, err := m.asaas.CriarCliente(ctx, ClienteNovo{Nome: pagador.RazaoSocial, CpfCnpj: pagador.Cnpj,
 		Email: pagador.Email, Referencia: e.String()})
@@ -378,7 +378,7 @@ func (m *Modulo) garantirCliente(ctx context.Context, e tenant.EmpresaID, a assi
 }
 
 // criarNoAsaas cria o checkout (cartão) ou a assinatura (Pix ou boleto) e põe o link de pagamento em novo.
-func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente string, novo *assinado) error {
+func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente string, pagador Pagador, novo *assinado) error {
 	descricao := "ModulAI - plano " + novo.PlanoNome
 	if novo.Ciclo == CicloAnual {
 		descricao += " (anual)"
@@ -388,7 +388,8 @@ func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente s
 	hoje := data(m.hoje())
 	if novo.Forma == FormaCartao {
 		tela := m.cfg.URLDoApp + caminhoDaTela
-		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Ciclo: cicloDoAsaas(novo.Ciclo),
+		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: pagador.RazaoSocial, CpfCnpj: pagador.Cnpj,
+			Email: pagador.Email}, Ciclo: cicloDoAsaas(novo.Ciclo),
 			Vencimento: hoje, Nome: "Plano " + novo.PlanoNome, Descricao: descricao, Referencia: e.String(),
 			Valor: novo.Valor, URLDeSucesso: tela + "?pagamento=concluido", URLDeCancelamento: tela})
 		if err != nil {
