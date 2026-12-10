@@ -298,6 +298,32 @@
         "tags" : [ "cadastro-controller" ]
       }
     },
+    "/cep/{cep}" : {
+      "get" : {
+        "operationId" : "buscarCep",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "cep",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlataformaCepResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-controller" ]
+      }
+    },
     "/cobranca/assinatura" : {
       "delete" : {
         "operationId" : "cancelarAssinatura",
@@ -2588,6 +2614,9 @@
       "EmpresaAlterarEmpresaCommand" : {
         "type" : "object",
         "properties" : {
+          "endereco" : {
+            "$ref" : "#/components/schemas/EmpresaEndereco"
+          },
           "nomeFantasia" : {
             "type" : "string"
           },
@@ -2595,12 +2624,42 @@
             "type" : "string",
             "minLength" : 1
           },
+          "telefone" : {
+            "type" : "string"
+          },
           "versao" : {
             "type" : "integer",
             "format" : "int64"
           }
         },
         "required" : [ "razaoSocial" ]
+      },
+      "EmpresaEndereco" : {
+        "type" : "object",
+        "properties" : {
+          "bairro" : {
+            "type" : "string"
+          },
+          "cep" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "complemento" : {
+            "type" : "string"
+          },
+          "logradouro" : {
+            "type" : "string"
+          },
+          "numero" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bairro", "cep", "cidade", "logradouro", "numero", "uf" ]
       },
       "EmpresaResponse" : {
         "type" : "object",
@@ -2615,6 +2674,9 @@
           "dominio" : {
             "type" : "string"
           },
+          "endereco" : {
+            "$ref" : "#/components/schemas/EmpresaEndereco"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -2626,6 +2688,9 @@
             "type" : "string"
           },
           "situacao" : {
+            "type" : "string"
+          },
+          "telefone" : {
             "type" : "string"
           },
           "versao" : {
@@ -3203,6 +3268,27 @@
           }
         },
         "required" : [ "dominio" ]
+      },
+      "PlataformaCepResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bairro" : {
+            "type" : "string"
+          },
+          "cep" : {
+            "type" : "string"
+          },
+          "cidade" : {
+            "type" : "string"
+          },
+          "logradouro" : {
+            "type" : "string"
+          },
+          "uf" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "bairro", "cep", "cidade", "logradouro", "uf" ]
       },
       "PrimeiroAcessoCommand" : {
         "type" : "object",

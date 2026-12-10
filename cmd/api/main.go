@@ -359,7 +359,8 @@ func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID
 	return a.p.RazaoSocial(ctx, empresa)
 }
 
-// pagadorDaPlataforma dá à cobrança a razão social e o CNPJ da empresa e o e-mail de quem assina.
+// pagadorDaPlataforma dá à cobrança a razão social, o CNPJ, o telefone e o endereço da empresa e o e-mail de quem
+// assina.
 type pagadorDaPlataforma struct{ p *plataforma.Modulo }
 
 func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.EmpresaID, usuario string) (cobranca.Pagador, bool, error) {
@@ -367,7 +368,11 @@ func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.Empresa
 	if err != nil || !ok {
 		return cobranca.Pagador{}, ok, err
 	}
-	pagador := cobranca.Pagador{RazaoSocial: e.RazaoSocial, Cnpj: e.Cnpj}
+	pagador := cobranca.Pagador{RazaoSocial: e.RazaoSocial, Cnpj: e.Cnpj, Telefone: e.Telefone}
+	if d := e.Endereco; d != nil {
+		pagador.Endereco = &cobranca.EnderecoDoPagador{Cep: d.Cep, Logradouro: d.Logradouro, Numero: d.Numero,
+			Complemento: d.Complemento, Bairro: d.Bairro, Cidade: d.Cidade, Uf: d.Uf}
+	}
 	if u, ok, err := a.p.BuscarUsuario(ctx, usuario); err != nil {
 		return cobranca.Pagador{}, false, err
 	} else if ok && u.EmpresaID == empresa.String() {

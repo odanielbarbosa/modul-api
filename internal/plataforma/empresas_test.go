@@ -2,6 +2,8 @@ package plataforma
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -272,4 +274,77 @@ func TestExclusaoDeEmpresaEmEtapas(t *testing.T) {
 		t.Fatalf("Alfa: %s", rec.Body.String())
 	}
 	a.cadastrar(cadastroDaEmpresaB)
+}
+
+// Telefone e endereço: opcionais, normalizados; ausentes no PUT = mantém; vazios = apaga.
+func TestTelefoneEEnderecoDaEmpresa(t *testing.T) {
+	a, _, ana, _ := duasEmpresas(t)
+	caminho := "/empresas/" + ana.EmpresaID
+	rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token, corpo: `{"razaoSocial":"Alfa Ltda",
+		"telefone":"+55 (47) 98888-7777","endereco":{"cep":"89010-000","logradouro":" Rua XV ","numero":"10",
+		"bairro":"Centro","cidade":"Blumenau","uf":"sc"}}`})
+	var e respostaDaEmpresa
+	lerJSON(rec, &e)
+	if rec.Code != 200 || e.Telefone == nil || *e.Telefone != "47988887777" || e.Endereco == nil ||
+		*e.Endereco != (Endereco{Cep: "89010000", Logradouro: "Rua XV", Numero: "10", Bairro: "Centro", Cidade: "Blumenau", Uf: "SC"}) {
+		t.Fatalf("gravar: %d %s", rec.Code, rec.Body.String())
+	}
+	// sem os campos: mantém
+	rec = a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token, corpo: `{"razaoSocial":"Alfa Ltda"}`})
+	lerJSON(rec, &e)
+	if rec.Code != 200 || e.Telefone == nil || e.Endereco == nil {
+		t.Fatalf("manter: %d %s", rec.Code, rec.Body.String())
+	}
+	for corpo, campo := range map[string]string{
+		`{"razaoSocial":"A","telefone":"1234"}`:                                                                               "telefone",
+		`{"razaoSocial":"A","endereco":{"cep":"123"}}`:                                                                        "endereco.cep",
+		`{"razaoSocial":"A","endereco":{"cep":"89010000","logradouro":"R"}}`:                                                  "endereco.",
+		`{"razaoSocial":"A","endereco":{"cep":"89010000","logradouro":"R","numero":"1","bairro":"B","cidade":"C","uf":"XX"}}`: "endereco.uf",
+	} {
+		if rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token, corpo: corpo}); rec.Code != 400 ||
+			!strings.Contains(rec.Body.String(), `"campo":"`+campo) {
+			t.Fatalf("%s: %d %s", corpo, rec.Code, rec.Body.String())
+		}
+	}
+	// vazios: apaga
+	rec = a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token,
+		corpo: `{"razaoSocial":"Alfa Ltda","telefone":"","endereco":{"cep":"","logradouro":""}}`})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"telefone":null`) ||
+		!strings.Contains(rec.Body.String(), `"endereco":null`) {
+		t.Fatalf("apagar: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// GET /cep/{cep}: o ViaCEP pelo backend (a CSP do front só deixa a API).
+func TestBuscarCep(t *testing.T) {
+	a, _, ana, _ := duasEmpresas(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/89010000/json/":
+			_, _ = w.Write([]byte(`{"cep":"89010-000","logradouro":"Rua XV de Novembro","bairro":"Centro",` +
+				`"localidade":"Blumenau","uf":"SC"}`))
+		case "/99999999/json/":
+			_, _ = w.Write([]byte(`{"erro":"true"}`))
+		default:
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	a.m.cfg.URLDoCep = srv.URL
+	rec := a.chamar(pedido{metodo: "GET", caminho: "/cep/89010-000", token: ana.Token})
+	if rec.Code != 200 || rec.Body.String() == "" || !strings.Contains(rec.Body.String(),
+		`"cep":"89010000","logradouro":"Rua XV de Novembro","bairro":"Centro","cidade":"Blumenau","uf":"SC"`) {
+		t.Fatalf("cep: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/cep/99999999", token: ana.Token}); rec.Code != 404 ||
+		codigo(t, rec) != "PLATAFORMA.CEP_NAO_ENCONTRADO" {
+		t.Fatalf("não encontrado: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/cep/11111111", token: ana.Token}); rec.Code != 503 ||
+		codigo(t, rec) != "PLATAFORMA.CEP_INDISPONIVEL" {
+		t.Fatalf("fora do ar: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/cep/123", token: ana.Token}); rec.Code != 400 {
+		t.Fatalf("cep curto: %d %s", rec.Code, rec.Body.String())
+	}
 }

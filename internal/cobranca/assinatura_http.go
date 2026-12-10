@@ -2,6 +2,7 @@ package cobranca
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -357,10 +358,15 @@ func (m *Modulo) planoPedido(ctx context.Context, pedido pedidoDeAssinatura) (li
 // garantirCliente devolve o cliente do Asaas da empresa, criando-o (com o vínculo) na primeira assinatura.
 func (m *Modulo) garantirCliente(ctx context.Context, e tenant.EmpresaID, a assinaturaDaEmpresa, pagador Pagador) (string, error) {
 	if a.ClienteAsaas != "" {
+		if pagador.Telefone != "" || pagador.Endereco != nil {
+			// o cliente pode ter sido criado antes do telefone e do endereço: falha aqui não impede a assinatura
+			if err := m.asaas.AtualizarCliente(ctx, a.ClienteAsaas, pagador.cliente(e.String())); err != nil {
+				slog.WarnContext(ctx, "não atualizei o cliente do asaas", "erro", err)
+			}
+		}
 		return a.ClienteAsaas, nil
 	}
-	cliente, err := m.asaas.CriarCliente(ctx, ClienteNovo{Nome: pagador.RazaoSocial, CpfCnpj: pagador.Cnpj,
-		Email: pagador.Email, Referencia: e.String()})
+	cliente, err := m.asaas.CriarCliente(ctx, pagador.cliente(e.String()))
 	if err != nil {
 		return "", err
 	}
@@ -388,8 +394,7 @@ func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente s
 	hoje := data(m.hoje())
 	if novo.Forma == FormaCartao {
 		tela := m.cfg.URLDoApp + caminhoDaTela
-		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: pagador.RazaoSocial, CpfCnpj: pagador.Cnpj,
-			Email: pagador.Email}, Ciclo: cicloDoAsaas(novo.Ciclo),
+		c, err := m.asaas.CriarCheckout(ctx, CheckoutNovo{Pagador: pagador.cliente(""), Ciclo: cicloDoAsaas(novo.Ciclo),
 			Vencimento: hoje, Nome: "Plano " + novo.PlanoNome, Descricao: descricao, Referencia: e.String(),
 			Valor: novo.Valor, URLDeSucesso: tela + "?pagamento=concluido", URLDeCancelamento: tela})
 		if err != nil {

@@ -42,6 +42,8 @@ type Config struct {
 	URLDasChavesDoGoogle string
 	// ChaveDoMFA (32 bytes) cifra o segredo do MFA do operador (ver mfa.go). Vazia = uma chave aleatória (testes).
 	ChaveDoMFA []byte
+	// URLDoCep é a base do ViaCEP (busca de endereço por CEP); vazio = https://viacep.com.br/ws.
+	URLDoCep string
 }
 
 // Deps do módulo.

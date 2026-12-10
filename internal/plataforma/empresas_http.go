@@ -42,6 +42,7 @@ func (m *Modulo) rotasDeEmpresas(rt *web.Roteador) {
 	rt.Handle("POST /empresas/{id}/inativar", escrever(web.Handler(m.inativarEmpresa)))
 	rt.Handle("POST /empresas/{id}/ativar", escrever(web.Handler(m.ativarEmpresa)))
 	rt.Handle("PUT /empresas/{id}/dominio", escrever(web.Handler(m.alterarDominioDaEmpresa)))
+	rt.Handle("GET /cep/{cep}", escrever(web.Handler(m.buscarCep)))
 	rt.Handle("POST /empresas/{id}/administrador", operador(web.Handler(m.criarAdministrador)))
 }
 
@@ -78,6 +79,8 @@ type respostaDaEmpresa struct {
 	RazaoSocial  string    `json:"razaoSocial"`
 	NomeFantasia *string   `json:"nomeFantasia"`
 	Cnpj         string    `json:"cnpj"`
+	Telefone     *string   `json:"telefone"`
+	Endereco     *Endereco `json:"endereco"`
 	Dominio      string    `json:"dominio"`
 	Situacao     string    `json:"situacao"`
 	CriadaEm     time.Time `json:"criadaEm"`
@@ -90,6 +93,10 @@ func daEmpresa(e Empresa) respostaDaEmpresa {
 	if e.NomeFantasia != "" {
 		r.NomeFantasia = &e.NomeFantasia
 	}
+	if e.Telefone != "" {
+		r.Telefone = &e.Telefone
+	}
+	r.Endereco = e.Endereco
 	return r
 }
 
@@ -204,10 +211,13 @@ func (s empresas) todas(ctx context.Context) ([]Empresa, error) {
 type pedidoDeAlterarEmpresa struct {
 	RazaoSocial  string `json:"razaoSocial" validate:"naovazio" msg:"naovazio:razão social é obrigatória"`
 	NomeFantasia string `json:"nomeFantasia"`
-	Versao       *int64 `json:"versao"`
+	// Telefone e Endereco: ausentes (null) = mantém; "" ou o endereço todo vazio = apaga.
+	Telefone *string   `json:"telefone"`
+	Endereco *Endereco `json:"endereco"`
+	Versao   *int64    `json:"versao"`
 }
 
-// alterarEmpresa: razão social e nome fantasia (o CNPJ não muda); versao = trava otimista.
+// alterarEmpresa: razão social, nome fantasia, telefone e endereço (o CNPJ não muda); versao = trava otimista.
 func (m *Modulo) alterarEmpresa(w http.ResponseWriter, r *http.Request) error {
 	var pedido pedidoDeAlterarEmpresa
 	if err := web.LerJSON(r, &pedido); err != nil {
@@ -222,6 +232,16 @@ func (m *Modulo) alterarEmpresa(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := e
 	depois.RazaoSocial, depois.NomeFantasia = strings.TrimSpace(pedido.RazaoSocial), strings.TrimSpace(pedido.NomeFantasia)
+	if pedido.Telefone != nil {
+		if depois.Telefone, err = normalizarTelefone(*pedido.Telefone); err != nil {
+			return err
+		}
+	}
+	if pedido.Endereco != nil {
+		if depois.Endereco, err = normalizarEndereco(*pedido.Endereco); err != nil {
+			return err
+		}
+	}
 	salva, err := m.salvarEmpresa(r.Context(), e, depois)
 	if err != nil {
 		return err

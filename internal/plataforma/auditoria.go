@@ -55,6 +55,8 @@ func camposDaEmpresa(e *Empresa) map[string]any {
 		"razaoSocial":     e.RazaoSocial,
 		"nomeFantasia":    textoOuNulo(e.NomeFantasia),
 		"cnpj":            e.Cnpj,
+		"telefone":        textoOuNulo(e.Telefone),
+		"endereco":        enderecoAuditado(e.Endereco),
 		"dominio":         e.Dominio,
 		"situacao":        e.Situacao,
 		"termosVersao":    textoOuNulo(e.TermosVersao),
@@ -117,4 +119,13 @@ func (m *Modulo) registroDoUsuario(ctx context.Context, antes, depois *Usuario) 
 // posição do item recusado (indiceRecusado) conta só os itens de antes.
 func (m *Modulo) itensDaTrilha(registros ...auditoriaapi.Registro) ([]types.TransactWriteItem, error) {
 	return m.trilha.Itens(registros...)
+}
+
+// enderecoAuditado é o endereço como texto (nil = sem endereço).
+func enderecoAuditado(e *Endereco) any {
+	if e == nil {
+		return nil
+	}
+	return e.Logradouro + ", " + e.Numero + " " + e.Complemento + " - " + e.Bairro + ", " + e.Cidade + "/" + e.Uf +
+		" - CEP " + e.Cep
 }

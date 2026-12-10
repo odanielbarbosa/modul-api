@@ -32,9 +32,17 @@ const diasDeTolerancia = 7
 
 var fuso = time.FixedZone("America/Sao_Paulo", -3*60*60)
 
-// Pagador é quem paga a assinatura: a empresa (razão social e CNPJ do cadastro) e o e-mail de quem assinou.
+// Pagador é quem paga a assinatura: a empresa (razão social, CNPJ, telefone e endereço do cadastro) e o e-mail de
+// quem assinou.
 type Pagador struct {
-	RazaoSocial, Cnpj, Email string
+	RazaoSocial, Cnpj, Email, Telefone string
+	Endereco                           *EnderecoDoPagador
+}
+
+// cliente é o pagador nos campos do cliente do Asaas.
+func (p Pagador) cliente(referencia string) ClienteNovo {
+	return ClienteNovo{Nome: p.RazaoSocial, CpfCnpj: p.Cnpj, Email: p.Email, Telefone: p.Telefone,
+		Endereco: p.Endereco, Referencia: referencia}
 }
 
 // Empresas é o que a cobrança pergunta à plataforma.
