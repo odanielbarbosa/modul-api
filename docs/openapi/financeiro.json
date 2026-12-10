@@ -1656,6 +1656,298 @@
         },
         "tags" : [ "financeiro-transferencia-controller" ]
       }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato" : {
+      "get" : {
+        "description" : "Linhas do extrato do caixa ou banco, da mais recente à mais antiga. As pendentes vêm com as sugestões de conciliação (contas em aberto do mesmo tipo e valor, vencimento até 10 dias da data). 404 CONTA_BANCARIA_NAO_ENCONTRADA.",
+        "operationId" : "listarExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "PENDENTE (padrão), CONCILIADA, IGNORADA ou TODAS",
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "CONCILIADA", "IGNORADA", "TODAS" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      },
+      "post" : {
+        "description" : "Importa o extrato OFX baixado do banco. Lançamento já importado (mesmo FITID) não repete. 422 EXTRATO_INVALIDO, EXTRATO_VAZIO, EXTRATO_GRANDE_DEMAIS, CONTA_BANCARIA_INATIVA; 404 CONTA_BANCARIA_NAO_ENCONTRADA; 413 arquivo maior que 10 MB.",
+        "operationId" : "importarExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "Extrato OFX (até 10 MB, até 2000 lançamentos)"
+                  }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroImportacaoDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato/{linhaId}/conciliar" : {
+      "post" : {
+        "description" : "Liga a linha a uma conta em aberto do mesmo tipo e valor: a conta fica paga na data do extrato, neste caixa ou banco. 422 LINHA_DO_EXTRATO_JA_RESOLVIDA, CONCILIACAO_DIFERENTE, CONTA_JA_PAGA, CONTA_CANCELADA; 404 LINHA_DO_EXTRATO_NAO_ENCONTRADA, CONTA_NAO_ENCONTRADA.",
+        "operationId" : "conciliarLinhaDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linhaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroConciliarLinhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato/{linhaId}/lancar" : {
+      "post" : {
+        "description" : "Cria a conta que faltava, já paga na data do extrato neste caixa ou banco (crédito = receita, débito = despesa), e concilia a linha. 422 LINHA_DO_EXTRATO_JA_RESOLVIDA; 404 LINHA_DO_EXTRATO_NAO_ENCONTRADA.",
+        "operationId" : "lancarLinhaDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linhaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroLancarLinhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato/{linhaId}/ignorar" : {
+      "post" : {
+        "description" : "Tira a linha da conciliação sem mexer em conta nenhuma. 422 LINHA_DO_EXTRATO_JA_RESOLVIDA.",
+        "operationId" : "ignorarLinhaDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linhaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato/{linhaId}/desfazer" : {
+      "post" : {
+        "description" : "Volta a linha ignorada para a conciliação. 422 LINHA_DO_EXTRATO_NAO_IGNORADA.",
+        "operationId" : "desfazerIgnorarLinhaDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linhaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
     }
   },
   "components" : {
@@ -2835,6 +3127,130 @@
             "format" : "int32"
           }
         }
+      },
+      "FinanceiroImportacaoDoExtratoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "novas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "repetidas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "ate", "de", "novas", "repetidas" ]
+      },
+      "FinanceiroSugestaoDeConciliacaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "centroDeCustoNome" : {
+            "type" : "string"
+          },
+          "dataVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "fornecedorOuClienteNome" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "categoria", "dataVencimento", "descricao", "id", "numero", "valor" ]
+      },
+      "FinanceiroLinhaDoExtratoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Conta ligada na conciliação (CONCILIADA)"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "CONCILIADA", "IGNORADA" ]
+          },
+          "sugestoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroSugestaoDeConciliacaoResponse"
+            }
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Positivo = entrou (crédito); negativo = saiu (débito)"
+          }
+        },
+        "required" : [ "data", "descricao", "id", "situacao", "sugestoes", "valor" ]
+      },
+      "FinanceiroConciliarLinhaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "contaId" ]
+      },
+      "FinanceiroLancarLinhaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "description" : "Vazio = a descrição do extrato"
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "categoria" ]
       }
     },
     "securitySchemes" : {
