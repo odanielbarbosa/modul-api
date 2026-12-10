@@ -3,12 +3,14 @@ package licencas
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
@@ -35,8 +37,23 @@ type planoResposta struct {
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
 	// PrecoMensalDepois: o mensal do 2º ano em diante; nulo = o mesmo do 1º.
-	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
-	Destaque          bool      `json:"destaque"`
+	PrecoMensalDepois *Centavos         `json:"precoMensalDepois"`
+	Destaque          bool              `json:"destaque"`
+	Itens             []itemDoPlanoJSON `json:"itens"`
+}
+
+// itemDoPlanoJSON: o item na API; precoMensal nulo = incluso, com valor = adicional por mês.
+type itemDoPlanoJSON struct {
+	Texto       string    `json:"texto"`
+	PrecoMensal *Centavos `json:"precoMensal"`
+}
+
+func doItens(itens []ItemDoPlano) []itemDoPlanoJSON {
+	lista := make([]itemDoPlanoJSON, 0, len(itens))
+	for _, i := range itens {
+		lista = append(lista, itemDoPlanoJSON{Texto: i.Texto, PrecoMensal: deCentavos(i.PrecoMensal)})
+	}
+	return lista
 }
 
 func doPlano(p Plano) planoResposta {
@@ -47,7 +64,7 @@ func doPlano(p Plano) planoResposta {
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
 		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
-		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque}
+		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens)}
 }
 
 type planoDaEmpresaResposta struct {
@@ -117,10 +134,14 @@ type dadosDoPlano struct {
 	Padrao           *bool
 	PrecoMensal      *Centavos
 	PrecoAnual       *Centavos
-	// PrecoMensalDepois e Destaque: nulo = mantém.
+	// PrecoMensalDepois, Destaque e Itens: nulo = mantém.
 	PrecoMensalDepois *Centavos
 	Destaque          *bool
+	Itens             *[]itemDoPlanoJSON
 }
+
+// maxItensDoPlano: o card da landing não comporta mais que isso.
+const maxItensDoPlano = 12
 
 type pedidoDeCriarPlano struct {
 	Codigo           string   `json:"codigo" validate:"naovazio,max=40" msg:"naovazio:código é obrigatório|max:código deve ter no máximo 40 caracteres"`
@@ -140,11 +161,14 @@ type pedidoDeCriarPlano struct {
 	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
 	// Destaque: o plano em evidência na landing. Nulo = mantém (na criação, não).
 	Destaque *bool `json:"destaque"`
+	// Itens: os benefícios do plano (texto até 80; precoMensal = adicional por mês). Nulo = mantém (na criação,
+	// nenhum); [] = tira todos.
+	Itens *[]itemDoPlanoJSON `json:"itens"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque}
+		p.PrecoMensalDepois, p.Destaque, p.Itens}
 }
 
 type pedidoDeEditarPlano struct {
@@ -165,11 +189,14 @@ type pedidoDeEditarPlano struct {
 	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
 	// Destaque: o plano em evidência na landing. Nulo = mantém (na criação, não).
 	Destaque *bool `json:"destaque"`
+	// Itens: os benefícios do plano (texto até 80; precoMensal = adicional por mês). Nulo = mantém (na criação,
+	// nenhum); [] = tira todos.
+	Itens *[]itemDoPlanoJSON `json:"itens"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque}
+		p.PrecoMensalDepois, p.Destaque, p.Itens}
 }
 
 var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
@@ -210,7 +237,33 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	if pedido.Destaque != nil {
 		p.Destaque = *pedido.Destaque
 	}
+	if pedido.Itens != nil {
+		itens, err := itensDoPedido(*pedido.Itens)
+		if err != nil {
+			return err
+		}
+		p.Itens = itens
+	}
 	return nil
+}
+
+// itensDoPedido confere os itens: texto de 1 a 80 caracteres, preço adicional maior que zero, até maxItensDoPlano.
+func itensDoPedido(pedido []itemDoPlanoJSON) ([]ItemDoPlano, error) {
+	if len(pedido) > maxItensDoPlano {
+		return nil, dadosInvalidos("DADOS_INVALIDOS", fmt.Sprintf("O plano pode ter no máximo %d itens.", maxItensDoPlano))
+	}
+	itens := make([]ItemDoPlano, 0, len(pedido))
+	for _, i := range pedido {
+		texto := strings.TrimSpace(i.Texto)
+		if texto == "" || utf8.RuneCountInString(texto) > 80 {
+			return nil, dadosInvalidos("DADOS_INVALIDOS", "Cada item do plano precisa de um texto de até 80 caracteres.")
+		}
+		if i.PrecoMensal != nil && *i.PrecoMensal <= 0 {
+			return nil, dadosInvalidos("DADOS_INVALIDOS", "Preço do item deve ser maior que zero (vazio = incluso).")
+		}
+		itens = append(itens, ItemDoPlano{Texto: texto, PrecoMensal: paraCentavos(i.PrecoMensal)})
+	}
+	return itens, nil
 }
 
 // modulosDoPlano: só módulos de negócio do catálogo, normalizados, sem repetição e em ordem.
@@ -483,11 +536,12 @@ type planoNoSite struct {
 	// LimiteDeUsuarios: nulo = sem limite.
 	LimiteDeUsuarios *int `json:"limiteDeUsuarios"`
 	// PedidosDaLiaPorMes: nulo = o padrão do ambiente.
-	PedidosDaLiaPorMes *int      `json:"pedidosDaLiaPorMes"`
-	PrecoMensal        Centavos  `json:"precoMensal"`
-	PrecoAnual         *Centavos `json:"precoAnual"`
-	PrecoMensalDepois  *Centavos `json:"precoMensalDepois"`
-	Destaque           bool      `json:"destaque"`
+	PedidosDaLiaPorMes *int              `json:"pedidosDaLiaPorMes"`
+	PrecoMensal        Centavos          `json:"precoMensal"`
+	PrecoAnual         *Centavos         `json:"precoAnual"`
+	PrecoMensalDepois  *Centavos         `json:"precoMensalDepois"`
+	Destaque           bool              `json:"destaque"`
+	Itens              []itemDoPlanoJSON `json:"itens"`
 }
 
 // planosNoSite: público (a landing). Os planos ativos com preço mensal, do mais barato ao mais caro.
@@ -508,7 +562,7 @@ func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 		lista = append(lista, planoNoSite{Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 			LimiteDeUsuarios: p.LimiteDeUsuarios, PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
 			PrecoMensal: Centavos(*p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
-			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque})
+			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens)})
 	}
 	slices.SortStableFunc(lista, func(a, b planoNoSite) int {
 		if a.PrecoMensal != b.PrecoMensal {

@@ -83,6 +83,15 @@ type Plano struct {
 	PrecoMensalDepois *int64 `dynamodbav:"precoMensalDepois,omitempty"`
 	// Destaque: o plano em evidência na landing ("Mais escolhido").
 	Destaque bool `dynamodbav:"destaque,omitempty"`
+	// Itens: o que mais vem no plano, como a landing lista ("1h de consultoria inclusa", "Empresa adicional" com
+	// preço). Pequeno e limitado (até maxItensDoPlano), por isso dentro do item do plano.
+	Itens []ItemDoPlano `dynamodbav:"itens,omitempty"`
+}
+
+// ItemDoPlano: um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").
+type ItemDoPlano struct {
+	Texto       string `dynamodbav:"texto"`
+	PrecoMensal *int64 `dynamodbav:"precoMensal,omitempty"`
 }
 
 func (p Plano) incluiModulo(codigo string) bool { return slices.Contains(p.Modulos, codigo) }
