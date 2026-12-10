@@ -374,7 +374,7 @@ func TestPlanos(t *testing.T) {
 	a.exigir(a.chamar("GET", "/planos", a.operador, ""), 200, `[]`)
 	basico := a.criarPlano(corpoDoPlano)
 	esperado := `{"id":"` + basico.ID + `","codigo":"BASICO","nome":"Básico","descricao":"Para começar",
-		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}`
+		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false}`
 	a.exigir(a.chamar("GET", "/planos/"+basico.ID, a.operador, ""), 200, esperado)
 
 	a.erro(a.chamar("POST", "/planos", a.operador, corpoDoPlano), 409, "CONTRATO_LICENCA.PLANO_JA_EXISTE")
@@ -401,7 +401,7 @@ func TestPlanos(t *testing.T) {
 
 	editar := `{"nome":"Básico 2","modulos":["CONTRATOS"],"ativo":false,"versao":0}`
 	a.exigir(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 200, `{"id":"`+basico.ID+`","codigo":"BASICO",
-		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}`)
+		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false}`)
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 409, "COMUM.CONFLITO_DE_VERSAO")
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, `{"nome":"B","modulos":[]}`), 400, "COMUM.DADOS_INVALIDOS")
 	a.erro(a.chamar("PUT", "/planos/"+uuid.NewString(), a.operador, editar), 404, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO")
@@ -434,7 +434,7 @@ func TestPlanoDaEmpresa(t *testing.T) {
 
 	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","validoAte":null,"plano":{"id":"` + basico.ID +
 		`","codigo":"BASICO","nome":"Básico","descricao":"Para começar","modulos":["FINANCEIRO","LIA"],
-		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null}}`
+		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false}}`
 	a.exigir(a.chamar("PUT", caminho, a.operador, `{"planoId":"`+basico.ID+`"}`), 200, esperado)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, esperado)
 
@@ -600,4 +600,33 @@ func TestPedidosDaLiaPorMesDoPlano(t *testing.T) {
 	if len(e.Campos) != 1 || e.Campos[0].Campo != "pedidosDaLiaPorMes" || e.Campos[0].Mensagem != "pedidos da Lia por mês não pode ser negativo" {
 		t.Fatalf("campos: %+v", e.Campos)
 	}
+}
+
+func TestPlanosNoSite(t *testing.T) {
+	a := montar(t)
+	a.exigir(a.chamar("GET", "/site/planos", "", ""), 200, `[]`)
+	completo := a.criarPlano(`{"codigo":"COMPLETO","nome":"Completo","descricao":"Pra equipe inteira","modulos":["FINANCEIRO","LIA"],` +
+		`"pedidosDaLiaPorMes":5000,"precoMensal":349.90,"precoAnual":3499,"precoMensalDepois":449.90,"destaque":true}`)
+	a.criarPlano(`{"codigo":"BASICO","nome":"Básico","modulos":["FINANCEIRO"],"limiteDeUsuarios":2,"precoMensal":149.90}`)
+	a.criarPlano(`{"codigo":"SEM_PRECO","nome":"Cortesia","modulos":[]}`)
+	a.criarPlano(`{"codigo":"VELHO","nome":"Velho","modulos":[],"precoMensal":10,"ativo":false}`)
+	// público, do mais barato ao mais caro, só os ativos com preço mensal
+	a.exigir(a.chamar("GET", "/site/planos", "", ""), 200, `[
+		{"nome":"Básico","descricao":null,"modulos":["FINANCEIRO"],"limiteDeUsuarios":2,"pedidosDaLiaPorMes":null,
+		 "precoMensal":149.90,"precoAnual":null,"precoMensalDepois":null,"destaque":false},
+		{"nome":"Completo","descricao":"Pra equipe inteira","modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":null,
+		 "pedidosDaLiaPorMes":5000,"precoMensal":349.90,"precoAnual":3499.00,"precoMensalDepois":449.90,"destaque":true}]`)
+
+	// editar sem os campos novos (o app de gestão antigo) mantém; zero tira o preço do 2º ano
+	base := `{"nome":"Completo","modulos":["FINANCEIRO","LIA"],"ativo":true,"precoMensal":349.90`
+	a.exigir(a.chamar("PUT", "/planos/"+completo.ID, a.operador, base+`}`), 200, "")
+	if b := a.chamar("GET", "/planos/"+completo.ID, a.operador, "").Body.String(); !strings.Contains(b, `"precoMensalDepois":449.90,"destaque":true`) {
+		t.Fatalf("editar sem os campos apagou: %s", b)
+	}
+	a.exigir(a.chamar("PUT", "/planos/"+completo.ID, a.operador, base+`,"precoMensalDepois":0,"destaque":false}`), 200, "")
+	if b := a.chamar("GET", "/planos/"+completo.ID, a.operador, "").Body.String(); !strings.Contains(b, `"precoMensalDepois":null,"destaque":false`) {
+		t.Fatalf("zero tira, false desmarca: %s", b)
+	}
+	a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"X","nome":"X","modulos":[],"precoMensalDepois":10}`), 422,
+		"CONTRATO_LICENCA.DADOS_INVALIDOS")
 }

@@ -78,6 +78,11 @@ type Plano struct {
 	// ativo com preço).
 	PrecoMensal *int64 `dynamodbav:"precoMensal,omitempty"`
 	PrecoAnual  *int64 `dynamodbav:"precoAnual,omitempty"`
+	// PrecoMensalDepois é o preço mensal do 2º ano em diante (o PrecoMensal vira o preço do 1º ano, na landing); nil =
+	// o mesmo de sempre.
+	PrecoMensalDepois *int64 `dynamodbav:"precoMensalDepois,omitempty"`
+	// Destaque: o plano em evidência na landing ("Mais escolhido").
+	Destaque bool `dynamodbav:"destaque,omitempty"`
 }
 
 func (p Plano) incluiModulo(codigo string) bool { return slices.Contains(p.Modulos, codigo) }
