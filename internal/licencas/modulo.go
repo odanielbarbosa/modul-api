@@ -137,6 +137,9 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("GET /planos/{id}", m.doOperador(acessoVisualizar, m.buscarPlano))
 	rt.Handle("PUT /planos/{id}", m.doOperador(acessoEditar, m.editarPlano))
 	rt.Handle("DELETE /planos/{id}", m.doOperador(acessoEditar, m.excluirPlano))
+
+	// público: os planos à venda, para a landing
+	rt.Handle("GET /site/planos", web.Handler(m.planosNoSite))
 }
 
 var errSoOperador = erros.Novo(erros.AcessoNegado, "COMUM.ACESSO_NEGADO",

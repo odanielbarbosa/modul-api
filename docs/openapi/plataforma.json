@@ -1976,6 +1976,28 @@
         },
         "tags" : [ "identidade-acesso-usuario-controller" ]
       }
+    },
+    "/site/planos" : {
+      "get" : {
+        "description" : "Público (a landing): os planos ativos com preço mensal, do mais barato ao mais caro. Cache de 60 s.",
+        "operationId" : "planosNoSite",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PlataformaPlanoNoSiteResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-controller" ]
+      }
     }
   },
   "components" : {
@@ -2360,6 +2382,14 @@
             "type" : "number",
             "description" : "Preço anual em reais (até 2 casas); nulo = não vendido no ciclo anual.",
             "exclusiveMinimum" : 0
+          },
+          "precoMensalDepois" : {
+            "type" : "number",
+            "description" : "Preço mensal do 2º ano em diante. Nulo = mantém (na criação, nenhum); zero = tira. Só vale com precoMensal."
+          },
+          "destaque" : {
+            "type" : "boolean",
+            "description" : "Plano em evidência na landing. Nulo = mantém (na criação, não)."
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -2413,6 +2443,14 @@
             "type" : "number",
             "description" : "Preço anual em reais (até 2 casas); nulo = não vendido no ciclo anual.",
             "exclusiveMinimum" : 0
+          },
+          "precoMensalDepois" : {
+            "type" : "number",
+            "description" : "Preço mensal do 2º ano em diante. Nulo = mantém (na criação, nenhum); zero = tira. Só vale com precoMensal."
+          },
+          "destaque" : {
+            "type" : "boolean",
+            "description" : "Plano em evidência na landing. Nulo = mantém (na criação, não)."
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -2494,6 +2532,14 @@
           "precoAnual" : {
             "type" : "number",
             "description" : "Preço anual em reais; nulo = não vendido no ciclo anual."
+          },
+          "precoMensalDepois" : {
+            "type" : "number",
+            "description" : "Preço mensal do 2º ano em diante (a landing mostra o precoMensal como o do 1º ano); nulo = o mesmo de sempre."
+          },
+          "destaque" : {
+            "type" : "boolean",
+            "description" : "Plano em evidência na landing (\"Mais escolhido\")."
           }
         }
       },
@@ -3479,6 +3525,48 @@
             "type" : "string"
           }
         }
+      },
+      "PlataformaPlanoNoSiteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "destaque" : {
+            "type" : "boolean"
+          },
+          "limiteDeUsuarios" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Nulo = sem limite."
+          },
+          "modulos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "pedidosDaLiaPorMes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Nulo = o padrão do ambiente."
+          },
+          "precoAnual" : {
+            "type" : "number",
+            "description" : "Nulo = não vendido no anual."
+          },
+          "precoMensal" : {
+            "type" : "number"
+          },
+          "precoMensalDepois" : {
+            "type" : "number",
+            "description" : "Mensal do 2º ano em diante; nulo = o mesmo de sempre."
+          }
+        },
+        "required" : [ "destaque", "modulos", "nome", "precoMensal" ]
       }
     },
     "securitySchemes" : {

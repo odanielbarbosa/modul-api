@@ -34,6 +34,9 @@ type planoResposta struct {
 	// PrecoMensal e PrecoAnual (reais, 2 casas); nulo = não vendido nesse ciclo.
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
+	// PrecoMensalDepois: o mensal do 2º ano em diante; nulo = o mesmo do 1º.
+	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
+	Destaque          bool      `json:"destaque"`
 }
 
 func doPlano(p Plano) planoResposta {
@@ -43,7 +46,8 @@ func doPlano(p Plano) planoResposta {
 	}
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
-		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual)}
+		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
+		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque}
 }
 
 type planoDaEmpresaResposta struct {
@@ -113,6 +117,9 @@ type dadosDoPlano struct {
 	Padrao           *bool
 	PrecoMensal      *Centavos
 	PrecoAnual       *Centavos
+	// PrecoMensalDepois e Destaque: nulo = mantém.
+	PrecoMensalDepois *Centavos
+	Destaque          *bool
 }
 
 type pedidoDeCriarPlano struct {
@@ -128,10 +135,16 @@ type pedidoDeCriarPlano struct {
 	// PrecoMensal e PrecoAnual: nulo = o plano não é vendido nesse ciclo.
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
+	// PrecoMensalDepois: o mensal do 2º ano em diante (a landing mostra o PrecoMensal como o do 1º ano). Nulo =
+	// mantém (na criação, nenhum); zero = tira.
+	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
+	// Destaque: o plano em evidência na landing. Nulo = mantém (na criação, não).
+	Destaque *bool `json:"destaque"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual}
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
+		p.PrecoMensalDepois, p.Destaque}
 }
 
 type pedidoDeEditarPlano struct {
@@ -147,10 +160,16 @@ type pedidoDeEditarPlano struct {
 	// PrecoMensal e PrecoAnual: nulo = o plano deixa de ser vendido nesse ciclo.
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
+	// PrecoMensalDepois: o mensal do 2º ano em diante (a landing mostra o PrecoMensal como o do 1º ano). Nulo =
+	// mantém (na criação, nenhum); zero = tira.
+	PrecoMensalDepois *Centavos `json:"precoMensalDepois"`
+	// Destaque: o plano em evidência na landing. Nulo = mantém (na criação, não).
+	Destaque *bool `json:"destaque"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual}
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
+		p.PrecoMensalDepois, p.Destaque}
 }
 
 var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
@@ -175,6 +194,22 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	p.Nome, p.Descricao = strings.TrimSpace(pedido.Nome), strings.TrimSpace(pedido.Descricao)
 	p.Modulos, p.LimiteDeUsuarios, p.Ativo, p.Padrao = modulos, pedido.LimiteDeUsuarios, ativo, padrao
 	p.PrecoMensal, p.PrecoAnual = paraCentavos(pedido.PrecoMensal), paraCentavos(pedido.PrecoAnual)
+	if d := pedido.PrecoMensalDepois; d != nil {
+		switch {
+		case *d < 0:
+			return dadosInvalidos("DADOS_INVALIDOS", "Preço do 2º ano em diante não pode ser negativo (zero = tirar).")
+		case *d == 0:
+			p.PrecoMensalDepois = nil
+		default:
+			p.PrecoMensalDepois = paraCentavos(d)
+		}
+	}
+	if p.PrecoMensalDepois != nil && p.PrecoMensal == nil {
+		return dadosInvalidos("DADOS_INVALIDOS", "Preço do 2º ano em diante só vale com o preço mensal.")
+	}
+	if pedido.Destaque != nil {
+		p.Destaque = *pedido.Destaque
+	}
 	return nil
 }
 
@@ -438,4 +473,52 @@ func (m *Modulo) removerPlanoDaEmpresa(w http.ResponseWriter, r *http.Request) e
 		m.acesso.limpar()
 	}
 	return web.JSON(w, http.StatusNoContent, nil)
+}
+
+// planoNoSite é o plano à venda como a landing mostra (público, sem id nem código).
+type planoNoSite struct {
+	Nome      string   `json:"nome"`
+	Descricao *string  `json:"descricao"`
+	Modulos   []string `json:"modulos"`
+	// LimiteDeUsuarios: nulo = sem limite.
+	LimiteDeUsuarios *int `json:"limiteDeUsuarios"`
+	// PedidosDaLiaPorMes: nulo = o padrão do ambiente.
+	PedidosDaLiaPorMes *int      `json:"pedidosDaLiaPorMes"`
+	PrecoMensal        Centavos  `json:"precoMensal"`
+	PrecoAnual         *Centavos `json:"precoAnual"`
+	PrecoMensalDepois  *Centavos `json:"precoMensalDepois"`
+	Destaque           bool      `json:"destaque"`
+}
+
+// planosNoSite: público (a landing). Os planos ativos com preço mensal, do mais barato ao mais caro.
+func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
+	planos, err := m.s.listarPlanos(r.Context())
+	if err != nil {
+		return err
+	}
+	lista := []planoNoSite{}
+	for _, p := range planos {
+		if !p.Ativo || p.PrecoMensal == nil {
+			continue
+		}
+		modulos := p.Modulos
+		if modulos == nil {
+			modulos = []string{}
+		}
+		lista = append(lista, planoNoSite{Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
+			LimiteDeUsuarios: p.LimiteDeUsuarios, PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
+			PrecoMensal: Centavos(*p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
+			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque})
+	}
+	slices.SortStableFunc(lista, func(a, b planoNoSite) int {
+		if a.PrecoMensal != b.PrecoMensal {
+			if a.PrecoMensal < b.PrecoMensal {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.Nome, b.Nome)
+	})
+	w.Header().Set("Cache-Control", "public, max-age=60")
+	return web.JSON(w, http.StatusOK, lista)
 }
