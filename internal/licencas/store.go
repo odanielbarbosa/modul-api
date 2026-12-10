@@ -88,7 +88,7 @@ type Plano struct {
 	Itens []ItemDoPlano `dynamodbav:"itens,omitempty"`
 }
 
-// ItemDoPlano: um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").
+// ItemDoPlano é um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").
 type ItemDoPlano struct {
 	Texto       string `dynamodbav:"texto"`
 	PrecoMensal *int64 `dynamodbav:"precoMensal,omitempty"`
