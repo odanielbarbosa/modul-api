@@ -21,6 +21,8 @@ import (
 // Gateway é o que a cobrança usa do Asaas. O Asaas de verdade é o *Asaas; os testes usam um falso.
 type Gateway interface {
 	CriarCliente(ctx context.Context, c ClienteNovo) (string, error)
+	// AtualizarCliente regrava os dados do cliente (o telefone e o endereço podem ter chegado depois).
+	AtualizarCliente(ctx context.Context, id string, c ClienteNovo) error
 	// CriarAssinatura cria a assinatura de Pix ou boleto (billingType UNDEFINED, com Pix Automático opcional).
 	CriarAssinatura(ctx context.Context, a AssinaturaNova) (string, error)
 	// PrimeiraCobranca é a cobrança que a assinatura acabou de gerar (o link da fatura).
@@ -42,6 +44,14 @@ const (
 // ClienteNovo é o cliente do Asaas da empresa (o pagador): razão social e CNPJ do cadastro.
 type ClienteNovo struct {
 	Nome, CpfCnpj, Email, Referencia string
+	// Telefone (só dígitos, DDD + número) e Endereco: opcionais.
+	Telefone string
+	Endereco *EnderecoDoPagador
+}
+
+// EnderecoDoPagador é o endereço da empresa, como o cadastro da plataforma guarda (CEP só com dígitos).
+type EnderecoDoPagador struct {
+	Cep, Logradouro, Numero, Complemento, Bairro, Cidade, Uf string
 }
 
 // AssinaturaNova é a assinatura de Pix ou boleto. Valor em centavos, vencimento AAAA-MM-DD.
@@ -90,14 +100,45 @@ const imagemDoItem = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42m
 
 // CriarCliente cria o cliente e devolve o id (cus_...).
 func (a *Asaas) CriarCliente(ctx context.Context, c ClienteNovo) (string, error) {
-	corpo := map[string]any{"name": c.Nome, "cpfCnpj": c.CpfCnpj, "externalReference": c.Referencia}
-	if c.Email != "" {
-		corpo["email"] = c.Email
-	}
 	var r struct {
 		ID string `json:"id"`
 	}
-	return r.ID, a.chamar(ctx, http.MethodPost, "/customers", corpo, &r)
+	return r.ID, a.chamar(ctx, http.MethodPost, "/customers", corpoDoCliente(c), &r)
+}
+
+// AtualizarCliente regrava os dados do cliente.
+func (a *Asaas) AtualizarCliente(ctx context.Context, id string, c ClienteNovo) error {
+	return a.chamar(ctx, http.MethodPost, "/customers/"+url.PathEscape(id), corpoDoCliente(c), nil)
+}
+
+// corpoDoCliente é o cliente do Asaas: celular (11 dígitos) em mobilePhone, fixo em phone.
+func corpoDoCliente(c ClienteNovo) map[string]any {
+	corpo := map[string]any{"name": c.Nome, "cpfCnpj": c.CpfCnpj}
+	if c.Referencia != "" {
+		corpo["externalReference"] = c.Referencia
+	}
+	if c.Email != "" {
+		corpo["email"] = c.Email
+	}
+	if len(c.Telefone) == 11 {
+		corpo["mobilePhone"] = c.Telefone
+	} else if c.Telefone != "" {
+		corpo["phone"] = c.Telefone
+	}
+	enderecoNoAsaas(corpo, c.Endereco)
+	return corpo
+}
+
+// enderecoNoAsaas põe o endereço nos campos do Asaas (a cidade o Asaas tira do CEP).
+func enderecoNoAsaas(corpo map[string]any, e *EnderecoDoPagador) {
+	if e == nil {
+		return
+	}
+	corpo["postalCode"], corpo["address"], corpo["addressNumber"] = e.Cep, e.Logradouro, e.Numero
+	corpo["province"] = e.Bairro
+	if e.Complemento != "" {
+		corpo["complement"] = e.Complemento
+	}
 }
 
 // CriarAssinatura cria a assinatura de Pix ou boleto e devolve o id (sub_...). Pede o Pix Automático (opcional para
@@ -178,14 +219,17 @@ func (a *Asaas) CriarCheckout(ctx context.Context, n CheckoutNovo) (CheckoutCria
 	return CheckoutCriado{ID: r.ID, Link: r.Link}, err
 }
 
-// dadosDoPagador é o customerData do checkout, só com o que está preenchido.
+// dadosDoPagador é o customerData do checkout, só com o que está preenchido. O Asaas só o aceita completo (celular e
+// endereço com CEP, número e bairro); a documentação chama o telefone de phone, e a validação, de phoneNumber: vão os dois.
 func dadosDoPagador(p ClienteNovo) map[string]any {
 	dados := map[string]any{}
-	for campo, valor := range map[string]string{"name": p.Nome, "cpfCnpj": p.CpfCnpj, "email": p.Email} {
+	for campo, valor := range map[string]string{"name": p.Nome, "cpfCnpj": p.CpfCnpj, "email": p.Email,
+		"phone": p.Telefone, "phoneNumber": p.Telefone} {
 		if valor != "" {
 			dados[campo] = valor
 		}
 	}
+	enderecoNoAsaas(dados, p.Endereco)
 	return dados
 }
 

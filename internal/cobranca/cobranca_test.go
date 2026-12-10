@@ -85,6 +85,7 @@ type asaasFalso struct {
 	mu          sync.Mutex
 	n           int
 	clientes    []ClienteNovo
+	atualizados []string
 	assinaturas []AssinaturaNova
 	checkouts   []CheckoutNovo
 	canceladas  []string
@@ -102,6 +103,13 @@ func (f *asaasFalso) CriarCliente(_ context.Context, c ClienteNovo) (string, err
 	defer f.mu.Unlock()
 	f.clientes = append(f.clientes, c)
 	return f.id("cus_"), nil
+}
+
+func (f *asaasFalso) AtualizarCliente(_ context.Context, id string, c ClienteNovo) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.atualizados = append(f.atualizados, id+" "+c.Telefone)
+	return nil
 }
 
 func (f *asaasFalso) CriarAssinatura(_ context.Context, a AssinaturaNova) (string, error) {
@@ -171,7 +179,9 @@ func montar(t *testing.T, comAsaas bool) *ambiente {
 		{ID: "plano-mensal", Codigo: "MENSAL", Nome: "Só mensal", Modulos: []string{}, PrecoMensal: &precoMensal},
 	}}
 	empresas := empresasFalsas{
-		a.empresaA.String(): {RazaoSocial: "Empresa A Ltda", Cnpj: "11222333000181", Email: "financeiro@a.test"},
+		a.empresaA.String(): {RazaoSocial: "Empresa A Ltda", Cnpj: "11222333000181", Email: "financeiro@a.test",
+			Telefone: "47988887777", Endereco: &EnderecoDoPagador{Cep: "89000000", Logradouro: "Rua A", Numero: "10",
+				Bairro: "Centro", Cidade: "Blumenau", Uf: "SC"}},
 		a.empresaB.String(): {RazaoSocial: "Empresa B"},
 	}
 	deps := Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Empresas: empresas}
@@ -312,8 +322,9 @@ func TestAssinaturaPixBoleto(t *testing.T) {
 		r.Vigente != nil || r.Situacao != SituacaoEmTeste {
 		t.Fatalf("depois de assinar: %+v %+v", r, r.Pendente)
 	}
-	if len(a.asaas.clientes) != 1 || a.asaas.clientes[0] != (ClienteNovo{Nome: "Empresa A Ltda", CpfCnpj: "11222333000181",
-		Email: "financeiro@a.test", Referencia: a.empresaA.String()}) {
+	if c := a.asaas.clientes; len(c) != 1 || c[0].Nome != "Empresa A Ltda" || c[0].CpfCnpj != "11222333000181" ||
+		c[0].Email != "financeiro@a.test" || c[0].Referencia != a.empresaA.String() || c[0].Telefone != "47988887777" ||
+		c[0].Endereco == nil || c[0].Endereco.Bairro != "Centro" {
 		t.Fatalf("cliente: %+v", a.asaas.clientes)
 	}
 	if s := a.asaas.assinaturas[0]; s.Cliente != "cus_1" || s.Ciclo != "MONTHLY" || s.Valor != 9990 ||
@@ -373,7 +384,8 @@ func TestAssinaturaCartao(t *testing.T) {
 	if r.Pendente == nil || valor(r.Pendente.Link) != "https://asaas.test/c/chk_2" || r.Pendente.Valor.String() != "999.00" {
 		t.Fatalf("checkout: %+v", r.Pendente)
 	}
-	if c := a.asaas.checkouts[0]; c.Pagador.CpfCnpj == "" || c.Ciclo != "YEARLY" || c.Valor != 99900 ||
+	if c := a.asaas.checkouts[0]; c.Pagador.CpfCnpj == "" || c.Pagador.Telefone != "47988887777" ||
+		c.Pagador.Endereco == nil || c.Pagador.Endereco.Cep != "89000000" || c.Ciclo != "YEARLY" || c.Valor != 99900 ||
 		c.URLDeSucesso != "https://app.test/assinatura?pagamento=concluido" || c.URLDeCancelamento != "https://app.test/assinatura" {
 		t.Fatalf("checkout pedido: %+v", c)
 	}
@@ -430,6 +442,10 @@ func TestAssinaturaCartao(t *testing.T) {
 		t.Fatalf("operador: %d %s", rec.Code, rec.Body.String())
 	}
 	a.erro(a.chamar("GET", "/cobranca/empresas/"+a.empresaA.String(), a.gestorA, ""), 403, "COMUM.ACESSO_NEGADO")
+	// a segunda assinatura reaproveita o cliente e regrava nele o telefone e o endereço
+	if len(a.asaas.clientes) != 1 || len(a.asaas.atualizados) != 1 || a.asaas.atualizados[0] != "cus_1 47988887777" {
+		t.Fatalf("cliente: criados %d, atualizados %v", len(a.asaas.clientes), a.asaas.atualizados)
+	}
 }
 
 func TestRecusas(t *testing.T) {

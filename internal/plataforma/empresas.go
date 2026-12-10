@@ -28,16 +28,19 @@ const (
 
 // Empresa é o cliente (tenant).
 type Empresa struct {
-	ID              string `dynamodbav:"id"`
-	RazaoSocial     string `dynamodbav:"razaoSocial"`
-	NomeFantasia    string `dynamodbav:"nomeFantasia,omitempty"`
-	Cnpj            string `dynamodbav:"cnpj"`
-	Dominio         string `dynamodbav:"dominio"`
-	Situacao        string `dynamodbav:"situacao"`
-	CriadaEm        int64  `dynamodbav:"criadaEm"`
-	TermosVersao    string `dynamodbav:"termosVersao,omitempty"`
-	TermosAceitosEm int64  `dynamodbav:"termosAceitosEm,omitempty"`
-	Versao          int64  `dynamodbav:"versao"`
+	ID           string `dynamodbav:"id"`
+	RazaoSocial  string `dynamodbav:"razaoSocial"`
+	NomeFantasia string `dynamodbav:"nomeFantasia,omitempty"`
+	Cnpj         string `dynamodbav:"cnpj"`
+	// Telefone (só dígitos, DDD + número) e Endereco: opcionais; vão para o Asaas na assinatura.
+	Telefone        string    `dynamodbav:"telefone,omitempty"`
+	Endereco        *Endereco `dynamodbav:"endereco,omitempty"`
+	Dominio         string    `dynamodbav:"dominio"`
+	Situacao        string    `dynamodbav:"situacao"`
+	CriadaEm        int64     `dynamodbav:"criadaEm"`
+	TermosVersao    string    `dynamodbav:"termosVersao,omitempty"`
+	TermosAceitosEm int64     `dynamodbav:"termosAceitosEm,omitempty"`
+	Versao          int64     `dynamodbav:"versao"`
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão definitiva (situação EXCLUINDO).
 	ExclusaoPedidaEm int64 `dynamodbav:"exclusaoPedidaEm,omitempty"`
 }

@@ -36,6 +36,8 @@ func TestClienteDoAsaas(t *testing.T) {
 				return
 			}
 			_, _ = w.Write([]byte(`{"object":"customer","id":"cus_1"}`))
+		case "POST /v3/customers/cus_1":
+			_, _ = w.Write([]byte(`{"object":"customer","id":"cus_1"}`))
 		case "POST /v3/subscriptions":
 			if _, pix := corpo["pixAutomaticAuthorizationMode"]; pix && corpo["description"] == "sem-pix" {
 				w.WriteHeader(http.StatusBadRequest)
@@ -94,7 +96,8 @@ func TestClienteDoAsaas(t *testing.T) {
 		t.Fatalf("primeira: %+v %v", c, err)
 	}
 
-	k, err := a.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: "Beta Ltda", CpfCnpj: "11222333000181"}, Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
+	k, err := a.CriarCheckout(ctx, CheckoutNovo{Pagador: ClienteNovo{Nome: "Beta Ltda", CpfCnpj: "11222333000181", Telefone: "47988887777",
+		Endereco: &EnderecoDoPagador{Cep: "89000000", Logradouro: "Rua A", Numero: "10", Bairro: "Centro"}}, Ciclo: cicloAnualDoAsaas, Vencimento: "2026-12-07",
 		Nome: "Plano com um nome bem comprido demais", Valor: 49900, URLDeSucesso: "s", URLDeCancelamento: "c"})
 	if err != nil || k.ID != "chk-1" || !strings.HasSuffix(k.Link, "/chk-1") {
 		t.Fatalf("checkout: %+v %v", k, err)
@@ -102,7 +105,8 @@ func TestClienteDoAsaas(t *testing.T) {
 	b, _ = json.Marshal(corpos[4])
 	if !strings.Contains(string(b), `"chargeTypes":["RECURRENT"]`) || !strings.Contains(string(b), `"billingTypes":["CREDIT_CARD"]`) ||
 		!strings.Contains(string(b), `"name":"Plano com um nome bem comprido"`) || !strings.Contains(string(b), `"cycle":"YEARLY"`) || strings.Contains(string(b), `"customer"`) ||
-		!strings.Contains(string(b), `"customerData":{"cpfCnpj":"11222333000181","name":"Beta Ltda"}`) {
+		!strings.Contains(string(b), `"customerData":{"address":"Rua A","addressNumber":"10","cpfCnpj":"11222333000181",`+
+			`"name":"Beta Ltda","phone":"47988887777","phoneNumber":"47988887777","postalCode":"89000000","province":"Centro"}`) {
 		t.Fatalf("corpo do checkout: %s", b)
 	}
 
@@ -143,6 +147,14 @@ func TestClienteDoAsaas(t *testing.T) {
 		t.Fatal("voltou a pedir o Pix Automático")
 	}
 
+	if err := a.AtualizarCliente(ctx, "cus_1", ClienteNovo{Nome: "A", CpfCnpj: "11222333000181", Telefone: "47988887777",
+		Endereco: &EnderecoDoPagador{Cep: "89000000", Logradouro: "Rua A", Numero: "10", Bairro: "Centro"}}); err != nil {
+		t.Fatalf("atualizar: %v", err)
+	}
+	if c := corpos[len(corpos)-1]; c["mobilePhone"] != "47988887777" || c["postalCode"] != "89000000" ||
+		c["addressNumber"] != "10" || c["province"] != "Centro" {
+		t.Fatalf("corpo do cliente: %v", c)
+	}
 	_, err = a.BuscarAssinatura(ctx, "sub_erro")
 	if !errors.As(err, &e) || e.Codigo != "COBRANCA.ASAAS_INDISPONIVEL" {
 		t.Fatalf("5xx: %v", err)
