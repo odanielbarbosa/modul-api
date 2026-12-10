@@ -86,6 +86,9 @@ type Plano struct {
 	// Itens: o que mais vem no plano, como a landing lista ("1h de consultoria inclusa", "Empresa adicional" com
 	// preço). Pequeno e limitado (até maxItensDoPlano), por isso dentro do item do plano.
 	Itens []ItemDoPlano `dynamodbav:"itens,omitempty"`
+	// OrdemNoSite: a posição do card na landing (1 = o primeiro), definida pelo operador; nil = depois dos
+	// numerados, pelo preço.
+	OrdemNoSite *int `dynamodbav:"ordemNoSite,omitempty"`
 }
 
 // ItemDoPlano é um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").

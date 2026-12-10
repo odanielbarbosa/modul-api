@@ -1979,7 +1979,7 @@
     },
     "/site/planos" : {
       "get" : {
-        "description" : "Público (a landing): os planos ativos com preço mensal, do mais barato ao mais caro. Cache de 60 s.",
+        "description" : "Público (a landing): os planos ativos com preço mensal, na ordem do operador (ordemNoSite) e, sem ela, do mais barato ao mais caro. Cache de 60 s.",
         "operationId" : "planosNoSite",
         "responses" : {
           "200" : {
@@ -2397,6 +2397,13 @@
               "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
             },
             "description" : "Até 12. Nulo = mantém (na criação, nenhum); [] = tira todos."
+          },
+          "ordemNoSite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 99,
+            "minimum" : 0,
+            "description" : "Posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira."
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -2465,6 +2472,13 @@
               "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
             },
             "description" : "Até 12. Nulo = mantém (na criação, nenhum); [] = tira todos."
+          },
+          "ordemNoSite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 99,
+            "minimum" : 0,
+            "description" : "Posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira."
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -2561,6 +2575,11 @@
               "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
             },
             "description" : "O que mais vem no plano (a landing lista)."
+          },
+          "ordemNoSite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Posição do card na landing (1 = o primeiro); nulo = depois dos numerados, pelo preço."
           }
         }
       },
@@ -3591,6 +3610,11 @@
             "items" : {
               "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
             }
+          },
+          "ordemNoSite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Posição definida pelo operador; a lista já vem nessa ordem."
           }
         },
         "required" : [ "destaque", "modulos", "nome", "precoMensal", "itens" ]

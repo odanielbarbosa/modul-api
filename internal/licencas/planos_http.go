@@ -40,6 +40,7 @@ type planoResposta struct {
 	PrecoMensalDepois *Centavos         `json:"precoMensalDepois"`
 	Destaque          bool              `json:"destaque"`
 	Itens             []itemDoPlanoJSON `json:"itens"`
+	OrdemNoSite       *int              `json:"ordemNoSite"`
 }
 
 // itemDoPlanoJSON: o item na API; precoMensal nulo = incluso, com valor = adicional por mês.
@@ -64,7 +65,7 @@ func doPlano(p Plano) planoResposta {
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
 		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
-		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens)}
+		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite}
 }
 
 type planoDaEmpresaResposta struct {
@@ -138,6 +139,7 @@ type dadosDoPlano struct {
 	PrecoMensalDepois *Centavos
 	Destaque          *bool
 	Itens             *[]itemDoPlanoJSON
+	OrdemNoSite       *int
 }
 
 // maxItensDoPlano: o card da landing não comporta mais que isso.
@@ -164,11 +166,13 @@ type pedidoDeCriarPlano struct {
 	// Itens: os benefícios do plano (texto até 80; precoMensal = adicional por mês). Nulo = mantém (na criação,
 	// nenhum); [] = tira todos.
 	Itens *[]itemDoPlanoJSON `json:"itens"`
+	// OrdemNoSite: a posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira.
+	OrdemNoSite *int `json:"ordemNoSite" validate:"omitempty,gte=0,lte=99" msg:"gte:ordem no site não pode ser negativa|lte:ordem no site deve ser no máximo 99"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque, p.Itens}
+		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite}
 }
 
 type pedidoDeEditarPlano struct {
@@ -192,11 +196,13 @@ type pedidoDeEditarPlano struct {
 	// Itens: os benefícios do plano (texto até 80; precoMensal = adicional por mês). Nulo = mantém (na criação,
 	// nenhum); [] = tira todos.
 	Itens *[]itemDoPlanoJSON `json:"itens"`
+	// OrdemNoSite: a posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira.
+	OrdemNoSite *int `json:"ordemNoSite" validate:"omitempty,gte=0,lte=99" msg:"gte:ordem no site não pode ser negativa|lte:ordem no site deve ser no máximo 99"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque, p.Itens}
+		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite}
 }
 
 var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
@@ -236,6 +242,14 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	}
 	if pedido.Destaque != nil {
 		p.Destaque = *pedido.Destaque
+	}
+	if o := pedido.OrdemNoSite; o != nil {
+		if *o == 0 {
+			p.OrdemNoSite = nil
+		} else {
+			ordem := *o
+			p.OrdemNoSite = &ordem
+		}
 	}
 	if pedido.Itens != nil {
 		itens, err := itensDoPedido(*pedido.Itens)
@@ -542,9 +556,11 @@ type planoNoSite struct {
 	PrecoMensalDepois  *Centavos         `json:"precoMensalDepois"`
 	Destaque           bool              `json:"destaque"`
 	Itens              []itemDoPlanoJSON `json:"itens"`
+	OrdemNoSite        *int              `json:"ordemNoSite"`
 }
 
-// planosNoSite: público (a landing). Os planos ativos com preço mensal, do mais barato ao mais caro.
+// planosNoSite: público (a landing). Os planos ativos com preço mensal, na ordem do operador (OrdemNoSite) e,
+// sem ela, do mais barato ao mais caro.
 func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 	planos, err := m.s.listarPlanos(r.Context())
 	if err != nil {
@@ -562,9 +578,19 @@ func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 		lista = append(lista, planoNoSite{Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 			LimiteDeUsuarios: p.LimiteDeUsuarios, PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
 			PrecoMensal: Centavos(*p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
-			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens)})
+			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite})
 	}
 	slices.SortStableFunc(lista, func(a, b planoNoSite) int {
+		// a ordem do operador primeiro (os sem ordem depois), e o preço desempata
+		if (a.OrdemNoSite == nil) != (b.OrdemNoSite == nil) {
+			if a.OrdemNoSite != nil {
+				return -1
+			}
+			return 1
+		}
+		if a.OrdemNoSite != nil && *a.OrdemNoSite != *b.OrdemNoSite {
+			return *a.OrdemNoSite - *b.OrdemNoSite
+		}
 		if a.PrecoMensal != b.PrecoMensal {
 			if a.PrecoMensal < b.PrecoMensal {
 				return -1
