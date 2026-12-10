@@ -374,7 +374,7 @@ func TestPlanos(t *testing.T) {
 	a.exigir(a.chamar("GET", "/planos", a.operador, ""), 200, `[]`)
 	basico := a.criarPlano(corpoDoPlano)
 	esperado := `{"id":"` + basico.ID + `","codigo":"BASICO","nome":"Básico","descricao":"Para começar",
-		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[]}`
+		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}`
 	a.exigir(a.chamar("GET", "/planos/"+basico.ID, a.operador, ""), 200, esperado)
 
 	a.erro(a.chamar("POST", "/planos", a.operador, corpoDoPlano), 409, "CONTRATO_LICENCA.PLANO_JA_EXISTE")
@@ -401,7 +401,7 @@ func TestPlanos(t *testing.T) {
 
 	editar := `{"nome":"Básico 2","modulos":["CONTRATOS"],"ativo":false,"versao":0}`
 	a.exigir(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 200, `{"id":"`+basico.ID+`","codigo":"BASICO",
-		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[]}`)
+		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}`)
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 409, "COMUM.CONFLITO_DE_VERSAO")
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, `{"nome":"B","modulos":[]}`), 400, "COMUM.DADOS_INVALIDOS")
 	a.erro(a.chamar("PUT", "/planos/"+uuid.NewString(), a.operador, editar), 404, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO")
@@ -434,7 +434,7 @@ func TestPlanoDaEmpresa(t *testing.T) {
 
 	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","validoAte":null,"plano":{"id":"` + basico.ID +
 		`","codigo":"BASICO","nome":"Básico","descricao":"Para começar","modulos":["FINANCEIRO","LIA"],
-		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[]}}`
+		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}}`
 	a.exigir(a.chamar("PUT", caminho, a.operador, `{"planoId":"`+basico.ID+`"}`), 200, esperado)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, esperado)
 
@@ -614,10 +614,10 @@ func TestPlanosNoSite(t *testing.T) {
 	// público, do mais barato ao mais caro, só os ativos com preço mensal
 	a.exigir(a.chamar("GET", "/site/planos", "", ""), 200, `[
 		{"nome":"Básico","descricao":null,"modulos":["FINANCEIRO"],"limiteDeUsuarios":2,"pedidosDaLiaPorMes":null,
-		 "precoMensal":149.90,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[]},
+		 "precoMensal":149.90,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null},
 		{"nome":"Completo","descricao":"Pra equipe inteira","modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":null,
 		 "pedidosDaLiaPorMes":5000,"precoMensal":349.90,"precoAnual":3499.00,"precoMensalDepois":449.90,"destaque":true,
-		 "itens":[{"texto":"1h de consultoria inclusa","precoMensal":null},{"texto":"Empresa adicional","precoMensal":99.00}]}]`)
+		 "itens":[{"texto":"1h de consultoria inclusa","precoMensal":null},{"texto":"Empresa adicional","precoMensal":99.00}],"ordemNoSite":null}]`)
 
 	// editar sem os campos novos (o app de gestão antigo) mantém; zero tira o preço do 2º ano
 	base := `{"nome":"Completo","modulos":["FINANCEIRO","LIA"],"ativo":true,"precoMensal":349.90`
@@ -644,4 +644,37 @@ func TestPlanosNoSite(t *testing.T) {
 		"CONTRATO_LICENCA.DADOS_INVALIDOS")
 	a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"Y","nome":"Y","modulos":[],"itens":[{"texto":"A","precoMensal":0}]}`), 422,
 		"CONTRATO_LICENCA.DADOS_INVALIDOS")
+}
+
+func TestOrdemDosPlanosNoSite(t *testing.T) {
+	a := montar(t)
+	barato := a.criarPlano(`{"codigo":"BARATO","nome":"Barato","modulos":[],"precoMensal":100,"ordemNoSite":3}`)
+	a.criarPlano(`{"codigo":"CARO","nome":"Caro","modulos":[],"precoMensal":300,"ordemNoSite":1}`)
+	a.criarPlano(`{"codigo":"MEIO","nome":"Meio","modulos":[],"precoMensal":200,"ordemNoSite":2}`)
+	a.criarPlano(`{"codigo":"SEM","nome":"Sem ordem","modulos":[],"precoMensal":50}`)
+	nomes := func() []string {
+		var lista []struct{ Nome string }
+		if err := json.Unmarshal(a.chamar("GET", "/site/planos", "", "").Body.Bytes(), &lista); err != nil {
+			t.Fatal(err)
+		}
+		r := []string{}
+		for _, p := range lista {
+			r = append(r, p.Nome)
+		}
+		return r
+	}
+	if n := nomes(); strings.Join(n, ",") != "Caro,Meio,Barato,Sem ordem" {
+		t.Fatalf("na ordem do operador, os sem ordem no fim: %v", n)
+	}
+	// editar sem o campo mantém; 0 tira (vai para o fim, pelo preço)
+	base := `{"nome":"Barato","modulos":[],"ativo":true,"precoMensal":100`
+	a.exigir(a.chamar("PUT", "/planos/"+barato.ID, a.operador, base+`}`), 200, "")
+	if n := nomes(); n[2] != "Barato" {
+		t.Fatalf("editar sem a ordem apagou: %v", n)
+	}
+	a.exigir(a.chamar("PUT", "/planos/"+barato.ID, a.operador, base+`,"ordemNoSite":0}`), 200, "")
+	if n := nomes(); strings.Join(n, ",") != "Caro,Meio,Sem ordem,Barato" {
+		t.Fatalf("0 tira a ordem: %v", n)
+	}
+	a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"Y","nome":"Y","modulos":[],"ordemNoSite":-1}`), 400, "COMUM.DADOS_INVALIDOS")
 }
