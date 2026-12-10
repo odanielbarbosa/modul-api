@@ -2390,6 +2390,13 @@
           "destaque" : {
             "type" : "boolean",
             "description" : "Plano em evidência na landing. Nulo = mantém (na criação, não)."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
+            },
+            "description" : "Até 12. Nulo = mantém (na criação, nenhum); [] = tira todos."
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -2451,6 +2458,13 @@
           "destaque" : {
             "type" : "boolean",
             "description" : "Plano em evidência na landing. Nulo = mantém (na criação, não)."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
+            },
+            "description" : "Até 12. Nulo = mantém (na criação, nenhum); [] = tira todos."
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -2540,6 +2554,13 @@
           "destaque" : {
             "type" : "boolean",
             "description" : "Plano em evidência na landing (\"Mais escolhido\")."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
+            },
+            "description" : "O que mais vem no plano (a landing lista)."
           }
         }
       },
@@ -3564,9 +3585,29 @@
           "precoMensalDepois" : {
             "type" : "number",
             "description" : "Mensal do 2º ano em diante; nulo = o mesmo de sempre."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratoLicencaItemDoPlano"
+            }
           }
         },
-        "required" : [ "destaque", "modulos", "nome", "precoMensal" ]
+        "required" : [ "destaque", "modulos", "nome", "precoMensal", "itens" ]
+      },
+      "ContratoLicencaItemDoPlano" : {
+        "type" : "object",
+        "properties" : {
+          "precoMensal" : {
+            "type" : "number",
+            "description" : "Adicional por mês em reais; nulo = incluso no plano."
+          },
+          "texto" : {
+            "type" : "string",
+            "description" : "Até 80 caracteres, ex.: 1h de consultoria inclusa."
+          }
+        },
+        "required" : [ "texto" ]
       }
     },
     "securitySchemes" : {
