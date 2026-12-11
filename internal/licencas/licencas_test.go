@@ -374,7 +374,7 @@ func TestPlanos(t *testing.T) {
 	a.exigir(a.chamar("GET", "/planos", a.operador, ""), 200, `[]`)
 	basico := a.criarPlano(corpoDoPlano)
 	esperado := `{"id":"` + basico.ID + `","codigo":"BASICO","nome":"Básico","descricao":"Para começar",
-		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}`
+		"modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null,"pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null}`
 	a.exigir(a.chamar("GET", "/planos/"+basico.ID, a.operador, ""), 200, esperado)
 
 	a.erro(a.chamar("POST", "/planos", a.operador, corpoDoPlano), 409, "CONTRATO_LICENCA.PLANO_JA_EXISTE")
@@ -401,7 +401,7 @@ func TestPlanos(t *testing.T) {
 
 	editar := `{"nome":"Básico 2","modulos":["CONTRATOS"],"ativo":false,"versao":0}`
 	a.exigir(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 200, `{"id":"`+basico.ID+`","codigo":"BASICO",
-		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}`)
+		"nome":"Básico 2","descricao":null,"modulos":["CONTRATOS"],"limiteDeUsuarios":null,"ativo":false,"padrao":false,"versao":1,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null,"pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null}`)
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, editar), 409, "COMUM.CONFLITO_DE_VERSAO")
 	a.erro(a.chamar("PUT", "/planos/"+basico.ID, a.operador, `{"nome":"B","modulos":[]}`), 400, "COMUM.DADOS_INVALIDOS")
 	a.erro(a.chamar("PUT", "/planos/"+uuid.NewString(), a.operador, editar), 404, "CONTRATO_LICENCA.PLANO_NAO_ENCONTRADO")
@@ -434,7 +434,7 @@ func TestPlanoDaEmpresa(t *testing.T) {
 
 	esperado := `{"empresaId":"` + a.empresaA.String() + `","atribuidoEm":"2026-12-07T12:00:00Z","validoAte":null,"plano":{"id":"` + basico.ID +
 		`","codigo":"BASICO","nome":"Básico","descricao":"Para começar","modulos":["FINANCEIRO","LIA"],
-		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null}}`
+		"limiteDeUsuarios":5,"ativo":true,"padrao":false,"versao":0,"pedidosDaLiaPorMes":null,"precoMensal":null,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null,"pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null}}`
 	a.exigir(a.chamar("PUT", caminho, a.operador, `{"planoId":"`+basico.ID+`"}`), 200, esperado)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, esperado)
 
@@ -614,10 +614,11 @@ func TestPlanosNoSite(t *testing.T) {
 	// público, do mais barato ao mais caro, só os ativos com preço mensal
 	a.exigir(a.chamar("GET", "/site/planos", "", ""), 200, `[
 		{"nome":"Básico","descricao":null,"modulos":["FINANCEIRO"],"limiteDeUsuarios":2,"pedidosDaLiaPorMes":null,
-		 "precoMensal":149.90,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null},
+		 "precoMensal":149.90,"precoAnual":null,"precoMensalDepois":null,"destaque":false,"itens":[],"ordemNoSite":null,"pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null},
 		{"nome":"Completo","descricao":"Pra equipe inteira","modulos":["FINANCEIRO","LIA"],"limiteDeUsuarios":null,
 		 "pedidosDaLiaPorMes":5000,"precoMensal":349.90,"precoAnual":3499.00,"precoMensalDepois":449.90,"destaque":true,
-		 "itens":[{"texto":"1h de consultoria inclusa","precoMensal":null},{"texto":"Empresa adicional","precoMensal":99.00}],"ordemNoSite":null}]`)
+		 "itens":[{"texto":"1h de consultoria inclusa","precoMensal":null},{"texto":"Empresa adicional","precoMensal":99.00}],"ordemNoSite":null,
+		 "pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null}]`)
 
 	// editar sem os campos novos (o app de gestão antigo) mantém; zero tira o preço do 2º ano
 	base := `{"nome":"Completo","modulos":["FINANCEIRO","LIA"],"ativo":true,"precoMensal":349.90`
@@ -677,4 +678,31 @@ func TestOrdemDosPlanosNoSite(t *testing.T) {
 		t.Fatalf("0 tira a ordem: %v", n)
 	}
 	a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"Y","nome":"Y","modulos":[],"ordemNoSite":-1}`), 400, "COMUM.DADOS_INVALIDOS")
+}
+
+func TestPacoteDaLiaNoPlano(t *testing.T) {
+	a := montar(t)
+	p := a.criarPlano(`{"codigo":"PACOTE","nome":"Com pacote","modulos":["LIA"],"precoMensal":100,` +
+		`"pedidosDoPacoteDaLia":100,"precoDoPacoteDaLia":10.90}`)
+	if b := a.chamar("GET", "/site/planos", "", "").Body.String(); !strings.Contains(b, `"pedidosDoPacoteDaLia":100,"precoDoPacoteDaLia":10.90`) {
+		t.Fatalf("o site mostra o pacote: %s", b)
+	}
+	base := `{"nome":"Com pacote","modulos":["LIA"],"ativo":true,"precoMensal":100`
+	// sem os campos mantém; só o preço troca o preço
+	a.exigir(a.chamar("PUT", "/planos/"+p.ID, a.operador, base+`,"precoDoPacoteDaLia":12.5}`), 200, "")
+	if b := a.chamar("GET", "/planos/"+p.ID, a.operador, "").Body.String(); !strings.Contains(b, `"pedidosDoPacoteDaLia":100,"precoDoPacoteDaLia":12.50`) {
+		t.Fatalf("só o preço troca o preço: %s", b)
+	}
+	// 0 tira os dois
+	a.exigir(a.chamar("PUT", "/planos/"+p.ID, a.operador, base+`,"pedidosDoPacoteDaLia":0}`), 200, "")
+	if b := a.chamar("GET", "/planos/"+p.ID, a.operador, "").Body.String(); !strings.Contains(b, `"pedidosDoPacoteDaLia":null,"precoDoPacoteDaLia":null`) {
+		t.Fatalf("0 tira o pacote: %s", b)
+	}
+	// pedidos sem preço, preço sem pedidos e preço zero recusados
+	for _, corpo := range []string{`"pedidosDoPacoteDaLia":100`, `"precoDoPacoteDaLia":10`, `"pedidosDoPacoteDaLia":100,"precoDoPacoteDaLia":0`} {
+		a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"Y","nome":"Y","modulos":[],`+corpo+`}`), 422,
+			"CONTRATO_LICENCA.DADOS_INVALIDOS")
+	}
+	a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"Y","nome":"Y","modulos":[],"pedidosDoPacoteDaLia":-1,"precoDoPacoteDaLia":1}`), 400,
+		"COMUM.DADOS_INVALIDOS")
 }
