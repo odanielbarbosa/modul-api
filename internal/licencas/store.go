@@ -89,6 +89,10 @@ type Plano struct {
 	// OrdemNoSite: a posição do card na landing (1 = o primeiro), definida pelo operador; nil = depois dos
 	// numerados, pelo preço.
 	OrdemNoSite *int `dynamodbav:"ordemNoSite,omitempty"`
+	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia (centavos): o pacote extra de pedidos da Lia à venda com o plano, como
+	// a landing mostra ("+ 100 pedidos por R$ 10,90"); os dois juntos ou nenhum.
+	PedidosDoPacoteDaLia *int   `dynamodbav:"pedidosDoPacoteDaLia,omitempty"`
+	PrecoDoPacoteDaLia   *int64 `dynamodbav:"precoDoPacoteDaLia,omitempty"`
 }
 
 // ItemDoPlano é um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").

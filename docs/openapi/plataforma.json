@@ -2404,6 +2404,17 @@
             "maximum" : 99,
             "minimum" : 0,
             "description" : "Posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira."
+          },
+          "pedidosDoPacoteDaLia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0,
+            "description" : "Pedidos do pacote extra da Lia à venda com o plano (a landing mostra \"+ 100 pedidos por R$ 10,90\"). Nulo = mantém (na criação, nenhum); 0 = tira o pacote."
+          },
+          "precoDoPacoteDaLia" : {
+            "type" : "number",
+            "description" : "Preço do pacote extra da Lia (reais, 2 casas), vale por 12 meses. Nulo = mantém; vai junto com os pedidos."
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -2479,6 +2490,17 @@
             "maximum" : 99,
             "minimum" : 0,
             "description" : "Posição do card na landing (1 = o primeiro). Nulo = mantém (na criação, nenhuma); 0 = tira."
+          },
+          "pedidosDoPacoteDaLia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0,
+            "description" : "Pedidos do pacote extra da Lia à venda com o plano (a landing mostra \"+ 100 pedidos por R$ 10,90\"). Nulo = mantém (na criação, nenhum); 0 = tira o pacote."
+          },
+          "precoDoPacoteDaLia" : {
+            "type" : "number",
+            "description" : "Preço do pacote extra da Lia (reais, 2 casas), vale por 12 meses. Nulo = mantém; vai junto com os pedidos."
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -2580,6 +2602,15 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Posição do card na landing (1 = o primeiro); nulo = depois dos numerados, pelo preço."
+          },
+          "pedidosDoPacoteDaLia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pedidos do pacote extra da Lia à venda com o plano (a landing mostra \"+ 100 pedidos por R$ 10,90\"). Nulo = sem pacote."
+          },
+          "precoDoPacoteDaLia" : {
+            "type" : "number",
+            "description" : "Preço do pacote extra da Lia (reais, 2 casas), vale por 12 meses. Nulo = sem pacote."
           }
         }
       },
@@ -3615,6 +3646,15 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Posição definida pelo operador; a lista já vem nessa ordem."
+          },
+          "pedidosDoPacoteDaLia" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pedidos do pacote extra da Lia à venda com o plano (a landing mostra \"+ 100 pedidos por R$ 10,90\"). Nulo = sem pacote."
+          },
+          "precoDoPacoteDaLia" : {
+            "type" : "number",
+            "description" : "Preço do pacote extra da Lia (reais, 2 casas), vale por 12 meses. Nulo = sem pacote."
           }
         },
         "required" : [ "destaque", "modulos", "nome", "precoMensal", "itens" ]
