@@ -45,12 +45,6 @@ func dataValida(s string) bool {
 // diaEm é a data (AAAA-MM-DD) do instante no fuso do negócio.
 func diaEm(t time.Time) string { return t.In(fuso).Format(formatoDeData) }
 
-// somarDias soma dias a uma data válida.
-func somarDias(dia string, n int) string {
-	t, _ := time.Parse(formatoDeData, dia)
-	return t.AddDate(0, 0, n).Format(formatoDeData)
-}
-
 // instante escreve milissegundos como ISO (UTC).
 func instante(ms int64) string { return time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z") }
 
