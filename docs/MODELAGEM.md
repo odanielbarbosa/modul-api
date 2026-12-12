@@ -75,7 +75,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 |---|---|---|---|
 | `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências | por mês, por centro de custo, por categoria, por caixa ou banco (saldo) |
-| `estoque` | — | materiais, locais (com a marca do nome), movimentos, marcas de uso | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura |
+| `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material | materiais, locais (com a marca do nome), movimentos, marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL) | — (o funil conta na leitura da partição) |
 | `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |

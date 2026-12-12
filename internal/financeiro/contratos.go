@@ -42,20 +42,31 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 	if len(p.Parcelas) == 0 {
 		return m.ContasDoContrato(ctx, e, p.ContratoID)
 	}
+	contrato := p.ContratoID
+	if _, err := m.lancarParcelas(ctx, e, p, skDoContrato(contrato), func(l *Conta) { l.ContratoID = contrato }); err != nil {
+		return api.ContasDoContrato{}, err
+	}
+	return m.ContasDoContrato(ctx, e, p.ContratoID)
+}
+
+// lancarParcelas grava as parcelas como contas PENDENTES e põe os ids delas na lista do item skLista (na mesma
+// transação); marcar põe em cada conta a referência de quem a gerou (contrato, entrada do estoque). Devolve os ids.
+func (m *Modulo) lancarParcelas(ctx context.Context, e tenant.EmpresaID, p api.ParcelasDoContrato, skLista string,
+	marcar func(*Conta)) ([]string, error) {
 	tipo := Despesa
 	if p.Receita {
 		tipo = Receita
 	}
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)
 	if err != nil {
-		return api.ContasDoContrato{}, err
+		return nil, err
 	}
 	var base Conta
 	if err := m.vincular(ctx, e, &base, p.CentroDeCustoID, ""); err != nil {
-		return api.ContasDoContrato{}, err
+		return nil, err
 	}
 	if base.FornecedorOuClienteID, base.FornecedorOuClienteNome, err = m.fornecedorOuClienteDaParte(ctx, e, p, tipo); err != nil {
-		return api.ContasDoContrato{}, err
+		return nil, err
 	}
 	total := len(p.Parcelas)
 	parc := Parcelamento{}
@@ -69,7 +80,8 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 		l := base
 		l.ID, l.Tipo, l.Valor, l.Descricao = uuid.NewString(), tipo, Dinheiro(pp.Centavos), descricao
 		l.CategoriaID, l.Categoria, l.Situacao = c.ID, c.Nome, Pendente
-		l.DataVencimento, l.CriadoEm, l.ContratoID = pp.Vencimento, agora, p.ContratoID
+		l.DataVencimento, l.CriadoEm = pp.Vencimento, agora
+		marcar(&l)
 		if parc.ID != "" {
 			l.Descricao = descricao + " (" + strconv.Itoa(i+1) + "/" + strconv.Itoa(total) + ")"
 			l.ParcelamentoID, l.Parcela, l.Parcelas = parc.ID, i+1, total
@@ -92,7 +104,7 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 			for _, l := range bloco {
 				ids = append(ids, s(l.ID))
 			}
-			t.atualizar(m.chave(e, skDoContrato(p.ContratoID)), "SET ids = list_append(if_not_exists(ids, :vazia), :novos)",
+			t.atualizar(m.chave(e, skLista), "SET ids = list_append(if_not_exists(ids, :vazia), :novos)",
 				"", nil, map[string]types.AttributeValue{
 					":vazia": &types.AttributeValueMemberL{Value: []types.AttributeValue{}},
 					":novos": &types.AttributeValueMemberL{Value: ids},
@@ -100,10 +112,14 @@ func (m *Modulo) LancarParcelasDoContrato(ctx context.Context, e tenant.EmpresaI
 			return nil
 		})
 		if err != nil {
-			return api.ContasDoContrato{}, err
+			return nil, err
 		}
 	}
-	return m.ContasDoContrato(ctx, e, p.ContratoID)
+	ids := make([]string, len(contas))
+	for i, l := range contas {
+		ids[i] = l.ID
+	}
+	return ids, nil
 }
 
 // fornecedorOuClienteDaParte é o fornecedor ou cliente com o nome da parte (sem diferenciar maiúsculas) ou um
@@ -159,8 +175,13 @@ func (m *Modulo) fornecedorOuClienteDaParte(ctx context.Context, e tenant.Empres
 
 // contasLancadas lê as contas do contrato (todas as situações), em lote.
 func (m *Modulo) contasLancadas(ctx context.Context, e tenant.EmpresaID, contrato string) ([]Conta, error) {
+	return m.contasDaLista(ctx, e, skDoContrato(contrato))
+}
+
+// contasDaLista lê as contas cujos ids estão no item skLista (CONTRATOCONTA#, ENTRADACONTA#), em lote.
+func (m *Modulo) contasDaLista(ctx context.Context, e tenant.EmpresaID, skLista string) ([]Conta, error) {
 	var lista contasDoContrato
-	ok, err := m.obter(ctx, e, skDoContrato(contrato), &lista)
+	ok, err := m.obter(ctx, e, skLista, &lista)
 	if err != nil || !ok || len(lista.IDs) == 0 {
 		return nil, err
 	}

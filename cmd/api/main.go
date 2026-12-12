@@ -134,7 +134,10 @@ func rodar() error {
 	})
 	modulos = append(modulos, modComercial)
 	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
-	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
+	modEstoque := estoque.Novo(estoque.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Financeiro: modFinanceiro,
+		Usuarios: usuariosDosContratos{modPlataforma},
+	})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
 	cc := cfg.Lia
