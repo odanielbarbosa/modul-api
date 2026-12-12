@@ -15,6 +15,7 @@
 //	SK = ANEXO#<conta>#<id>             metadados do comprovante (o arquivo fica no S3)
 //	SK = AVISO#<usuário>                a escolha do aviso por e-mail
 //	SK = SEQ#CONTA                      o último número de conta da empresa
+//	SK = REGRAEXTRATO#<id>              regra de conciliação por palavra do extrato
 //	SK = FILTROS#<usuário>              os filtros salvos da pessoa na tela Contas ("Meus filtros")
 //	SK = ETIQUETAS                      as etiquetas já usadas nas contas (conjunto, ADD na transação; só sugestão)
 //	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTABANCARIA#<id>, TRANSF#<id>   caixa e bancos
@@ -227,6 +228,10 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/lancar", m.lancarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/ignorar", m.ignorarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/desfazer", m.desfazerIgnorar)
+	r("GET", "/extrato/regras", m.listarRegrasDoExtrato)
+	r("POST", "/extrato/regras", m.criarRegraDoExtrato)
+	r("PUT", "/extrato/regras/{regraId}", m.editarRegraDoExtrato)
+	r("DELETE", "/extrato/regras/{regraId}", m.excluirRegraDoExtrato)
 	r("GET", "/transferencias", m.listarTransferencias)
 	r("POST", "/transferencias", m.registrarTransferencia)
 	r("DELETE", "/transferencias/{id}", m.excluirTransferencia)

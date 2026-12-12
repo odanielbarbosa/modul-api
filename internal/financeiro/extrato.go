@@ -346,6 +346,8 @@ type respostaDaLinha struct {
 	Situacao  string               `json:"situacao"`
 	ContaID   *string              `json:"contaId"`
 	Sugestoes []respostaDaSugestao `json:"sugestoes"`
+	// Regra que bate na linha pendente sem sugestão (regras_do_extrato.go): "Lançar como <categoria>".
+	Regra *respostaDaRegra `json:"regra"`
 }
 
 func deLinha(l LinhaDoExtrato, sugestoes []Conta) respostaDaLinha {
@@ -387,8 +389,12 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var abertas []Conta
+	var regras []RegraDoExtrato
 	if situacao == LinhaPendente || situacao == "TODAS" {
 		if abertas, err = m.contasEmAberto(ctx, e); err != nil {
+			return err
+		}
+		if regras, err = m.regrasDoExtrato(ctx, e); err != nil {
 			return err
 		}
 	}
@@ -407,7 +413,14 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 		if l.Situacao == LinhaPendente {
 			sugestoes = sugerir(l, abertas)
 		}
-		resposta = append(resposta, deLinha(l, sugestoes))
+		linha := deLinha(l, sugestoes)
+		if l.Situacao == LinhaPendente && len(sugestoes) == 0 && l.Valor != 0 {
+			if regra := regraDaLinha(l, regras); regra != nil {
+				resposta := deRegra(*regra)
+				linha.Regra = &resposta
+			}
+		}
+		resposta = append(resposta, linha)
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }

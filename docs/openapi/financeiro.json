@@ -2182,6 +2182,120 @@
         },
         "tags" : [ "financeiro-conta-controller" ]
       }
+    },
+    "/financeiro/extrato/regras" : {
+      "get" : {
+        "operationId" : "listarRegrasDoExtrato",
+        "summary" : "Regras de conciliação por palavra da empresa, em ordem do texto",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      },
+      "post" : {
+        "operationId" : "criarRegraDoExtrato",
+        "summary" : "Cria uma regra: o que tem o texto na descrição do extrato (sem diferenciar maiúsculas nem acentos) é da categoria, com o tipo e, se quiser, o fornecedor ou cliente e o centro de custo. Categoria nova é cadastrada. 409 REGRA_DO_EXTRATO_JA_EXISTE = mesmo texto e tipo. Até 200 regras.",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/extrato/regras/{regraId}" : {
+      "put" : {
+        "operationId" : "editarRegraDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "regraId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      },
+      "delete" : {
+        "operationId" : "excluirRegraDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "regraId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
     }
   },
   "components" : {
@@ -3574,9 +3688,17 @@
           "valor" : {
             "type" : "number",
             "description" : "Positivo = entrou (crédito); negativo = saiu (débito)"
+          },
+          "regra" : {
+            "description" : "Na linha pendente sem sugestão: a regra que bate (\"Lançar como <categoria>\"); nulo = nenhuma.",
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/FinanceiroRegraDoExtratoResponse"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "data", "descricao", "id", "situacao", "sugestoes", "valor" ]
+        "required" : [ "data", "descricao", "id", "regra", "situacao", "sugestoes", "valor" ]
       },
       "FinanceiroConciliarLinhaCommand" : {
         "type" : "object",
@@ -3718,6 +3840,76 @@
           }
         },
         "required" : [ "filtros" ]
+      },
+      "FinanceiroRegraDoExtratoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "texto" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 2
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "RECEITA", "DESPESA" ]
+          },
+          "categoria" : {
+            "type" : "string",
+            "description" : "Nome da categoria (nova é cadastrada)."
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Obrigatória no PUT (lock otimista)."
+          }
+        },
+        "required" : [ "categoria", "texto", "tipo" ]
+      },
+      "FinanceiroRegraDoExtratoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "tipo" : {
+            "type" : "string",
+            "enum" : [ "RECEITA", "DESPESA" ]
+          },
+          "categoria" : {
+            "type" : "string"
+          },
+          "centroDeCustoId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "centroDeCustoNome" : {
+            "type" : [ "string", "null" ]
+          },
+          "fornecedorOuClienteId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "fornecedorOuClienteNome" : {
+            "type" : [ "string", "null" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "categoria", "centroDeCustoId", "centroDeCustoNome", "fornecedorOuClienteId", "fornecedorOuClienteNome", "id", "texto", "tipo", "versao" ]
       }
     },
     "securitySchemes" : {
