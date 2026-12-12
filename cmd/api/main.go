@@ -130,7 +130,7 @@ func rodar() error {
 		Auditoria: modAuditoria, Limites: deps.Limites,
 	}, comercial.Config{
 		Fonte: cfg.FonteDoComercial, URLDaFonte: cfg.URLDaFonteDoComercial, ChamadasPorMinuto: cfg.ChamadasPorMinutoDoComercial,
-		BuscasPorDia: cfg.CotaDiariaDoComercial,
+		BuscasPorDia: cfg.CotaDiariaDoComercial, Empresa: empresaDoComercial(cfg.EmpresaDoComercial),
 	})
 	modulos = append(modulos, modComercial)
 	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
@@ -281,6 +281,14 @@ type empresasDaPlataforma struct{ p *plataforma.Modulo }
 
 func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error) {
 	return e.p.EmpresaAtiva(ctx, empresa)
+}
+
+// empresaDoComercial é o MODUL_COMERCIAL_EMPRESA_ID (já validado pela config; vazio = zero, não configurada).
+func empresaDoComercial(id string) uuid.UUID {
+	if id == "" {
+		return uuid.Nil
+	}
+	return uuid.MustParse(id)
 }
 
 // licencaDoFinanceiro: o financeiro vale com o módulo ligado e licenciado para a empresa.
