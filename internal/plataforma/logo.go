@@ -182,8 +182,13 @@ func (m *Modulo) lerLogo(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.Header().Set("Content-Type", e.LogoTipo)
 	w.Header().Set("Content-Length", strconv.Itoa(len(conteudo)))
-	// Só no navegador de quem está logado; a URL leva ?v=<logoAtualizadoEm>, então trocar o logo já busca o novo.
-	w.Header().Set("Cache-Control", "private, max-age=86400")
+	// Só no navegador de quem está logado. Com ?v=<logoAtualizadoEm>, a URL muda quando o logo muda: pode guardar;
+	// sem a versão, o navegador confere a cada vez (senão mostraria o logo velho depois da troca).
+	if r.URL.Query().Get("v") != "" {
+		w.Header().Set("Cache-Control", "private, max-age=86400")
+	} else {
+		w.Header().Set("Cache-Control", "private, no-cache")
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
 	_, err = w.Write(conteudo)
