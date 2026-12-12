@@ -93,16 +93,6 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
-	modPlataforma := plataforma.Novo(plataforma.Deps{
-		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria,
-	}, plataforma.Config{
-		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
-		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
-		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
-		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
-	})
-	empresasAtivas.p = modPlataforma
 	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{
 		Endereco: cfg.EnderecoDoS3, Regiao: cfg.RegiaoDoS3, Bucket: cfg.BucketDoS3,
 		ChaveDeAcesso: cfg.ChaveDoS3, Segredo: cfg.SegredoDoS3,
@@ -110,6 +100,16 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
+	modPlataforma := plataforma.Novo(plataforma.Deps{
+		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
+		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria, Arquivos: arqs,
+	}, plataforma.Config{
+		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
+		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
+		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
+		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
+	})
+	empresasAtivas.p = modPlataforma
 	modFinanceiro := financeiro.Novo(financeiro.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
@@ -123,6 +123,7 @@ func rodar() error {
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
+	modPlataforma.RegistrarLimpeza("logo", modPlataforma.LimparLogo)
 	modPlataforma.RegistrarLimpeza(financeiro.Tabela.Nome, modFinanceiro.LimparEmpresa)
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modComercial := comercial.Novo(comercial.Deps{

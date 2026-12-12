@@ -43,6 +43,9 @@ type Empresa struct {
 	Versao          int64     `dynamodbav:"versao"`
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão definitiva (situação EXCLUINDO).
 	ExclusaoPedidaEm int64 `dynamodbav:"exclusaoPedidaEm,omitempty"`
+	// Logo (opcional): o tipo da imagem guardada no serviço de arquivos e quando ela mudou (ver logo.go).
+	LogoTipo         string `dynamodbav:"logoTipo,omitempty"`
+	LogoAtualizadoEm int64  `dynamodbav:"logoAtualizadoEm,omitempty"`
 }
 
 // empresas guarda as empresas na tabela plataforma:

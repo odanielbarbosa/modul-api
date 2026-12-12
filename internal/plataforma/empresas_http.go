@@ -44,6 +44,7 @@ func (m *Modulo) rotasDeEmpresas(rt *web.Roteador) {
 	rt.Handle("PUT /empresas/{id}/dominio", escrever(web.Handler(m.alterarDominioDaEmpresa)))
 	rt.Handle("GET /cep/{cep}", escrever(web.Handler(m.buscarCep)))
 	rt.Handle("POST /empresas/{id}/administrador", operador(web.Handler(m.criarAdministrador)))
+	m.rotasDoLogo(rt, escrever)
 }
 
 // algumAcesso recusa quem não tem nenhum dos acessos (o hasAnyAuthority do Java): 403 COMUM.ACESSO_NEGADO.
@@ -85,6 +86,8 @@ type respostaDaEmpresa struct {
 	Situacao     string    `json:"situacao"`
 	CriadaEm     time.Time `json:"criadaEm"`
 	Versao       int64     `json:"versao"`
+	// LogoAtualizadoEm: quando o logo mudou (null = sem logo); o front põe na URL do logo (?v=) para furar o cache.
+	LogoAtualizadoEm *time.Time `json:"logoAtualizadoEm"`
 }
 
 func daEmpresa(e Empresa) respostaDaEmpresa {
@@ -97,6 +100,10 @@ func daEmpresa(e Empresa) respostaDaEmpresa {
 		r.Telefone = &e.Telefone
 	}
 	r.Endereco = e.Endereco
+	if e.LogoTipo != "" {
+		t := instante(e.LogoAtualizadoEm)
+		r.LogoAtualizadoEm = &t
+	}
 	return r
 }
 
