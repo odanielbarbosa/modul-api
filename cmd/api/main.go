@@ -99,7 +99,7 @@ func rodar() error {
 	}, plataforma.Config{
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
-		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID,
+		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
 		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
 	})
 	empresasAtivas.p = modPlataforma

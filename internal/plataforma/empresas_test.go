@@ -348,3 +348,86 @@ func TestBuscarCep(t *testing.T) {
 		t.Fatalf("cep curto: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+// empresaDoTesteGratis cadastra pelo modal do site (sem CNPJ), faz o primeiro acesso e devolve o token e a empresa.
+func (a *ambiente) empresaDoTesteGratis(corpo string) (token, empresaID string) {
+	a.t.Helper()
+	rec := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: corpo})
+	if rec.Code != http.StatusCreated {
+		a.t.Fatalf("teste grátis: %d %s", rec.Code, rec.Body.String())
+	}
+	var r respostaDoTesteGratis
+	lerJSON(rec, &r)
+	achados := senhaNoEmail.FindAllStringSubmatch(a.emailCom(a.emails(), "teste grátis").CorpoHTML, -1)
+	tok, _ := a.entrar(r.Usuario, achados[1][1])
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/primeiro-acesso", token: tok.Token,
+		corpo: `{"senhaAtual":"` + achados[1][1] + `","novaSenha":"senha-nova-1"}`}); rec.Code != 200 {
+		a.t.Fatalf("primeiro acesso: %d %s", rec.Code, rec.Body.String())
+	}
+	novo, _ := a.entrar(r.Usuario, "senha-nova-1")
+	u, _, _ := a.m.usuarios.buscarPorEmail(a.t.Context(), r.Email)
+	return novo.Token, u.EmpresaID
+}
+
+// A empresa do teste grátis informa o CNPJ uma vez, em Minha Empresa; depois ele não muda.
+func TestCnpjDaEmpresaSemCnpj(t *testing.T) {
+	a, op, _, _ := duasEmpresas(t) // a Alfa tem o CNPJ 11.444.777/0001-61
+	token, id := a.empresaDoTesteGratis(corpoDoTesteGratis)
+	caminho := "/empresas/" + id
+	put := func(corpo string) *httptest.ResponseRecorder {
+		return a.chamar(pedido{metodo: "PUT", caminho: caminho, token: token, corpo: corpo})
+	}
+	// Ausente ou vazio: continua sem CNPJ.
+	if rec := put(`{"razaoSocial":"Casa Nova Reformas Ltda"}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"cnpj":""`) {
+		t.Fatalf("sem cnpj: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova Reformas Ltda","cnpj":""}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"cnpj":""`) {
+		t.Fatalf("cnpj vazio: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova Reformas Ltda","cnpj":"45.398.765/0001-61"}`); rec.Code != 422 ||
+		codigo(t, rec) != "EMPRESA.CNPJ_INVALIDO" {
+		t.Fatalf("inválido: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova Reformas Ltda","cnpj":"11.444.777/0001-61"}`); rec.Code != 422 ||
+		codigo(t, rec) != "EMPRESA.CNPJ_JA_CADASTRADO" {
+		t.Fatalf("de outra empresa: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova Reformas Ltda","cnpj":"45.398.765/0001-60"}`); rec.Code != 200 ||
+		!strings.Contains(rec.Body.String(), `"cnpj":"45.398.765/0001-60"`) {
+		t.Fatalf("informar: %d %s", rec.Code, rec.Body.String())
+	}
+	if usado, _ := a.m.empresas.existe(t.Context(), "CNPJ#45398765000160"); !usado {
+		t.Fatal("CNPJ# não gravado")
+	}
+	// O mesmo (com ou sem máscara) passa; outro não.
+	if rec := put(`{"razaoSocial":"Casa Nova","cnpj":"45398765000160"}`); rec.Code != 200 {
+		t.Fatalf("o mesmo: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova","cnpj":"11.222.333/0001-81"}`); rec.Code != 422 ||
+		codigo(t, rec) != "PLATAFORMA.CNPJ_NAO_MUDA" {
+		t.Fatalf("trocar: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := put(`{"razaoSocial":"Casa Nova","cnpj":""}`); rec.Code != 422 || codigo(t, rec) != "PLATAFORMA.CNPJ_NAO_MUDA" {
+		t.Fatalf("apagar: %d %s", rec.Code, rec.Body.String())
+	}
+	// Outra empresa sem CNPJ não pega o mesmo.
+	outro, outraID := a.empresaDoTesteGratis(strings.Replace(corpoDoTesteGratis, "Carla@Gmail.com", "dora@gmail.com", 1))
+	if rec := a.chamar(pedido{metodo: "PUT", caminho: "/empresas/" + outraID, token: outro,
+		corpo: `{"razaoSocial":"Dora","cnpj":"45.398.765/0001-60"}`}); rec.Code != 422 || codigo(t, rec) != "EMPRESA.CNPJ_JA_CADASTRADO" {
+		t.Fatalf("duplicado: %d %s", rec.Code, rec.Body.String())
+	}
+	// A empresa ainda sem CNPJ é excluída sem tropeçar no CNPJ# que não existe.
+	a.chamar(pedido{metodo: "POST", caminho: "/empresas/" + outraID + "/inativar", token: op.Token})
+	if rec := a.chamar(pedido{metodo: "DELETE", caminho: "/empresas/" + outraID, token: op.Token}); rec.Code != 204 {
+		t.Fatalf("excluir: %d %s", rec.Code, rec.Body.String())
+	}
+	if err := a.m.ContinuarExclusoes(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/empresas/" + outraID, token: op.Token}); rec.Code != 404 {
+		t.Fatalf("excluída: %d", rec.Code)
+	}
+	if usado, _ := a.m.empresas.existe(t.Context(), "CNPJ#45398765000160"); !usado {
+		t.Fatal("a exclusão apagou o CNPJ# de outra empresa")
+	}
+}

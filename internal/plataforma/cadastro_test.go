@@ -1,7 +1,10 @@
 package plataforma
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -269,5 +272,143 @@ func TestEntrarComGoogle(t *testing.T) {
 	desligado := a.chamar(pedido{metodo: "POST", caminho: "/auth/google", corpo: `{"credencial":"x"}`})
 	if desligado.Code != 422 || codigo(t, desligado) != "IDENTIDADE_ACESSO.GOOGLE_DESLIGADO" {
 		t.Fatalf("desligado: %d", desligado.Code)
+	}
+}
+
+const corpoDoTesteGratis = `{"email":"Carla@Gmail.com","nome":"Carla Dias","telefone":"(47) 98888-7777",
+	"empresa":"Casa Nova Reformas","versaoDosTermos":"2026-12-01"}`
+
+// O cadastro do teste grátis (modal do site): sem senha nem CNPJ, a senha provisória vai só para o e-mail, sem sessão;
+// o primeiro acesso troca a senha e confirma o e-mail.
+func TestCadastroDoTesteGratis(t *testing.T) {
+	a := montar(t)
+	rec := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: corpoDoTesteGratis})
+	if rec.Code != http.StatusCreated || cookieDaSessao(rec) != nil ||
+		strings.TrimSpace(rec.Body.String()) != `{"usuario":"carla.dias","email":"carla@gmail.com","trialAte":"2027-01-06"}` {
+		t.Fatalf("cadastro: %d %s", rec.Code, rec.Body.String())
+	}
+	emails := a.emails()
+	if len(emails) != 1 {
+		t.Fatalf("e-mails: %d", len(emails))
+	}
+	m := a.emailCom(emails, "teste grátis")
+	achados := senhaNoEmail.FindAllStringSubmatch(m.CorpoHTML, -1)
+	if m.Para != "carla@gmail.com" || len(achados) != 2 || achados[0][1] != "carla.dias" ||
+		!strings.Contains(m.CorpoHTML, "Ol&aacute;, Carla Dias!") || !strings.Contains(m.CorpoHTML, `href="`+urlDoApp+`/login"`) ||
+		!strings.Contains(m.CorpoHTML, "30 dias") || !strings.Contains(m.CorpoHTML, "sua pr&oacute;pria senha") {
+		t.Fatalf("e-mail: %s %v", m.Para, achados)
+	}
+	provisoria := achados[1][1]
+
+	u, existe, err := a.m.usuarios.buscarPorEmail(t.Context(), "carla@gmail.com")
+	if err != nil || !existe || !u.SenhaProvisoria || !u.PrimeiroAcessoPendente || !u.SenhaPeloEmail || u.EmailConfirmadoEm != 0 {
+		t.Fatalf("usuário: %+v %v", u, err)
+	}
+	e, _, _ := a.m.empresas.buscar(t.Context(), u.EmpresaID)
+	if e.Cnpj != "" || e.Telefone != "47988887777" || e.RazaoSocial != "Casa Nova Reformas" || e.Dominio != "casa.com.br" ||
+		e.TermosVersao != "2026-12-01" || e.TermosAceitosEm == 0 {
+		t.Fatalf("empresa: %+v", e)
+	}
+
+	tok, _ := a.entrar("carla.dias", provisoria)
+	if !tok.SenhaProvisoria {
+		t.Fatalf("token: %+v", tok)
+	}
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/empresas/" + u.EmpresaID, token: tok.Token}); rec.Code != 403 {
+		t.Fatalf("senha provisória: %d", rec.Code)
+	}
+	rec = a.chamar(pedido{metodo: "POST", caminho: "/primeiro-acesso", token: tok.Token,
+		corpo: `{"senhaAtual":"` + provisoria + `","novaSenha":"senha-da-carla"}`})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"senhaProvisoria":false`) {
+		t.Fatalf("primeiro acesso: %d %s", rec.Code, rec.Body.String())
+	}
+	u, _, _ = a.m.usuarios.buscarPorEmail(t.Context(), "carla@gmail.com")
+	if u.SenhaPeloEmail || u.EmailConfirmadoEm == 0 || u.SenhaProvisoria || u.PrimeiroAcessoPendente {
+		t.Fatalf("depois do primeiro acesso: %+v", u)
+	}
+	novo, _ := a.entrar("carla.dias", "senha-da-carla")
+	if me := a.chamar(pedido{metodo: "GET", caminho: "/auth/me", token: novo.Token}); !strings.Contains(me.Body.String(), `"emailConfirmado":true`) {
+		t.Fatalf("me: %s", me.Body.String())
+	}
+	// A empresa sem CNPJ aparece com cnpj "".
+	if rec := a.chamar(pedido{metodo: "GET", caminho: "/empresas/" + u.EmpresaID, token: novo.Token}); rec.Code != 200 ||
+		!strings.Contains(rec.Body.String(), `"cnpj":""`) || !strings.Contains(rec.Body.String(), `"telefone":"47988887777"`) {
+		t.Fatalf("empresa: %d %s", rec.Code, rec.Body.String())
+	}
+	// O mesmo e-mail de novo: 409. Outra empresa sem CNPJ: sem conflito de CNPJ vazio.
+	repetido := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: corpoDoTesteGratis})
+	if repetido.Code != 409 || codigo(t, repetido) != "IDENTIDADE_ACESSO.USUARIO_JA_EXISTE" {
+		t.Fatalf("e-mail repetido: %d %s", repetido.Code, repetido.Body.String())
+	}
+	outra := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis",
+		corpo: strings.Replace(corpoDoTesteGratis, "Carla@Gmail.com", "carla2@gmail.com", 1)})
+	if outra.Code != 201 || !strings.Contains(outra.Body.String(), `"usuario":"carla.dias2"`) {
+		t.Fatalf("segunda empresa sem CNPJ: %d %s", outra.Code, outra.Body.String())
+	}
+}
+
+func TestCadastroDoTesteGratisRecusas(t *testing.T) {
+	a := montar(t)
+	casos := []struct {
+		corpo, campo string
+	}{
+		{`{}`, "email"},
+		{`{"email":"x@y.com","telefone":"47988887777","empresa":"X","versaoDosTermos":"2026-12-01"}`, "nome"},
+		{`{"email":"nao-e-email","nome":"X","telefone":"47988887777","empresa":"X","versaoDosTermos":"2026-12-01"}`, "email"},
+		{`{"email":"x@y.com","nome":"X","empresa":"X","versaoDosTermos":"2026-12-01"}`, "telefone"},
+		{`{"email":"x@y.com","nome":"X","telefone":"1234","empresa":"X","versaoDosTermos":"2026-12-01"}`, "telefone"},
+		{`{"email":"x@y.com","nome":"X","telefone":"abc","empresa":"X","versaoDosTermos":"2026-12-01"}`, "telefone"},
+		{`{"email":"x@y.com","nome":"X","telefone":"47988887777","versaoDosTermos":"2026-12-01"}`, "empresa"},
+		{`{"email":"x@y.com","nome":"X","telefone":"47988887777","empresa":"X"}`, "versaoDosTermos"},
+		{`{"email":"x@y.com","nome":"X","telefone":"47988887777","empresa":"X","versaoDosTermos":"01/12/2026"}`, "versaoDosTermos"},
+		{`{"email":"x@y.com","nome":"` + strings.Repeat("n", 151) + `","telefone":"47988887777","empresa":"X","versaoDosTermos":"2026-12-01"}`, "nome"},
+	}
+	for i, c := range casos {
+		// Um IP por caso: o limite público é por IP e rota.
+		rec := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: c.corpo, remoto: "198.51.100." + string(rune('1'+i))})
+		if rec.Code != 400 || codigo(t, rec) != "COMUM.DADOS_INVALIDOS" || !strings.Contains(rec.Body.String(), `"campo":"`+c.campo+`"`) {
+			t.Errorf("%s: %d %s", c.corpo, rec.Code, rec.Body.String())
+		}
+	}
+	if len(a.emails()) != 0 {
+		t.Fatal("recusa mandou e-mail")
+	}
+}
+
+// O "não sou um robô" ligado (MODUL_TURNSTILE_SECRET): sem token ou recusado = 422; Cloudflare fora = 503; aceito = 201.
+func TestCadastroDoTesteGratisComTurnstile(t *testing.T) {
+	a := montar(t)
+	var recebido url.Values
+	aceitar, falhar := false, false
+	a.m.turnstile.segredo = "segredo-do-teste"
+	a.m.turnstile.enviar = func(_ context.Context, f url.Values) (bool, error) {
+		recebido = f
+		if falhar {
+			return false, errors.New("sem rede")
+		}
+		return aceitar, nil
+	}
+	semToken := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: corpoDoTesteGratis})
+	if semToken.Code != 422 || codigo(t, semToken) != "PLATAFORMA.VERIFICACAO_FALHOU" || recebido != nil {
+		t.Fatalf("sem token: %d %s", semToken.Code, semToken.Body.String())
+	}
+	comToken := strings.Replace(corpoDoTesteGratis, `"empresa"`, `"verificacao":"token-do-widget","empresa"`, 1)
+	recusado := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: comToken})
+	if recusado.Code != 422 || codigo(t, recusado) != "PLATAFORMA.VERIFICACAO_FALHOU" ||
+		recebido.Get("secret") != "segredo-do-teste" || recebido.Get("response") != "token-do-widget" ||
+		recebido.Get("remoteip") != "203.0.113.7" {
+		t.Fatalf("recusado: %d %s %v", recusado.Code, recusado.Body.String(), recebido)
+	}
+	falhar = true
+	fora := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: comToken, remoto: "198.51.100.1"})
+	if fora.Code != 503 || codigo(t, fora) != "PLATAFORMA.VERIFICACAO_INDISPONIVEL" {
+		t.Fatalf("Cloudflare fora: %d %s", fora.Code, fora.Body.String())
+	}
+	falhar, aceitar = false, true
+	if ok := a.chamar(pedido{metodo: "POST", caminho: "/cadastro/teste-gratis", corpo: comToken, remoto: "198.51.100.1"}); ok.Code != 201 {
+		t.Fatalf("aceito: %d %s", ok.Code, ok.Body.String())
+	}
+	if _, existe, _ := a.m.usuarios.buscarPorEmail(t.Context(), "carla@gmail.com"); !existe {
+		t.Fatal("usuário não criado")
 	}
 }

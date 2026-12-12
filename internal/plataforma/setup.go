@@ -137,10 +137,11 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	itens := []types.TransactWriteItem{{Put: &types.Put{
 		TableName: aws.String(m.tabela), Item: marca, ConditionExpression: aws.String("attribute_not_exists(PK)"),
 	}}}
-	daEmpresa, err := m.empresas.itensParaCriar(empresa, id)
+	daEmpresa, posicoes, err := m.empresas.itensParaCriar(empresa, id)
 	if err != nil {
 		return err
 	}
+	posicoes = posicoes.deslocadas(len(itens))
 	doUsuario, err := m.usuarios.itensParaCriar(operador)
 	if err != nil {
 		return err
@@ -152,15 +153,15 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	}
 	itens = append(append(append(append(itens, daEmpresa...), doUsuario...), licencas...), trilha...)
 	_, err = m.c.Transacao(r.Context(), &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-	// Qual condição falhou, pela posição: 0 marca, 1 CNPJ, 2 domínio, 4 e-mail.
+	// Qual condição falhou, pela posição: 0 marca, depois o CNPJ e o domínio, depois os do usuário.
 	switch i := indiceRecusado(err); i {
 	case -1:
 		return err
 	case 0:
 		return errJaInicializado
-	case 1:
+	case posicoes.cnpj:
 		return errCnpjJaCadastrado(empresa.Cnpj)
-	case 2:
+	case posicoes.dominio:
 		return errDominioOcupado
 	default:
 		return errDeUnicidade(itens, i, operador)

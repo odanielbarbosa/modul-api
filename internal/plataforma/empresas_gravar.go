@@ -105,17 +105,29 @@ func (m *Modulo) salvarEmpresa(ctx context.Context, antes, depois Empresa, extra
 		return Empresa{}, err
 	}
 	// A trilha vai no fim: as posições acima (empresa 0, domínio novo 2) não mudam.
+	inicioDosExtras := len(itens)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(append(itens, extras...), trilha...)})
 	switch i := indiceRecusado(err); {
 	case i == 0:
 		return Empresa{}, erros.VersaoDesatualizada
 	case i == dominioNovo:
 		return Empresa{}, errDominioJaCadastrado(depois.Dominio)
+	case i >= inicioDosExtras && i < inicioDosExtras+len(extras):
+		return Empresa{}, &extraRecusado{indice: i - inicioDosExtras, err: err}
 	case err != nil:
 		return Empresa{}, err
 	}
 	return depois, nil
 }
+
+// extraRecusado: a condição de um dos extras de salvarEmpresa (pela posição na lista dos extras) recusou a gravação.
+type extraRecusado struct {
+	indice int
+	err    error
+}
+
+func (e *extraRecusado) Error() string { return e.err.Error() }
+func (e *extraRecusado) Unwrap() error { return e.err }
 
 // alterarDominio troca o domínio de e-mail da empresa (deve estar livre; o mesmo = nada) e migra o login dos usuários
 // que usam o domínio antigo (joao@antigo.com.br → joao@novo.com.br). Quem entra com o próprio e-mail não muda.
@@ -167,6 +179,7 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 		alterado := u
 		alterado.Email = local + "@" + novo
 		alterado.EmailConfirmadoEm = 0 // e-mail novo ainda não confirmado, como no Java
+		alterado.SenhaPeloEmail = false
 		if _, err := m.salvarUsuario(ctx, u, alterado); err != nil {
 			return Empresa{}, 0, err
 		}

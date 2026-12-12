@@ -214,10 +214,38 @@ type pedidoDeAlterarEmpresa struct {
 	// Telefone e Endereco: ausentes (null) = mantém; "" ou o endereço todo vazio = apaga.
 	Telefone *string   `json:"telefone"`
 	Endereco *Endereco `json:"endereco"`
-	Versao   *int64    `json:"versao"`
+	// Cnpj: ausente (null) = mantém. A empresa sem CNPJ (cadastro do teste grátis) informa uma vez; depois não muda
+	// (o mesmo CNPJ passa, outro = 422 PLATAFORMA.CNPJ_NAO_MUDA).
+	Cnpj   *string `json:"cnpj" validate:"omitnil,max=30" msg:"max:CNPJ inválido"`
+	Versao *int64  `json:"versao"`
 }
 
-// alterarEmpresa: razão social, nome fantasia, telefone e endereço (o CNPJ não muda); versao = trava otimista.
+var errCnpjNaoMuda = erros.Novo(erros.RegraDeNegocio, "PLATAFORMA.CNPJ_NAO_MUDA", "O CNPJ não pode ser alterado.")
+
+// cnpjDaAlteracao decide o CNPJ do PUT: o da empresa (ausente, o mesmo, ou vazio para quem ainda não tem) ou, para
+// a empresa sem CNPJ, o informado e válido (novo = true: o CNPJ# único entra na transação).
+func cnpjDaAlteracao(atual string, pedido *string) (cnpj string, novo bool, err error) {
+	if pedido == nil {
+		return atual, false, nil
+	}
+	informado := SomenteDigitos(*pedido)
+	if atual != "" {
+		if informado != atual {
+			return "", false, errCnpjNaoMuda
+		}
+		return atual, false, nil
+	}
+	if strings.TrimSpace(*pedido) == "" {
+		return "", false, nil
+	}
+	if !CnpjValido(informado) {
+		return "", false, errCnpjInvalido(*pedido)
+	}
+	return informado, true, nil
+}
+
+// alterarEmpresa: razão social, nome fantasia, telefone, endereço e, uma vez, o CNPJ de quem ainda não tem (depois
+// ele não muda); versao = trava otimista.
 func (m *Modulo) alterarEmpresa(w http.ResponseWriter, r *http.Request) error {
 	var pedido pedidoDeAlterarEmpresa
 	if err := web.LerJSON(r, &pedido); err != nil {
@@ -242,7 +270,24 @@ func (m *Modulo) alterarEmpresa(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	salva, err := m.salvarEmpresa(r.Context(), e, depois)
+	cnpjNovo := false
+	if depois.Cnpj, cnpjNovo, err = cnpjDaAlteracao(e.Cnpj, pedido.Cnpj); err != nil {
+		return err
+	}
+	var extras []types.TransactWriteItem
+	if cnpjNovo {
+		if usado, err := m.empresas.existe(r.Context(), dynamo.Global("CNPJ", depois.Cnpj)); err != nil || usado {
+			if err != nil {
+				return err
+			}
+			return errCnpjJaCadastrado(depois.Cnpj)
+		}
+		extras = append(extras, m.empresas.itemDoCnpj(depois))
+	}
+	salva, err := m.salvarEmpresa(r.Context(), e, depois, extras...)
+	if recusado := (*extraRecusado)(nil); errors.As(err, &recusado) && cnpjNovo && recusado.indice == 0 {
+		return errCnpjJaCadastrado(depois.Cnpj)
+	}
 	if err != nil {
 		return err
 	}
@@ -516,7 +561,7 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 
 // gravarEmpresaNova grava a empresa (CNPJ e domínio únicos), o administrador e as licenças numa transação.
 func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.EmpresaID, admin Usuario, licencas ...types.TransactWriteItem) error {
-	daEmpresa, err := m.empresas.itensParaCriar(e, id)
+	daEmpresa, posicoes, err := m.empresas.itensParaCriar(e, id)
 	if err != nil {
 		return err
 	}
@@ -530,13 +575,13 @@ func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.Emp
 	}
 	itens := append(append(append(daEmpresa, doAdmin...), licencas...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-	// Posições: 0 CNPJ, 1 domínio, 2 empresa, depois os do administrador.
+	// Posições: CNPJ e domínio (posicoes), a empresa, depois os do administrador.
 	switch i := indiceRecusado(err); i {
 	case -1:
 		return err
-	case 0:
+	case posicoes.cnpj:
 		return errCnpjJaCadastrado(e.Cnpj)
-	case 1:
+	case posicoes.dominio:
 		return errDominioOcupado
 	default:
 		return errDeUnicidade(itens, i, admin)

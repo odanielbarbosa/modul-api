@@ -72,11 +72,27 @@ func (s empresas) ativa(ctx context.Context, e tenant.EmpresaID) (bool, error) {
 	return situacao != nil && situacao.Value == EmpresaAtiva, nil
 }
 
-// itensParaCriar são a empresa, o CNPJ e o domínio únicos, para entrar numa transação.
-func (s empresas) itensParaCriar(e Empresa, id tenant.EmpresaID) ([]types.TransactWriteItem, error) {
+// posicoesUnicas diz onde ficaram, nos itens de itensParaCriar, as chaves únicas (para achar qual condição recusou
+// a transação); semPosicao = o item não entrou (empresa sem CNPJ).
+type posicoesUnicas struct{ cnpj, dominio int }
+
+const semPosicao = -100
+
+// deslocadas: as posições quando os itens da empresa entram depois de outros n.
+func (p posicoesUnicas) deslocadas(n int) posicoesUnicas {
+	if p.cnpj != semPosicao {
+		p.cnpj += n
+	}
+	p.dominio += n
+	return p
+}
+
+// itensParaCriar são o CNPJ único (só se a empresa tem CNPJ; o cadastro do teste grátis cria sem), o domínio único e
+// a empresa, nessa ordem, para entrar numa transação.
+func (s empresas) itensParaCriar(e Empresa, id tenant.EmpresaID) ([]types.TransactWriteItem, posicoesUnicas, error) {
 	item, err := attributevalue.MarshalMap(e)
 	if err != nil {
-		return nil, err
+		return nil, posicoesUnicas{}, err
 	}
 	for k, v := range chaveDaEmpresa(id) {
 		item[k] = v
@@ -84,16 +100,28 @@ func (s empresas) itensParaCriar(e Empresa, id tenant.EmpresaID) ([]types.Transa
 	_, pk, sk := dynamo.Indice(1)
 	item[pk] = texto(dynamo.Global("EMPRESAS"))
 	item[sk] = texto(strings.ToLower(e.RazaoSocial) + "#" + e.ID)
-	cnpj := chave(dynamo.Global("CNPJ", e.Cnpj), "META")
-	cnpj["empresaId"] = texto(e.ID)
 	dominio := chave(dynamo.Global("DOMINIO", e.Dominio), "META")
 	dominio["empresaId"] = texto(e.ID)
 	naoExiste := aws.String("attribute_not_exists(PK)")
-	return []types.TransactWriteItem{
-		{Put: &types.Put{TableName: aws.String(s.tabela), Item: cnpj, ConditionExpression: naoExiste}},
-		{Put: &types.Put{TableName: aws.String(s.tabela), Item: dominio, ConditionExpression: naoExiste}},
-		{Put: &types.Put{TableName: aws.String(s.tabela), Item: item, ConditionExpression: naoExiste}},
-	}, nil
+	var itens []types.TransactWriteItem
+	posicoes := posicoesUnicas{cnpj: semPosicao}
+	if e.Cnpj != "" {
+		posicoes.cnpj = len(itens)
+		itens = append(itens, s.itemDoCnpj(e))
+	}
+	posicoes.dominio = len(itens)
+	itens = append(itens,
+		types.TransactWriteItem{Put: &types.Put{TableName: aws.String(s.tabela), Item: dominio, ConditionExpression: naoExiste}},
+		types.TransactWriteItem{Put: &types.Put{TableName: aws.String(s.tabela), Item: item, ConditionExpression: naoExiste}})
+	return itens, posicoes, nil
+}
+
+// itemDoCnpj é o CNPJ#<cnpj> / META da empresa, que só grava se o CNPJ estiver livre.
+func (s empresas) itemDoCnpj(e Empresa) types.TransactWriteItem {
+	cnpj := chave(dynamo.Global("CNPJ", e.Cnpj), "META")
+	cnpj["empresaId"] = texto(e.ID)
+	return types.TransactWriteItem{Put: &types.Put{TableName: aws.String(s.tabela), Item: cnpj,
+		ConditionExpression: aws.String("attribute_not_exists(PK)")}}
 }
 
 // existe diz se a chave única (CNPJ#..., DOMINIO#...) já está em uso.
@@ -166,8 +194,11 @@ func CnpjValido(cnpj string) bool {
 	return cnpj[12] == digito(12) && cnpj[13] == digito(13)
 }
 
-// formatarCnpj: 12.345.678/0001-95.
+// formatarCnpj: 12.345.678/0001-95. Sem os 14 dígitos (empresa ainda sem CNPJ), devolve como está.
 func formatarCnpj(c string) string {
+	if len(c) != 14 {
+		return c
+	}
 	return c[0:2] + "." + c[2:5] + "." + c[5:8] + "/" + c[8:12] + "-" + c[12:14]
 }
 

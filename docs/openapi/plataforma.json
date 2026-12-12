@@ -298,6 +298,35 @@
         "tags" : [ "cadastro-controller" ]
       }
     },
+    "/cadastro/teste-gratis" : {
+      "post" : {
+        "description" : "Cadastro curto do teste grátis (o modal do site): cria a empresa (sem CNPJ, pedido depois em Minha Empresa) e o gestor com uma senha provisória que vai só para o e-mail; o e-mail fica confirmado quando a pessoa troca essa senha no primeiro acesso. Público, sem Idempotency-Key, e NÃO abre sessão (sem token nem cookie). Erros: 400 COMUM.DADOS_INVALIDOS (campos email, nome, telefone, empresa, versaoDosTermos); 409 IDENTIDADE_ACESSO.USUARIO_JA_EXISTE (e-mail já usado); 422 PLATAFORMA.VERIFICACAO_FALHOU (\"não sou um robô\" ausente ou recusado, quando o Turnstile está ligado); 429 COMUM.MUITAS_TENTATIVAS; 503 PLATAFORMA.VERIFICACAO_INDISPONIVEL (Cloudflare fora do ar, com Retry-After).",
+        "operationId" : "cadastrarTesteGratis",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CadastroTesteGratisRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CadastroTesteGratisResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "cadastro-controller" ]
+      }
+    },
     "/cep/{cep}" : {
       "get" : {
         "operationId" : "buscarCep",
@@ -2086,6 +2115,68 @@
         },
         "required" : [ "empresa" ]
       },
+      "CadastroTesteGratisRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "maxLength" : 254,
+            "minLength" : 1
+          },
+          "empresa" : {
+            "type" : "string",
+            "description" : "Nome da empresa (vira a razão social; o CNPJ é pedido depois, em Minha Empresa)",
+            "maxLength" : 150,
+            "minLength" : 1
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "minLength" : 1
+          },
+          "telefone" : {
+            "type" : "string",
+            "description" : "DDD + número (10 ou 11 dígitos; máscara e +55 são aceitos)",
+            "example" : "(47) 98888-7777",
+            "maxLength" : 30,
+            "minLength" : 1
+          },
+          "verificacao" : {
+            "type" : "string",
+            "description" : "Token do Cloudflare Turnstile (\"não sou um robô\"); obrigatório quando a verificação está ligada no servidor",
+            "maxLength" : 4096,
+            "minLength" : 0
+          },
+          "versaoDosTermos" : {
+            "type" : "string",
+            "description" : "Versão dos Termos de Uso e da Política de Privacidade aceitos no cadastro (data, ex. 2026-11-26)",
+            "example" : "2026-11-26",
+            "maxLength" : 20,
+            "minLength" : 1,
+            "pattern" : "\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])"
+          }
+        },
+        "required" : [ "email", "empresa", "nome", "telefone", "versaoDosTermos" ]
+      },
+      "CadastroTesteGratisResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string"
+          },
+          "trialAte" : {
+            "type" : "string",
+            "description" : "Último dia do teste grátis (aaaa-mm-dd)",
+            "example" : "2027-01-06"
+          },
+          "usuario" : {
+            "type" : "string",
+            "description" : "O usuário (login) com que a pessoa entra; a senha provisória foi para o e-mail"
+          }
+        },
+        "required" : [ "email", "trialAte", "usuario" ]
+      },
       "CadastroResponse" : {
         "type" : "object",
         "properties" : {
@@ -2731,6 +2822,12 @@
       "EmpresaAlterarEmpresaCommand" : {
         "type" : "object",
         "properties" : {
+          "cnpj" : {
+            "type" : "string",
+            "description" : "Opcional. Ausente ou nulo = mantém. A empresa sem CNPJ (cadastro do teste grátis) informa uma vez: inválido = 422 EMPRESA.CNPJ_INVALIDO; de outra empresa = 422 EMPRESA.CNPJ_JA_CADASTRADO. Depois não muda: o mesmo passa, outro (ou vazio) = 422 PLATAFORMA.CNPJ_NAO_MUDA.",
+            "example" : "11.222.333/0001-81",
+            "maxLength" : 30
+          },
           "endereco" : {
             "$ref" : "#/components/schemas/EmpresaEndereco"
           },
@@ -2782,7 +2879,8 @@
         "type" : "object",
         "properties" : {
           "cnpj" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Formatado (12.345.678/0001-95); \"\" enquanto a empresa não informou (cadastro do teste grátis)"
           },
           "criadaEm" : {
             "type" : "string",
