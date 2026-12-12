@@ -593,6 +593,43 @@
             "format" : "uuid"
           }
         }, {
+          "description" : "Só as de competência a partir deste mês (AAAA-MM). Sem competência informada, vale o mês do vencimento.",
+          "in" : "query",
+          "name" : "competenciaInicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Só as de competência até este mês (AAAA-MM).",
+          "in" : "query",
+          "name" : "competenciaFim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Só as desta forma de pagamento (tira as projeções de recorrentes).",
+          "in" : "query",
+          "name" : "formaDePagamento",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          }
+        }, {
+          "description" : "Só as que têm esta etiqueta (sem diferenciar maiúsculas; tira as projeções de recorrentes).",
+          "in" : "query",
+          "name" : "etiqueta",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "description" : "Página, começando em 0.",
           "in" : "query",
           "name" : "pagina",
@@ -616,7 +653,7 @@
             "minimum" : 1
           }
         }, {
-          "description" : "campo,asc|desc. Campos: numero, dataVencimento, valor, descricao, categoria, tipo, situacao.",
+          "description" : "campo,asc|desc. Campos: numero, dataVencimento, competencia, valor, descricao, categoria, tipo, situacao.",
           "in" : "query",
           "name" : "ordenar",
           "required" : false,
@@ -821,6 +858,43 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "description" : "Só as de competência a partir deste mês (AAAA-MM). Sem competência informada, vale o mês do vencimento.",
+          "in" : "query",
+          "name" : "competenciaInicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Só as de competência até este mês (AAAA-MM).",
+          "in" : "query",
+          "name" : "competenciaFim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Só as desta forma de pagamento (tira as projeções de recorrentes).",
+          "in" : "query",
+          "name" : "formaDePagamento",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          }
+        }, {
+          "description" : "Só as que têm esta etiqueta (sem diferenciar maiúsculas; tira as projeções de recorrentes).",
+          "in" : "query",
+          "name" : "etiqueta",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -835,7 +909,29 @@
             "description" : "OK"
           }
         },
-        "summary" : "Exporta as contas em CSV",
+        "summary" : "Exporta as contas em CSV (as colunas Competência, Desconto, Acréscimo, Valor líquido, Forma de pagamento e Etiquetas ficam no fim)",
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/etiquetas" : {
+      "get" : {
+        "operationId" : "listarEtiquetas",
+        "summary" : "Etiquetas já usadas nas contas da empresa (para sugerir), em ordem alfabética, sem repetir",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
         "tags" : [ "financeiro-conta-controller" ]
       }
     },
@@ -2305,6 +2401,36 @@
       "FinanceiroEditarContaCommand" : {
         "type" : "object",
         "properties" : {
+          "competencia" : {
+            "type" : "string",
+            "description" : "Mês de competência (AAAA-MM), opcional; ausente ou vazio = o mês do vencimento. A edição troca todos os complementos: ausente = vazio ou zero.",
+            "example" : "2026-11",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "desconto" : {
+            "type" : "number",
+            "description" : "Desconto (opcional, zero se ausente). Valor líquido = valor − desconto + acréscimo; líquido negativo → 422 FINANCEIRO.DESCONTO_MAIOR_QUE_O_VALOR.",
+            "minimum" : 0
+          },
+          "acrescimo" : {
+            "type" : "number",
+            "description" : "Acréscimo: juros, multa (opcional, zero se ausente).",
+            "minimum" : 0
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "description" : "Forma de pagamento (opcional).",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          },
+          "etiquetas" : {
+            "type" : "array",
+            "description" : "Etiquetas livres (até 10, cada uma até 30 caracteres). Espaços repetidos viram um só; repetidas (sem diferenciar maiúsculas) e vazias são descartadas. 422 FINANCEIRO.DADOS_INVALIDOS acima dos limites.",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 30
+            },
+            "maxItems" : 10
+          },
           "categoria" : {
             "type" : "string",
             "minLength" : 1
@@ -2500,6 +2626,35 @@
       "FinanceiroContaResponse" : {
         "type" : "object",
         "properties" : {
+          "competencia" : {
+            "type" : "string",
+            "description" : "Mês de competência informado (AAAA-MM); nulo = o mês do vencimento.",
+            "example" : "2026-11"
+          },
+          "desconto" : {
+            "type" : "number",
+            "description" : "Desconto (0.00 sem desconto)."
+          },
+          "acrescimo" : {
+            "type" : "number",
+            "description" : "Acréscimo: juros, multa (0.00 sem acréscimo)."
+          },
+          "valorLiquido" : {
+            "type" : "number",
+            "description" : "valor − desconto + acréscimo. Na conta paga, o que de fato saiu ou entrou; é o que entra nos totais."
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "description" : "Forma de pagamento; nulo = não informada.",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          },
+          "etiquetas" : {
+            "type" : "array",
+            "description" : "Etiquetas da conta ([] sem nenhuma; na projeção, sempre []).",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "categoria" : {
             "type" : "string"
           },
@@ -2589,7 +2744,8 @@
             "type" : "string"
           },
           "valor" : {
-            "type" : "number"
+            "type" : "number",
+            "description" : "Valor bruto (sem o desconto e o acréscimo)."
           },
           "versao" : {
             "type" : "integer",
@@ -2717,6 +2873,21 @@
       "FinanceiroPagarContaCommand" : {
         "type" : "object",
         "properties" : {
+          "desconto" : {
+            "type" : "number",
+            "description" : "Desconto da baixa: troca o da conta (ausente = mantém o da conta). O líquido (valor − desconto + acréscimo) é o que entra nos totais e no saldo do caixa ou banco; negativo → 422 FINANCEIRO.DESCONTO_MAIOR_QUE_O_VALOR.",
+            "minimum" : 0
+          },
+          "acrescimo" : {
+            "type" : "number",
+            "description" : "Juros e multa da baixa: troca o acréscimo da conta (ausente = mantém).",
+            "minimum" : 0
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "description" : "Forma de pagamento usada na baixa (ausente = mantém a da conta).",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          },
           "contaBancariaId" : {
             "type" : "string",
             "format" : "uuid",
@@ -2731,6 +2902,36 @@
       "FinanceiroRegistrarContaCommand" : {
         "type" : "object",
         "properties" : {
+          "competencia" : {
+            "type" : "string",
+            "description" : "Mês de competência (AAAA-MM), opcional; ausente ou vazio = o mês do vencimento.",
+            "example" : "2026-11",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "desconto" : {
+            "type" : "number",
+            "description" : "Desconto (opcional, zero se ausente). Valor líquido = valor − desconto + acréscimo; líquido negativo → 422 FINANCEIRO.DESCONTO_MAIOR_QUE_O_VALOR.",
+            "minimum" : 0
+          },
+          "acrescimo" : {
+            "type" : "number",
+            "description" : "Acréscimo: juros, multa (opcional, zero se ausente).",
+            "minimum" : 0
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "description" : "Forma de pagamento (opcional).",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          },
+          "etiquetas" : {
+            "type" : "array",
+            "description" : "Etiquetas livres (até 10, cada uma até 30 caracteres). Espaços repetidos viram um só; repetidas (sem diferenciar maiúsculas) e vazias são descartadas. 422 FINANCEIRO.DADOS_INVALIDOS acima dos limites.",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 30
+            },
+            "maxItems" : 10
+          },
           "categoria" : {
             "type" : "string",
             "minLength" : 1
@@ -2819,6 +3020,26 @@
       "FinanceiroRegistrarParcelamentoCommand" : {
         "type" : "object",
         "properties" : {
+          "competencia" : {
+            "type" : "string",
+            "description" : "Mês de competência (AAAA-MM), opcional; ausente ou vazio = o mês do vencimento. Vale para todas as parcelas.",
+            "example" : "2026-11",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "description" : "Forma de pagamento (opcional), de todas as parcelas.",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          },
+          "etiquetas" : {
+            "type" : "array",
+            "description" : "Etiquetas livres (até 10, cada uma até 30 caracteres). Espaços repetidos viram um só; repetidas (sem diferenciar maiúsculas) e vazias são descartadas. 422 FINANCEIRO.DADOS_INVALIDOS acima dos limites. Valem para todas as parcelas.",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 30
+            },
+            "maxItems" : 10
+          },
           "categoria" : {
             "type" : "string",
             "minLength" : 1

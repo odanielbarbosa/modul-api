@@ -238,7 +238,7 @@ func sugerir(l LinhaDoExtrato, abertas []Conta) []Conta {
 	}
 	var achadas []candidata
 	for _, c := range abertas {
-		if c.Tipo != tipo || c.Valor != valor {
+		if c.Tipo != tipo || c.liquido() != valor {
 			continue
 		}
 		v := dataGravada(c.DataVencimento)
@@ -353,7 +353,7 @@ func deLinha(l LinhaDoExtrato, sugestoes []Conta) respostaDaLinha {
 		Situacao: l.Situacao, ContaID: nulo(l.ContaID), Sugestoes: []respostaDaSugestao{}}
 	for _, c := range sugestoes {
 		r.Sugestoes = append(r.Sugestoes, respostaDaSugestao{ID: c.ID, Numero: c.Numero, Descricao: c.Descricao,
-			Valor: c.Valor, DataVencimento: dataGravada(c.DataVencimento), Categoria: c.Categoria,
+			Valor: c.liquido(), DataVencimento: dataGravada(c.DataVencimento), Categoria: c.Categoria,
 			FornecedorOuClienteNome: nulo(c.FornecedorOuClienteNome), CentroDeCustoNome: nulo(c.CentroDeCustoNome)})
 	}
 	return r
@@ -483,7 +483,7 @@ func (m *Modulo) conciliarLinha(w http.ResponseWriter, r *http.Request) error {
 			return regra("CONTA_CANCELADA", "Não é possível pagar um lançamento cancelado.")
 		case atual.Situacao == Pago:
 			return regra("CONTA_JA_PAGA", "Lançamento já está pago.")
-		case atual.Tipo != tipoDaLinha(l) || atual.Valor != valorAbsoluto(l.Valor):
+		case atual.Tipo != tipoDaLinha(l) || atual.liquido() != valorAbsoluto(l.Valor):
 			return regra("CONCILIACAO_DIFERENTE", "A conta precisa ser do mesmo tipo (entrada ou saída) e do mesmo "+
 				"valor do lançamento do extrato.")
 		}

@@ -30,6 +30,15 @@ type filtro struct {
 	categoria           string
 	contrato            string
 	contaBancaria       string
+	// complementos (complementos.go): competência de/até ("2026-12"), forma de pagamento e etiqueta.
+	competenciaInicio, competenciaFim string
+	formaDePagamento                  string
+	etiqueta                          string
+}
+
+// aceitaCompetencia diz se o mês de competência está na faixa pedida.
+func (f filtro) aceitaCompetencia(mes string) bool {
+	return (f.competenciaInicio == "" || mes >= f.competenciaInicio) && (f.competenciaFim == "" || mes <= f.competenciaFim)
 }
 
 func (f filtro) aceitaCentroDeCusto(centroDeCusto string) bool {
@@ -44,7 +53,10 @@ func (f filtro) aceita(l Conta) bool {
 		f.aceitaCentroDeCusto(l.CentroDeCustoID) && (f.fornecedorOuCliente == "" || l.FornecedorOuClienteID == f.fornecedorOuCliente) &&
 		(f.categoria == "" || strings.EqualFold(f.categoria, l.Categoria)) &&
 		(f.contrato == "" || l.ContratoID == f.contrato) &&
-		(f.contaBancaria == "" || l.ContaBancariaID == f.contaBancaria)
+		(f.contaBancaria == "" || l.ContaBancariaID == f.contaBancaria) &&
+		f.aceitaCompetencia(l.competencia()) &&
+		(f.formaDePagamento == "" || l.FormaDePagamento == f.formaDePagamento) &&
+		(f.etiqueta == "" || temEtiqueta(l, f.etiqueta))
 }
 
 // lerFiltro lê os parâmetros na ordem em que o Java os confere.
@@ -52,10 +64,17 @@ func lerFiltro(q *consulta) (filtro, error) {
 	tipo, situacao := q.texto("tipo"), q.texto("situacao")
 	f := filtro{inicio: q.data("inicio", false), fim: q.data("fim", false), centroDeCusto: q.uuid("centroDeCustoId"),
 		fornecedorOuCliente: q.uuid("fornecedorOuClienteId"), categoria: strings.TrimSpace(q.texto("categoria")),
-		contrato: q.uuid("contratoId"), contaBancaria: q.uuid("contaBancariaId")}
+		contrato: q.uuid("contratoId"), contaBancaria: q.uuid("contaBancariaId"),
+		competenciaInicio: q.mes("competenciaInicio"), competenciaFim: q.mes("competenciaFim"),
+		etiqueta: espacosUnicos(q.texto("etiqueta"))}
 	semCentroDeCusto := q.booleano("semCentroDeCusto")
+	forma := q.texto("formaDePagamento")
 	if q.err != nil {
 		return f, q.err
+	}
+	var errForma error
+	if f.formaDePagamento, errForma = formaDePagamento(&forma); errForma != nil {
+		return f, errForma
 	}
 	f.semCentroDeCusto = semCentroDeCusto != nil && *semCentroDeCusto
 	var err error
@@ -166,6 +185,13 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 	if h := horizonteDaProjecao(hoje); fim.Depois(h) {
 		fim = h
 	}
+	// a projeção tem a competência do vencimento: a faixa de competência também limita as datas
+	if d, ok := lerData(f.competenciaInicio + "-01"); ok && inicio.Antes(d) {
+		inicio = d
+	}
+	if d, ok := lerData(f.competenciaFim + "-01"); ok && fim.Depois(d.UltimoDoMes()) {
+		fim = d.UltimoDoMes()
+	}
 	if inicio.Depois(fim) {
 		return nil, nil
 	}
@@ -184,7 +210,8 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 	for _, r := range ativas {
 		if (f.tipo != "" && r.Tipo != f.tipo) || !f.aceitaCentroDeCusto(r.CentroDeCustoID) ||
 			(f.fornecedorOuCliente != "" && r.FornecedorOuClienteID != f.fornecedorOuCliente) ||
-			(f.categoria != "" && !strings.EqualFold(f.categoria, r.Categoria)) || f.contrato != "" {
+			(f.categoria != "" && !strings.EqualFold(f.categoria, r.Categoria)) || f.contrato != "" ||
+			f.formaDePagamento != "" || f.etiqueta != "" {
 			continue
 		}
 		de, ate := inicio, fim
@@ -199,7 +226,7 @@ func (m *Modulo) projetar(ctx context.Context, e tenant.EmpresaID, f filtro) ([]
 		}
 		for _, data := range datasProjetadas(r, de, ate) {
 			chave := r.ID + "@" + data.String()
-			if efetivadas[chave] {
+			if efetivadas[chave] || !f.aceitaCompetencia(data.String()[:len(formatoDoMes)]) {
 				continue
 			}
 			projetadas = append(projetadas, Conta{
@@ -258,6 +285,10 @@ func ordenar(lista []Conta, p Paginacao) {
 			c = strings.Compare(a.Situacao, b.Situacao)
 		case "valor":
 			c = compararInteiros(int64(a.Valor), int64(b.Valor))
+		case "competencia":
+			if c = strings.Compare(a.competencia(), b.competencia()); c == 0 {
+				c = strings.Compare(a.DataVencimento, b.DataVencimento)
+			}
 		case "numero":
 			switch {
 			case a.projetada && b.projetada:
@@ -283,7 +314,7 @@ func ordenar(lista []Conta, p Paginacao) {
 
 const limiteDaMescla = 10_000
 
-var ordenaveisDasContas = []string{"numero", "dataVencimento", "valor", "descricao", "categoria", "tipo", "situacao"}
+var ordenaveisDasContas = []string{"numero", "dataVencimento", "competencia", "valor", "descricao", "categoria", "tipo", "situacao"}
 
 // listarContas lista as contas do filtro, com as ocorrências projetadas dos recorrentes misturadas na
 // ordem pedida. Mesmo contrato do Java (página e tamanho); por dentro, a Query percorre as páginas do DynamoDB.
@@ -351,8 +382,10 @@ func (m *Modulo) exportarContas(w http.ResponseWriter, r *http.Request) error {
 // bom é a marca UTF-8 no começo do CSV (o Excel só reconhece os acentos com ela).
 const bom = string(rune(0xFEFF))
 
+// As colunas novas (competência em diante) ficam no fim, para não mudar a posição das antigas.
 const cabecalhoDaPlanilha = "Número;Tipo;Situação;Vencimento;Pagamento;Descrição;Categoria;" +
-	"Fornecedor ou cliente;Centro de custo;Parcela;Valor;Comprovantes"
+	"Fornecedor ou cliente;Centro de custo;Parcela;Valor;Comprovantes;" +
+	"Competência;Desconto;Acréscimo;Valor líquido;Forma de pagamento;Etiquetas"
 
 func planilha(lista []Conta) string {
 	var b strings.Builder
@@ -370,6 +403,8 @@ func planilha(lista []Conta) string {
 			strconv.FormatInt(l.Numero, 10), tipo, situacaoNaPlanilha(l.Situacao), dataNaPlanilha(l.DataVencimento),
 			dataNaPlanilha(l.DataPagamento), celula(l.Descricao), celula(l.Categoria), celula(l.FornecedorOuClienteNome),
 			celula(l.CentroDeCustoNome), parcela, l.Valor.planilha(), strconv.FormatInt(l.QuantidadeDeAnexos, 10),
+			mesNaPlanilha(l.competencia()), l.Desconto.planilha(), l.Acrescimo.planilha(), l.liquido().planilha(),
+			nomesDasFormas[l.FormaDePagamento], celula(strings.Join(l.Etiquetas, ", ")),
 		}
 		b.WriteString(strings.Join(campos, ";") + "\r\n")
 	}
@@ -431,9 +466,9 @@ func (m *Modulo) fluxoDeCaixa(w http.ResponseWriter, r *http.Request) error {
 	var resposta respostaDoFluxo
 	for _, l := range todos {
 		if l.Tipo == Receita {
-			resposta.TotalReceitas += l.Valor
+			resposta.TotalReceitas += l.liquido()
 		} else {
-			resposta.TotalDespesas += l.Valor
+			resposta.TotalDespesas += l.liquido()
 		}
 	}
 	resposta.Saldo = resposta.TotalReceitas - resposta.TotalDespesas
@@ -500,9 +535,9 @@ func (m *Modulo) porCategoria(w http.ResponseWriter, r *http.Request) error {
 			ordem = append(ordem, chave)
 		}
 		if l.Situacao == Pago {
-			t.Pago += l.Valor
+			t.Pago += l.liquido()
 		} else {
-			t.Pendente += l.Valor
+			t.Pendente += l.liquido()
 		}
 		t.Quantidade++
 	}

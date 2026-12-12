@@ -15,6 +15,7 @@
 //	SK = ANEXO#<conta>#<id>             metadados do comprovante (o arquivo fica no S3)
 //	SK = AVISO#<usuário>                a escolha do aviso por e-mail
 //	SK = SEQ#CONTA                      o último número de conta da empresa
+//	SK = ETIQUETAS                      as etiquetas já usadas nas contas (conjunto, ADD na transação; só sugestão)
 //	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTABANCARIA#<id>, TRANSF#<id>   caixa e bancos
 //
 // Índices: GSI1 por centro de custo, GSI2 por fornecedor ou cliente, GSI3 pendentes por vencimento (esparso), GSI4 por
@@ -193,6 +194,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/contas", m.registrarConta)
 	r("GET", "/contas", m.listarContas)
 	r("GET", "/contas/exportar", m.exportarContas)
+	r("GET", "/contas/etiquetas", m.listarEtiquetas)
 	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
 	r("GET", "/contas/por-categoria", m.porCategoria)
 	r("POST", "/contas/parcelado", m.registrarParcelamento)
@@ -353,7 +355,9 @@ type transacao struct {
 	// resumos somam as mudanças de todas as contas da transação: um item de resumo só pode aparecer uma vez
 	// nela (parcelas do mesmo centro de custo ou fornecedor ou cliente), então o ADD sai junto, no executar.
 	resumos deltas
-	empresa tenant.EmpresaID
+	// etiquetas usadas nas contas da transação, somadas ao conjunto da empresa no executar (complementos.go).
+	etiquetas map[string]bool
+	empresa   tenant.EmpresaID
 }
 
 func (m *Modulo) novaTransacao() *transacao { return &transacao{tabela: m.tabela} }
@@ -409,6 +413,7 @@ func (m *Modulo) executar(ctx context.Context, t *transacao) error {
 		t.resumos.aplicar(m, t.empresa, t)
 		t.resumos = nil
 	}
+	t.aplicarEtiquetas(m)
 	if len(t.itens) == 0 {
 		return nil
 	}
