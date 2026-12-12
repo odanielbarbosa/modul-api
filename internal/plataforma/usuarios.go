@@ -60,6 +60,17 @@ type Usuario struct {
 	// Hash do link de redefinição de senha e do de confirmação de e-mail vigentes (links.go).
 	RedefinicaoAtual string `dynamodbav:"redefinicaoAtual,omitempty"`
 	ConfirmacaoAtual string `dynamodbav:"confirmacaoAtual,omitempty"`
+	// SenhaPeloEmail: a senha provisória foi só para o e-mail (cadastro do teste grátis). Quem a troca provou que lê
+	// o e-mail: ele fica confirmado (trocouASenhaDoEmail). Qualquer outra troca de senha ou de e-mail desliga.
+	SenhaPeloEmail bool `dynamodbav:"senhaPeloEmail,omitempty"`
+}
+
+// trocouASenhaDoEmail: o dono trocou a senha provisória que só foi para o e-mail; o e-mail fica confirmado.
+func (u *Usuario) trocouASenhaDoEmail(agora int64) {
+	if u.SenhaPeloEmail && u.EmailConfirmadoEm == 0 {
+		u.EmailConfirmadoEm = agora
+	}
+	u.SenhaPeloEmail = false
 }
 
 // Operador diz se é o operador da plataforma.

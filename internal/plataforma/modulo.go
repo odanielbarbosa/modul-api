@@ -42,6 +42,11 @@ type Config struct {
 	URLDasChavesDoGoogle string
 	// ChaveDoMFA (32 bytes) cifra o segredo do MFA do operador (ver mfa.go). Vazia = uma chave aleatória (testes).
 	ChaveDoMFA []byte
+	// SegredoDoTurnstile confere o "não sou um robô" do cadastro do teste grátis (Cloudflare Turnstile); vazio =
+	// verificação desligada (dev e testes).
+	SegredoDoTurnstile string
+	// URLDoTurnstile é o siteverify da Cloudflare; vazio = o padrão.
+	URLDoTurnstile string
 	// URLDoCep é a base do ViaCEP (busca de endereço por CEP); vazio = https://viacep.com.br/ws.
 	URLDoCep string
 }
@@ -77,6 +82,9 @@ type Modulo struct {
 	limpezas []limpezaRegistrada
 	licencas licencasapi.Licencas
 	trilha   auditoriaapi.Trilha
+
+	// turnstile: o "não sou um robô" do cadastro do teste grátis.
+	turnstile *verificadorTurnstile
 }
 
 // Novo cria o módulo.
@@ -107,6 +115,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 		m.trilha = auditoriaapi.Desligada{}
 	}
 	m.google = novoVerificadorGoogle(cfg.GoogleClientID, cfg.URLDasChavesDoGoogle, d.Relogio)
+	m.turnstile = novoVerificadorTurnstile(cfg.SegredoDoTurnstile, cfg.URLDoTurnstile)
 	return m
 }
 

@@ -29,6 +29,7 @@ func modelo(nome string) string {
 var (
 	modeloBoasVindas       = modelo("boas-vindas")
 	modeloBoasVindasGestor = modelo("boas-vindas-gestor")
+	modeloBoasVindasTeste  = modelo("boas-vindas-teste-gratis")
 	modeloRedefinicao      = modelo("redefinicao-senha")
 	modeloAdministrador    = modelo("administrador-criado")
 	modeloBotao            = modelo("convite-botao")
@@ -57,6 +58,12 @@ func emailBoasVindasDoGestor(nome, login string, viaGoogle bool, urlApp string) 
 	}
 	return "Bem-vindo ao ModulAI — sua empresa foi criada",
 		fmt.Sprintf(modeloBoasVindasGestor, esc(nome), comoEntrar, esc(urlApp))
+}
+
+// Cadastro do teste grátis: o gestor com o próprio e-mail e a senha provisória, que só vai neste e-mail.
+func emailBoasVindasDoTesteGratis(nome, login, senha string, dias int, urlApp string) (string, string) {
+	return "Bem-vindo ao ModulAI — seu acesso ao teste grátis",
+		fmt.Sprintf(modeloBoasVindasTeste, esc(nome), esc(login), esc(senha), dias, esc(urlApp+"/login"))
 }
 
 func emailRedefinicao(link string) (string, string) {

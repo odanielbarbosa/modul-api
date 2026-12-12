@@ -67,6 +67,9 @@ type Config struct {
 	TokenDeSetup string
 	// Client id do "Entrar com o Google" (MODUL_GOOGLE_CLIENT_ID). Vazio = desligado.
 	GoogleClientID string
+	// Segredo do Cloudflare Turnstile ("não sou um robô" do cadastro do teste grátis, MODUL_TURNSTILE_SECRET).
+	// Vazio = verificação desligada (dev e testes).
+	SegredoDoTurnstile string
 
 	// E-mail transacional, com as variáveis do Java (Spring Mail): SMTP em SPRING_MAIL_HOST, SPRING_MAIL_PORT (padrão
 	// 587, STARTTLS), SPRING_MAIL_USERNAME e SPRING_MAIL_PASSWORD; remetente em MODUL_EMAIL_REMETENTE (padrão
@@ -168,6 +171,7 @@ func Carregar() (Config, error) {
 		CaminhoDoCookie:       texto("MODUL_AUTH_COOKIE_PATH", "/api/auth"),
 		TokenDeSetup:          os.Getenv("MODUL_SETUP_TOKEN"),
 		GoogleClientID:        texto("MODUL_GOOGLE_CLIENT_ID", ""),
+		SegredoDoTurnstile:    texto("MODUL_TURNSTILE_SECRET", ""),
 		ModulosDesligados:     lista("MODUL_MODULOS_DESLIGADOS"),
 		EnderecoDoS3:          os.Getenv("MODUL_S3_ENDPOINT"),
 		BucketDoS3:            texto("MODUL_S3_BUCKET", "modul"),

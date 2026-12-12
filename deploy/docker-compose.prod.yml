@@ -109,6 +109,7 @@ services:
       MODUL_APP_URL: https://${DOMAIN}
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
+      MODUL_TURNSTILE_SECRET: ${MODUL_TURNSTILE_SECRET:-}
       MODUL_MODULOS_DESLIGADOS: ${MODUL_MODULOS_DESLIGADOS:-}
       # Comercial: a base pública do CNPJ (Minha Receita) e a cota diária de buscas por empresa. Sem a variável nova, vale
       # a de nome antigo (MODUL_LEADS_*, MODUL_COGNITIVO_* na Lia) até o .env ser atualizado.

@@ -420,7 +420,7 @@ func (m *Modulo) resetarSenha(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	depois := u
-	depois.SenhaHash, depois.SenhaProvisoria = hash, true
+	depois.SenhaHash, depois.SenhaProvisoria, depois.SenhaPeloEmail = hash, true, false
 	depois.GeracaoDeSessoes++
 	salvo, err := m.salvarUsuario(r.Context(), u, depois)
 	if err != nil {
@@ -498,7 +498,7 @@ func trocarEmail(u *Usuario, novo string) error {
 		}
 	}
 	if email != u.Email {
-		u.Email, u.EmailConfirmadoEm, u.ConfirmacaoAtual = email, 0, ""
+		u.Email, u.EmailConfirmadoEm, u.ConfirmacaoAtual, u.SenhaPeloEmail = email, 0, "", false
 	}
 	return nil
 }

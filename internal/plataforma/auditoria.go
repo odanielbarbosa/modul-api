@@ -54,7 +54,7 @@ func camposDaEmpresa(e *Empresa) map[string]any {
 	return map[string]any{
 		"razaoSocial":     e.RazaoSocial,
 		"nomeFantasia":    textoOuNulo(e.NomeFantasia),
-		"cnpj":            e.Cnpj,
+		"cnpj":            textoOuNulo(e.Cnpj),
 		"telefone":        textoOuNulo(e.Telefone),
 		"endereco":        enderecoAuditado(e.Endereco),
 		"dominio":         e.Dominio,

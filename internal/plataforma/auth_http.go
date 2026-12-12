@@ -443,6 +443,7 @@ func (m *Modulo) trocarSenha(w http.ResponseWriter, r *http.Request) error {
 	// trilha na mesma transação. Condição na versão lida: duas trocas ao mesmo tempo não se sobrepõem.
 	depois := u
 	depois.SenhaHash, depois.SenhaProvisoria = hash, false
+	depois.trocouASenhaDoEmail(m.relogio.Agora().UnixMilli())
 	depois.GeracaoDeSessoes++
 	u, err = m.salvarUsuario(ctx, u, depois)
 	if err != nil {

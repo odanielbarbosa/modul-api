@@ -143,16 +143,21 @@ func (m *Modulo) excluirDados(ctx context.Context, e Empresa) error {
 		apagados += len(itens)
 	}
 	// Por fim o cadastro (e com ele o CNPJ e o domínio, que ficam livres).
-	if _, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
-		{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chave(dynamo.Global("CNPJ", e.Cnpj), "META")}},
-		{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chave(dynamo.Global("DOMINIO", e.Dominio), "META")}},
-		{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chaveDaEmpresa(id),
+	// Empresa sem CNPJ (cadastro do teste grátis que não chegou a informá-lo) não tem o CNPJ# para apagar.
+	var finais []types.TransactWriteItem
+	if e.Cnpj != "" {
+		finais = append(finais, types.TransactWriteItem{Delete: &types.Delete{TableName: aws.String(m.tabela),
+			Key: chave(dynamo.Global("CNPJ", e.Cnpj), "META")}})
+	}
+	finais = append(finais,
+		types.TransactWriteItem{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chave(dynamo.Global("DOMINIO", e.Dominio), "META")}},
+		types.TransactWriteItem{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chaveDaEmpresa(id),
 			ConditionExpression:       aws.String("situacao = :s"),
-			ExpressionAttributeValues: map[string]types.AttributeValue{":s": texto(EmpresaExcluindo)}}},
-	}}); err != nil && indiceRecusado(err) < 0 {
+			ExpressionAttributeValues: map[string]types.AttributeValue{":s": texto(EmpresaExcluindo)}}})
+	if _, err := m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: finais}); err != nil && indiceRecusado(err) < 0 {
 		return err
 	}
-	slog.InfoContext(ctx, "empresa excluída definitivamente", "empresa", e.ID, "itens", apagados+3)
+	slog.InfoContext(ctx, "empresa excluída definitivamente", "empresa", e.ID, "itens", apagados+len(finais))
 	return nil
 }
 

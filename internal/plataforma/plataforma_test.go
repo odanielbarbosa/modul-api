@@ -398,7 +398,7 @@ func TestConferenciaDoMembro(t *testing.T) {
 	hash, _ := a.m.senhas.codificar("senha-do-membro")
 	u := Usuario{ID: uuid.NewString(), Tipo: auth.TipoMembro, EmpresaID: e.ID, Nome: "Membro", Email: "m@beta.com.br",
 		SenhaHash: hash, Acessos: []string{"FINANCEIRO_VISUALIZAR"}, Situacao: UsuarioAtivo, Versao: 3}
-	itens, _ := a.m.empresas.itensParaCriar(e, empresa)
+	itens, _, _ := a.m.empresas.itensParaCriar(e, empresa)
 	doUsuario, _ := a.m.usuarios.itensParaCriar(u)
 	if _, err := a.m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, doUsuario...)}); err != nil {
 		t.Fatal(err)

@@ -23,6 +23,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
 
 // Limites dos fluxos de entrada (os do application.yml do Java).
@@ -57,6 +58,7 @@ func errFluxo(mensagem string) error {
 
 func (m *Modulo) rotasDoCadastro(rt *web.Roteador) {
 	rt.HandleFunc("POST /cadastro", m.cadastrar)
+	rt.HandleFunc("POST /cadastro/teste-gratis", m.cadastrarTesteGratis)
 	rt.HandleFunc("POST /esqueci-senha", m.esqueciSenha)
 	rt.HandleFunc("POST /redefinir-senha", m.redefinirSenha)
 	rt.Handle("POST /primeiro-acesso", auth.Exigir(web.Handler(m.primeiroAcesso)))
@@ -108,6 +110,8 @@ type respostaDoCadastro struct {
 type gestor struct {
 	nome, email, senha string
 	viaGoogle          bool
+	// senhaPeloEmail: a senha é provisória e vai só no e-mail de boas-vindas (cadastro do teste grátis).
+	senhaPeloEmail bool
 }
 
 // cadastrar é o cadastro self-service: a empresa (domínio derivado da razão social), o gestor e já entra (token no
@@ -144,31 +148,11 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 		}
 		return errCnpjJaCadastrado(cnpj)
 	}
-	agora := m.relogio.Agora()
-	idDaEmpresa := uuid.New()
 	empresa := Empresa{
-		ID: idDaEmpresa.String(), RazaoSocial: strings.TrimSpace(pedido.Empresa.RazaoSocial),
-		NomeFantasia: strings.TrimSpace(pedido.Empresa.NomeFantasia), Cnpj: cnpj, Situacao: EmpresaAtiva,
-		CriadaEm: agora.UnixMilli(),
+		RazaoSocial: strings.TrimSpace(pedido.Empresa.RazaoSocial), NomeFantasia: strings.TrimSpace(pedido.Empresa.NomeFantasia),
+		Cnpj: cnpj,
 	}
-	if pedido.VersaoDosTermos != nil {
-		empresa.TermosVersao, empresa.TermosAceitosEm = strings.TrimSpace(*pedido.VersaoDosTermos), agora.UnixMilli()
-	}
-	trialAte := agora.In(fuso).AddDate(0, 0, diasDeTrial).Format(time.DateOnly)
-	trial, err := m.trialDoCadastro(ctx, tenant.DoCadastro(idDaEmpresa), trialAte)
-	if err != nil {
-		return err
-	}
-	var u Usuario
-	for tentativa := 0; ; tentativa++ {
-		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
-			return err
-		}
-		u, err = m.gravarCadastro(ctx, empresa, tenant.DoCadastro(idDaEmpresa), g, pedido.Email, trial.Itens...)
-		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
-			break
-		}
-	}
+	u, empresa, trial, trialAte, err := m.criarEmpresaDoCadastro(ctx, empresa, pedido.VersaoDosTermos, g, pedido.Email)
 	if err != nil {
 		return err
 	}
@@ -182,6 +166,94 @@ func (m *Modulo) cadastrar(w http.ResponseWriter, r *http.Request) error {
 		EmpresaID: empresa.ID, Usuario: u.Login, Email: u.Email, Modulos: trial.Modulos,
 		TrialAte: trialAte,
 	})
+}
+
+// criarEmpresaDoCadastro cria a empresa do cadastro self-service (ativa, com o trial de todos os licenciáveis e o
+// domínio derivado da razão social, tentando de novo se outro cadastro pegou o domínio no meio) e o gestor. Devolve
+// o gestor, a empresa gravada, o trial e o último dia dele (aaaa-mm-dd, São Paulo).
+func (m *Modulo) criarEmpresaDoCadastro(ctx context.Context, empresa Empresa, versaoDosTermos *string, g *gestor,
+	contato string) (Usuario, Empresa, licencasapi.EmpresaNova, string, error) {
+	agora := m.relogio.Agora()
+	idDaEmpresa := uuid.New()
+	empresa.ID, empresa.Situacao, empresa.CriadaEm = idDaEmpresa.String(), EmpresaAtiva, agora.UnixMilli()
+	if versaoDosTermos != nil {
+		empresa.TermosVersao, empresa.TermosAceitosEm = strings.TrimSpace(*versaoDosTermos), agora.UnixMilli()
+	}
+	trialAte := agora.In(fuso).AddDate(0, 0, diasDeTrial).Format(time.DateOnly)
+	trial, err := m.trialDoCadastro(ctx, tenant.DoCadastro(idDaEmpresa), trialAte)
+	if err != nil {
+		return Usuario{}, Empresa{}, licencasapi.EmpresaNova{}, "", err
+	}
+	var u Usuario
+	for tentativa := 0; ; tentativa++ {
+		if empresa.Dominio, err = m.empresas.dominioLivre(ctx, empresa.RazaoSocial); err != nil {
+			return Usuario{}, Empresa{}, licencasapi.EmpresaNova{}, "", err
+		}
+		u, err = m.gravarCadastro(ctx, empresa, tenant.DoCadastro(idDaEmpresa), g, contato, trial.Itens...)
+		if !errors.Is(err, errDominioOcupado) || tentativa == 3 {
+			break
+		}
+	}
+	if err != nil {
+		return Usuario{}, Empresa{}, licencasapi.EmpresaNova{}, "", err
+	}
+	return u, empresa, trial, trialAte, nil
+}
+
+type pedidoDoTesteGratis struct {
+	Email           string `json:"email" validate:"naovazio,email,max=254" msg:"naovazio:e-mail é obrigatório|email,max:e-mail inválido"`
+	Nome            string `json:"nome" validate:"naovazio,max=150" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 150 caracteres"`
+	Telefone        string `json:"telefone" validate:"naovazio,max=30" msg:"naovazio:telefone é obrigatório|max:informe DDD e número (10 ou 11 dígitos)"`
+	Empresa         string `json:"empresa" validate:"naovazio,max=150" msg:"naovazio:nome da empresa é obrigatório|max:nome da empresa deve ter no máximo 150 caracteres"`
+	VersaoDosTermos string `json:"versaoDosTermos" validate:"naovazio,max=20" msg:"naovazio:aceite os termos de uso|max:versaoDosTermos deve ser uma data no formato aaaa-mm-dd"`
+	Verificacao     string `json:"verificacao" validate:"max=4096" msg:"max:verificação inválida"`
+}
+
+type respostaDoTesteGratis struct {
+	Usuario  string `json:"usuario"`
+	Email    string `json:"email"`
+	TrialAte string `json:"trialAte"`
+}
+
+// cadastrarTesteGratis é o cadastro curto do site (o modal do teste grátis): e-mail, nome, telefone, nome da empresa,
+// o aceite dos termos e o "não sou um robô" (Turnstile). Sem senha e sem CNPJ: a senha provisória vai para o e-mail
+// (que fica confirmado quando a pessoa a troca no primeiro acesso) e o CNPJ é pedido depois, em Minha Empresa, antes
+// de assinar. Não abre sessão: 201 com o usuário, o e-mail e o fim do trial.
+func (m *Modulo) cadastrarTesteGratis(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	if err := m.publico(r, "cadastro"); err != nil {
+		return err
+	}
+	var pedido pedidoDoTesteGratis
+	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
+		return err
+	}
+	versao := strings.TrimSpace(pedido.VersaoDosTermos)
+	if !padraoDaVersaoDosTermos.MatchString(versao) {
+		return &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "versaoDosTermos",
+			Mensagem: "versaoDosTermos deve ser uma data no formato aaaa-mm-dd"}}}
+	}
+	telefone, err := normalizarTelefone(pedido.Telefone)
+	if err == nil && telefone == "" {
+		err = errDadosDaEmpresa("telefone", "informe DDD e número (10 ou 11 dígitos)")
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := NormalizarEmail(pedido.Email); err != nil {
+		return err
+	}
+	if err := m.turnstile.verificar(ctx, pedido.Verificacao, web.IPDoCliente(r)); err != nil {
+		return err
+	}
+	g := &gestor{nome: strings.TrimSpace(pedido.Nome), email: strings.TrimSpace(pedido.Email),
+		senha: gerarSenhaProvisoria(), senhaPeloEmail: true}
+	empresa := Empresa{RazaoSocial: strings.TrimSpace(pedido.Empresa), Telefone: telefone}
+	u, _, _, trialAte, err := m.criarEmpresaDoCadastro(ctx, empresa, &versao, g, "")
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusCreated, respostaDoTesteGratis{Usuario: u.Login, Email: u.Email, TrialAte: trialAte})
 }
 
 // gestorDoCadastro decide o fluxo: Google, senha escolhida ou (nil) o antigo, que exige o e-mail de contato.
@@ -212,7 +284,7 @@ func (m *Modulo) gestorDoCadastro(ctx context.Context, p pedidoDeCadastro) (*ges
 	return &gestor{nome: strings.TrimSpace(p.Nome), email: strings.TrimSpace(p.Email), senha: *p.Senha}, nil
 }
 
-// gravarCadastro grava, numa transação, a empresa (CNPJ e domínio únicos), o administrador, os e-mails e o trial.
+// gravarCadastro grava, numa transação, a empresa (CNPJ, se houver, e domínio únicos), o administrador, os e-mails e o trial.
 func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.EmpresaID, g *gestor, contato string,
 	licencas ...types.TransactWriteItem) (Usuario, error) {
 	agora := m.relogio.Agora().UnixMilli()
@@ -241,6 +313,9 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 		if g.viaGoogle {
 			u.EmailConfirmadoEm = agora
 		}
+		if g.senhaPeloEmail {
+			u.SenhaProvisoria, u.PrimeiroAcessoPendente, u.SenhaPeloEmail = true, true, true
+		}
 		login, err := m.usuarios.loginLivre(ctx, SugerirLogin(g.nome), nil)
 		if err != nil {
 			return Usuario{}, err
@@ -260,11 +335,15 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	u.SenhaHash = hash
 	var extras []types.TransactWriteItem
 	var assunto, html, para string
-	switch g {
-	case nil:
+	switch {
+	case g == nil:
 		// Credenciais para o e-mail de contato, só se tudo for gravado.
 		para = strings.TrimSpace(contato)
 		assunto, html = emailBoasVindas(u.Login, senha, m.cfg.URLDoApp)
+	case g.senhaPeloEmail:
+		// O e-mail fica confirmado quando a pessoa trocar esta senha no primeiro acesso.
+		para = u.Email
+		assunto, html = emailBoasVindasDoTesteGratis(u.Nome, u.Login, senha, diasDeTrial, m.cfg.URLDoApp)
 	default:
 		// Sem "confirme o seu e-mail" automático: a pessoa confirma depois, pelo aviso no app, quando quiser.
 		para = u.Email
@@ -275,7 +354,7 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 		return Usuario{}, err
 	}
 	extras = append(append(extras, boasVindas), licencas...)
-	daEmpresa, err := m.empresas.itensParaCriar(empresa, id)
+	daEmpresa, posicoes, err := m.empresas.itensParaCriar(empresa, id)
 	if err != nil {
 		return Usuario{}, err
 	}
@@ -289,13 +368,13 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	}
 	itens := append(append(append(daEmpresa, doUsuario...), extras...), trilha...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
-	// Posições: 0 CNPJ, 1 domínio, 2 empresa, depois os do usuário.
+	// Posições: CNPJ (se houver) e domínio (posicoes), a empresa, depois os do usuário.
 	switch i := indiceRecusado(err); i {
 	case -1:
 		return u, err
-	case 0:
+	case posicoes.cnpj:
 		return Usuario{}, errCnpjJaCadastrado(empresa.Cnpj)
-	case 1:
+	case posicoes.dominio:
 		return Usuario{}, errDominioOcupado
 	default:
 		return Usuario{}, errDeUnicidade(itens, i, u)
@@ -391,7 +470,7 @@ func (m *Modulo) redefinirSenha(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	depois := u
-	depois.SenhaHash, depois.SenhaProvisoria, depois.RedefinicaoAtual = senha, false, ""
+	depois.SenhaHash, depois.SenhaProvisoria, depois.RedefinicaoAtual, depois.SenhaPeloEmail = senha, false, "", false
 	depois.GeracaoDeSessoes++
 	if depois.EmailConfirmadoEm == 0 {
 		depois.EmailConfirmadoEm = m.relogio.Agora().UnixMilli()
@@ -474,6 +553,7 @@ func (m *Modulo) primeiroAcesso(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := u
 	depois.SenhaHash, depois.SenhaProvisoria, depois.PrimeiroAcessoPendente = senha, false, false
+	depois.trocouASenhaDoEmail(m.relogio.Agora().UnixMilli())
 	depois.GeracaoDeSessoes++
 	if u, err = m.salvarUsuario(ctx, u, depois); err != nil {
 		return err
