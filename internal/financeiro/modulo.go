@@ -15,6 +15,7 @@
 //	SK = ANEXO#<conta>#<id>             metadados do comprovante (o arquivo fica no S3)
 //	SK = AVISO#<usuário>                a escolha do aviso por e-mail
 //	SK = SEQ#CONTA                      o último número de conta da empresa
+//	SK = FILTROS#<usuário>              os filtros salvos da pessoa na tela Contas ("Meus filtros")
 //	SK = ETIQUETAS                      as etiquetas já usadas nas contas (conjunto, ADD na transação; só sugestão)
 //	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTABANCARIA#<id>, TRANSF#<id>   caixa e bancos
 //
@@ -198,6 +199,10 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
 	r("GET", "/contas/por-categoria", m.porCategoria)
 	r("POST", "/contas/parcelado", m.registrarParcelamento)
+	r("POST", "/contas/lote/pagar", m.pagarEmLote)
+	r("POST", "/contas/lote/cancelar", m.cancelarEmLote)
+	r("GET", "/contas/filtros-salvos", m.listarFiltrosSalvos)
+	m.registrar(rt, "PUT "+raiz+"/contas/filtros-salvos", AcessoVisualizar, m.definirFiltrosSalvos)
 	r("POST", "/contas/parcelamentos/{parcelamentoId}/cancelar", m.cancelarParcelamento)
 	r("PUT", "/contas/{id}", m.editarConta)
 	r("POST", "/contas/{id}/pagar", m.pagarConta)

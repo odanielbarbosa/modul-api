@@ -895,6 +895,14 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "description" : "Ids das contas separados por vírgula (até 100): exporta só essas, e os outros filtros não valem.",
+          "in" : "query",
+          "name" : "ids",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -2043,6 +2051,136 @@
           }
         },
         "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas/lote/pagar" : {
+      "post" : {
+        "operationId" : "pagarEmLote",
+        "summary" : "Quita as contas escolhidas (até 100) na mesma data, caixa ou banco e forma; o desconto e o acréscimo de cada uma ficam. Cada conta é gravada sozinha: a que não pode (já paga, cancelada, não encontrada) volta em falhas, com o codigo.",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroPagarEmLoteCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroResultadoDoLote"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/lote/cancelar" : {
+      "post" : {
+        "operationId" : "cancelarEmLote",
+        "summary" : "Cancela as contas escolhidas (até 100); a que não pode volta em falhas, com o codigo.",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroLoteDeContasCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroResultadoDoLote"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/filtros-salvos" : {
+      "get" : {
+        "operationId" : "listarFiltrosSalvos",
+        "summary" : "Os filtros salvos da pessoa na tela Contas (\"Meus filtros\")",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroFiltroSalvo"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      },
+      "put" : {
+        "operationId" : "definirFiltrosSalvos",
+        "summary" : "Troca a lista inteira de filtros salvos da pessoa (até 20; nome de 1 a 40 caracteres, sem repetir). Basta FINANCEIRO_VISUALIZAR.",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroDefinirFiltrosSalvosCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroFiltroSalvo"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
       }
     }
   },
@@ -3472,6 +3610,114 @@
           }
         },
         "required" : [ "categoria" ]
+      },
+      "FinanceiroLoteDeContasCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "ids" ]
+      },
+      "FinanceiroPagarEmLoteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          },
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vazia = hoje."
+          },
+          "contaBancariaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "formaDePagamento" : {
+            "type" : "string",
+            "enum" : [ "PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA" ]
+          }
+        },
+        "required" : [ "ids" ]
+      },
+      "FinanceiroFalhaDoLote" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "codigo" : {
+            "type" : "string"
+          },
+          "mensagem" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "codigo", "id", "mensagem" ]
+      },
+      "FinanceiroResultadoDoLote" : {
+        "type" : "object",
+        "properties" : {
+          "contas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroContaResponse"
+            }
+          },
+          "falhas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroFalhaDoLote"
+            }
+          }
+        },
+        "required" : [ "contas", "falhas" ]
+      },
+      "FinanceiroFiltroSalvo" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 1
+          },
+          "valores" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Os filtros como a tela os guarda na URL; o servidor não interpreta."
+          }
+        },
+        "required" : [ "nome", "valores" ]
+      },
+      "FinanceiroDefinirFiltrosSalvosCommand" : {
+        "type" : "object",
+        "properties" : {
+          "filtros" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroFiltroSalvo"
+            },
+            "maxItems" : 20
+          }
+        },
+        "required" : [ "filtros" ]
       }
     },
     "securitySchemes" : {

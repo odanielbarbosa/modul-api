@@ -363,7 +363,13 @@ func (m *Modulo) exportarContas(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	lista, err := m.contasDoPeriodo(r.Context(), empresa(r), f)
+	var lista []Conta
+	if ids := q.valores.Get("ids"); ids != "" {
+		// só as selecionadas na lista (os outros filtros não valem)
+		lista, err = m.contasPelosIds(r.Context(), empresa(r), ids)
+	} else {
+		lista, err = m.contasDoPeriodo(r.Context(), empresa(r), f)
+	}
 	if err != nil {
 		return err
 	}
