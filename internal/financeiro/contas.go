@@ -442,7 +442,7 @@ func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
 	if err := valorPositivo(p.Valor); err != nil {
 		return err
 	}
-	if err := p.complementosDoPedido.aplicar(&l); err != nil {
+	if err := p.aplicar(&l); err != nil {
 		return err
 	}
 	novos := []Conta{l}
@@ -515,7 +515,7 @@ func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 		novo.Tipo, novo.Valor, novo.Descricao = tipo, p.Valor.centavos, strings.TrimSpace(p.Descricao)
 		novo.CategoriaID, novo.Categoria = c.ID, c.Nome
 		novo.DataVencimento = p.DataVencimento.String()
-		if err := p.complementosDoPedido.aplicar(&novo); err != nil {
+		if err := p.aplicar(&novo); err != nil {
 			return atual, false, err
 		}
 		return novo, true, nil

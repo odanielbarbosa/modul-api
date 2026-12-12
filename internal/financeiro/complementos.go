@@ -128,7 +128,7 @@ func (c *consulta) mes(nome string) string {
 // Formas de pagamento.
 var formasDePagamento = []string{"PIX", "BOLETO", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "CHEQUE", "OUTRA"}
 
-var nomesDasFormas = map[string]string{
+var nomesDasFormas = map[string]string{ //nolint:gosec // G101: nomes das formas de pagamento, não é senha
 	"PIX": "Pix", "BOLETO": "Boleto", "DINHEIRO": "Dinheiro", "CARTAO_CREDITO": "Cartão de crédito",
 	"CARTAO_DEBITO": "Cartão de débito", "TRANSFERENCIA": "Transferência", "CHEQUE": "Cheque", "OUTRA": "Outra",
 }
