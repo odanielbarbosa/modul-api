@@ -3,6 +3,7 @@ package financeiro
 import (
 	"context"
 	"sort"
+	"strings"
 
 	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -66,7 +67,17 @@ func camposDaConta(l Conta) campos {
 		"parcelas": inteiroOuNulo(l.Parcelas), "contratoId": textoOuNulo(l.ContratoID),
 		"contaBancariaId":    textoOuNulo(l.ContaBancariaID),
 		"quantidadeDeAnexos": inteiroOuNulo(int(l.QuantidadeDeAnexos)),
+		"competencia":        textoOuNulo(l.Competencia), "desconto": dinheiroOuNulo(l.Desconto),
+		"acrescimo": dinheiroOuNulo(l.Acrescimo), "formaDePagamento": textoOuNulo(l.FormaDePagamento),
+		"etiquetas": textoOuNulo(strings.Join(l.Etiquetas, ", ")),
 	}
+}
+
+func dinheiroOuNulo(v Dinheiro) any {
+	if v == 0 {
+		return nil
+	}
+	return v
 }
 
 func camposDaCategoria(c Categoria) campos {

@@ -1,5 +1,7 @@
-// Package comercial é o módulo Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS):
-// prospecção. Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
+// Package comercial é o Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS): a prospecção do
+// próprio ModulAI. Desde dez/2026 é uma área do app do operador (operacao.modulai.com.br, rotas /operacao/comercial),
+// não um módulo vendido às empresas: saiu do catálogo e os dados ficam na partição da empresa do dono, a do
+// MODUL_COMERCIAL_EMPRESA_ID (onde já estavam; nada migrou). Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
 // (estado e município) e tempo de mercado, guarda as escolhidas como leads e acompanha cada uma num funil (Novo →
 // Contatado → Interessado → Cliente / Descartado), com o próximo contato, o histórico de interações e a exportação em
 // CSV. Sócios (pessoas físicas) nunca são guardados (LGPD).
@@ -19,12 +21,14 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/google/uuid"
 
 	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
@@ -36,13 +40,20 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// Codigo do módulo (licença e acessos).
+// Codigo do módulo (licença e acessos das rotas antigas; o código dos erros e o módulo na trilha de auditoria).
 const Codigo = "COMERCIAL"
 
-// Acessos do recurso COMERCIAL.
+// Acessos do recurso COMERCIAL, das rotas antigas /comercial (o módulo saiu do catálogo; usuários antigos ainda os
+// têm gravados).
 const (
 	AcessoVisualizar = Codigo + "_VISUALIZAR"
 	AcessoEditar     = Codigo + "_EDITAR"
+)
+
+// Acessos das rotas do operador (/operacao/comercial): os da gestão do ModulAI, como as outras rotas de operador.
+const (
+	AcessoDoOperadorVisualizar = "GESTAO_DO_NEGOCIO_VISUALIZAR"
+	AcessoDoOperadorEditar     = "GESTAO_DO_NEGOCIO_EDITAR"
 )
 
 // Tabela do módulo.
@@ -101,6 +112,10 @@ type Config struct {
 	BuscasPorDia int
 	// EmpresasPorPagina da busca (padrão 20).
 	EmpresasPorPagina int
+	// Empresa cujos leads o operador acompanha em /operacao/comercial (a do dono, onde os leads já estavam), o
+	// MODUL_COMERCIAL_EMPRESA_ID. Zero = não configurada: as rotas do operador dão 404
+	// COMERCIAL.EMPRESA_NAO_CONFIGURADA e as antigas (/comercial) seguem como antes, para qualquer empresa licenciada.
+	Empresa uuid.UUID
 }
 
 // Modulo Comercial.
@@ -150,34 +165,97 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-const raiz = "/comercial"
+// Caminhos das rotas: as do operador (o Comercial é a prospecção do próprio ModulAI, uma área do app do operador,
+// operacao.modulai.com.br) e as antigas, da época em que era um módulo de negócio das empresas.
+const (
+	raizDoOperador = "/operacao/comercial"
+	raizAntiga     = "/comercial"
+)
 
-// Rotas do módulo. GET exige COMERCIAL_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
-// licença do módulo.
-func (m *Modulo) Rotas(rt *web.Roteador) {
-	r := func(metodo, caminho string, h web.Handler) {
-		acesso := AcessoEditar
-		if metodo == http.MethodGet {
-			acesso = AcessoVisualizar
-		}
-		rt.Handle(metodo+" "+raiz+caminho, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.licenciado(h))))
+// raizDa requisição (para o Location): a do operador ou a antiga, a que foi chamada.
+func raizDa(r *http.Request) string {
+	if strings.HasPrefix(r.URL.Path, raizDoOperador+"/") {
+		return raizDoOperador
 	}
-	r("GET", "/busca", m.buscarEmpresas)
-	r("GET", "/catalogo/cnaes", m.cnaes)
-	r("GET", "/catalogo/municipios", m.municipios)
-	r("GET", "/funil", m.funil)
+	return raizAntiga
+}
 
-	r("GET", "/empresas", m.listar)
-	r("POST", "/empresas", m.adicionar)
-	r("GET", "/empresas/para-contatar", m.paraContatar)
-	r("GET", "/empresas/exportar", m.exportar)
-	r("GET", "/empresas/{id}", m.buscar)
-	r("PUT", "/empresas/{id}", m.acompanhar)
-	r("DELETE", "/empresas/{id}", m.excluir)
+// caminhos são as rotas do Comercial, relativas à raiz.
+var caminhos = []struct {
+	metodo, caminho string
+	handler         func(*Modulo) web.Handler
+}{
+	{"GET", "/busca", func(m *Modulo) web.Handler { return m.buscarEmpresas }},
+	{"GET", "/catalogo/cnaes", func(m *Modulo) web.Handler { return m.cnaes }},
+	{"GET", "/catalogo/municipios", func(m *Modulo) web.Handler { return m.municipios }},
+	{"GET", "/funil", func(m *Modulo) web.Handler { return m.funil }},
 
-	r("GET", "/empresas/{id}/interacoes", m.listarInteracoes)
-	r("POST", "/empresas/{id}/interacoes", m.registrarInteracao)
-	r("DELETE", "/empresas/{id}/interacoes/{interacaoId}", m.excluirInteracao)
+	{"GET", "/empresas", func(m *Modulo) web.Handler { return m.listar }},
+	{"POST", "/empresas", func(m *Modulo) web.Handler { return m.adicionar }},
+	{"GET", "/empresas/para-contatar", func(m *Modulo) web.Handler { return m.paraContatar }},
+	{"GET", "/empresas/exportar", func(m *Modulo) web.Handler { return m.exportar }},
+	{"GET", "/empresas/{id}", func(m *Modulo) web.Handler { return m.buscar }},
+	{"PUT", "/empresas/{id}", func(m *Modulo) web.Handler { return m.acompanhar }},
+	{"DELETE", "/empresas/{id}", func(m *Modulo) web.Handler { return m.excluir }},
+
+	{"GET", "/empresas/{id}/interacoes", func(m *Modulo) web.Handler { return m.listarInteracoes }},
+	{"POST", "/empresas/{id}/interacoes", func(m *Modulo) web.Handler { return m.registrarInteracao }},
+	{"DELETE", "/empresas/{id}/interacoes/{interacaoId}", func(m *Modulo) web.Handler { return m.excluirInteracao }},
+}
+
+// Rotas do módulo.
+//
+//   - /operacao/comercial/...: só o operador da plataforma (conta sem empresa, que entra com MFA), com
+//     GESTAO_DO_NEGOCIO_VISUALIZAR (GET) ou _EDITAR (o resto), como as outras rotas de operador; os dados são os da
+//     empresa do MODUL_COMERCIAL_EMPRESA_ID (tenant.ParaOperador), sem licença.
+//   - /comercial/... (antigas, deprecated; saem na próxima release, quando o front no ar já não as chama): o membro
+//     da empresa com COMERCIAL_VISUALIZAR / _EDITAR e a licença do módulo, como antes; com a empresa configurada,
+//     só ela (as outras recebem 404 COMUM.NAO_ENCONTRADO, como um módulo desligado).
+func (m *Modulo) Rotas(rt *web.Roteador) {
+	for _, c := range caminhos {
+		h := c.handler(m)
+		acesso, acessoDoOperador := AcessoEditar, AcessoDoOperadorEditar
+		if c.metodo == http.MethodGet {
+			acesso, acessoDoOperador = AcessoVisualizar, AcessoDoOperadorVisualizar
+		}
+		rt.Handle(c.metodo+" "+raizDoOperador+c.caminho, auth.ExigirAcesso(acessoDoOperador)(m.doOperador(h)))
+		rt.Handle(c.metodo+" "+raizAntiga+c.caminho,
+			auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.daEmpresaConfigurada(m.licenciado(h)))))
+	}
+}
+
+var (
+	errSoOperador = erros.Novo(erros.AcessoNegado, "COMUM.ACESSO_NEGADO",
+		"Seu usuário não tem permissão para esta operação.")
+	errEmpresaNaoConfigurada = erros.Novo(erros.NaoEncontrado, "COMERCIAL.EMPRESA_NAO_CONFIGURADA",
+		"O Comercial não tem empresa configurada: defina MODUL_COMERCIAL_EMPRESA_ID no servidor.")
+	errNaoEncontrado = erros.Novo(erros.NaoEncontrado, "COMUM.NAO_ENCONTRADO", "Módulo "+Codigo+" desligado.")
+)
+
+// doOperador: só o operador da plataforma (403 COMUM.ACESSO_NEGADO para o membro de empresa, mesmo com o acesso) e
+// com a empresa configurada (404 COMERCIAL.EMPRESA_NAO_CONFIGURADA); a requisição segue com ela no contexto.
+func (m *Modulo) doOperador(h web.Handler) web.Handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		if u, _ := auth.UsuarioDoContexto(r.Context()); !u.Operador() {
+			return errSoOperador
+		}
+		if m.cfg.Empresa == uuid.Nil {
+			return errEmpresaNaoConfigurada
+		}
+		ctx := tenant.NoContexto(r.Context(), tenant.ParaOperador(m.cfg.Empresa))
+		return h(w, r.WithContext(ctx))
+	}
+}
+
+// daEmpresaConfigurada: nas rotas antigas, com a empresa configurada, só ela passa (as outras: 404, como módulo
+// desligado). Sem a empresa configurada, todas, como antes.
+func (m *Modulo) daEmpresaConfigurada(h web.Handler) web.Handler {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		if m.cfg.Empresa != uuid.Nil && empresa(r).UUID() != m.cfg.Empresa {
+			return errNaoEncontrado
+		}
+		return h(w, r)
+	}
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO, como o interceptor do Java.

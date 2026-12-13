@@ -21,7 +21,8 @@ import (
 //	RESUMO#FORNECEDORCLIENTE#<id>        o que já foi pago/recebido e o que falta com o fornecedor ou cliente
 //	RESUMO#CONTABANCARIA#<id>            entradas e saídas de um caixa ou banco (contas_bancarias.go)
 //
-// Conta CANCELADO não entra; projeção de recorrente também não (ainda não é conta).
+// Conta CANCELADO não entra; projeção de recorrente também não (ainda não é conta). O valor somado é o líquido
+// (valor − desconto + acréscimo): na conta paga, o que de fato saiu ou entrou.
 
 func skResumoDoCentroDeCusto(centroDeCusto string) string { return "RESUMO#CENTRO#" + centroDeCusto }
 func skResumoDoCentroDeCustoPorCategoria(centroDeCusto, categoria string) string {
@@ -91,7 +92,7 @@ func (d deltas) somar(l Conta, sinal int64) {
 		return
 	}
 	pago := l.Situacao == Pago
-	valor := int64(l.Valor) * sinal
+	valor := int64(l.liquido()) * sinal
 	campo := campoReceitasPendentes
 	switch {
 	case l.Tipo == Receita && pago:

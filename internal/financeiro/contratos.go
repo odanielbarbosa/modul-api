@@ -241,10 +241,10 @@ func (m *Modulo) ContasDoContrato(ctx context.Context, e tenant.EmpresaID, contr
 			continue
 		case Pago:
 			r.Pagas++
-			r.ValorPago += int64(c.Valor)
+			r.ValorPago += int64(c.liquido())
 		default:
 			r.Pendentes++
-			r.ValorPendente += int64(c.Valor)
+			r.ValorPendente += int64(c.liquido())
 			if r.ProximoVencimento == "" || c.DataVencimento < r.ProximoVencimento {
 				r.ProximoVencimento = c.DataVencimento
 			}

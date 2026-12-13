@@ -145,8 +145,8 @@ func TestLimiteDeUsuariosConcorrente(t *testing.T) {
 func TestAprovadoRecebeSoOsModulosLiberados(t *testing.T) {
 	a, _, ana, _ := duasEmpresas(t)
 	a.m.licencas = licencasFalsas{
-		liberados:  map[string][]string{ana.EmpresaID: {"FINANCEIRO", "CONTRATOS", "COMERCIAL"}},
-		desligados: map[string]bool{"COMERCIAL": true},
+		liberados:  map[string][]string{ana.EmpresaID: {"FINANCEIRO", "CONTRATOS", "ESTOQUE"}},
+		desligados: map[string]bool{"ESTOQUE": true},
 	}
 	token := a.gerarConvite(ana.Token)
 	a.chamar(pedido{metodo: "POST", caminho: "/convites/" + token + "/pedidos",
@@ -179,9 +179,9 @@ func TestCatalogoDeAcessosSemModulosDesligados(t *testing.T) {
 		return codigos
 	}
 	todos := recursos()
-	a.m.licencas = licencasFalsas{desligados: map[string]bool{"COMERCIAL": true, "OPERACAO": true}}
+	a.m.licencas = licencasFalsas{desligados: map[string]bool{"ESTOQUE": true, "OPERACAO": true}}
 	sem := strings.Join(recursos(), ",")
-	if !slices.Contains(todos, "COMERCIAL") || !slices.Contains(todos, "OPERACAO") || strings.Contains(sem, "COMERCIAL") || strings.Contains(sem, "OPERACAO") ||
+	if !slices.Contains(todos, "ESTOQUE") || !slices.Contains(todos, "OPERACAO") || strings.Contains(sem, "ESTOQUE") || strings.Contains(sem, "OPERACAO") ||
 		strings.Contains(sem, "GESTAO_DO_NEGOCIO") || len(strings.Split(sem, ",")) != len(todos)-3 {
 		t.Fatalf("catálogo com desligados: %s (todos: %v)", sem, todos)
 	}
