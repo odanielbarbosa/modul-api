@@ -3,7 +3,7 @@
 // quem reage registra o tratador com fila.Tratar e aguenta ser chamado mais de uma vez.
 package eventos
 
-// EmpresaCriada: uma empresa nova foi gravada (cadastro do teste grátis, empresa da conta no multiempresa,
+// EmpresaCriada avisa que uma empresa nova foi gravada (cadastro do teste grátis, empresa da conta no multiempresa,
 // provisionamento pelo operador ou o setup). O Financeiro cadastra as categorias comuns.
 const EmpresaCriada = "plataforma.empresa_criada"
 
