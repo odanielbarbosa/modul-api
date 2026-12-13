@@ -606,6 +606,10 @@ func (a empresasDosOrcamentos) Dados(ctx context.Context, empresa tenant.Empresa
 	}
 	dados := orcamentos.DadosDaEmpresa{RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia, Cnpj: e.Cnpj,
 		Telefone: e.Telefone}
+	if e.LogoTipo != "" {
+		t := time.UnixMilli(e.LogoAtualizadoEm).UTC()
+		dados.LogoAtualizadoEm = &t
+	}
 	if d := e.Endereco; d != nil {
 		partes := []string{strings.TrimSpace(d.Logradouro + ", " + d.Numero)}
 		for _, p := range []string{d.Complemento, d.Bairro, strings.TrimSpace(d.Cidade + "/" + d.Uf), d.Cep} {

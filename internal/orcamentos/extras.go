@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
@@ -245,6 +246,8 @@ type respostaDaEmpresa struct {
 	Cnpj        *string `json:"cnpj"`
 	Telefone    *string `json:"telefone"`
 	Endereco    *string `json:"endereco"`
+	// LogoAtualizadoEm: versão do logo (null = sem logo); a imagem vem de GET /minha-empresa/logo.
+	LogoAtualizadoEm *time.Time `json:"logoAtualizadoEm"`
 }
 
 type respostaDaProposta struct {
@@ -280,7 +283,7 @@ func (m *Modulo) proposta(w http.ResponseWriter, r *http.Request) error {
 		nome = dados.RazaoSocial
 	}
 	emp := respostaDaEmpresa{Nome: nome, RazaoSocial: dados.RazaoSocial, Telefone: nulo(dados.Telefone),
-		Endereco: nulo(dados.Endereco)}
+		Endereco: nulo(dados.Endereco), LogoAtualizadoEm: dados.LogoAtualizadoEm}
 	if dados.Cnpj != "" {
 		emp.Cnpj = nulo(documentoFormatado(dados.Cnpj))
 	}
