@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
+	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
@@ -63,6 +64,8 @@ type Deps struct {
 	Licencas licencasapi.Licencas
 	// Auditoria grava a trilha das mudanças em empresa e usuário, na mesma transação. Nil = desligada (não grava).
 	Auditoria auditoriaapi.Trilha
+	// Arquivos guarda o logo da empresa. Nil = sem envio de logo (503 EMPRESA.ARQUIVOS_INDISPONIVEIS).
+	Arquivos arquivos.Arquivos
 }
 
 // Modulo plataforma.
@@ -82,6 +85,7 @@ type Modulo struct {
 	limpezas []limpezaRegistrada
 	licencas licencasapi.Licencas
 	trilha   auditoriaapi.Trilha
+	arquivos arquivos.Arquivos
 
 	// turnstile: o "não sou um robô" do cadastro do teste grátis.
 	turnstile *verificadorTurnstile
@@ -111,6 +115,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 	m.fila = d.Fila
 	m.licencas = d.Licencas
 	m.trilha = d.Auditoria
+	m.arquivos = d.Arquivos
 	if m.trilha == nil {
 		m.trilha = auditoriaapi.Desligada{}
 	}

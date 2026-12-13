@@ -271,9 +271,9 @@ func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 		venc := dataGravada(c.DataVencimento)
 		despesa := c.Tipo == Despesa
 		if despesa {
-			aPagar += c.Valor
+			aPagar += c.liquido()
 		} else {
-			aReceber += c.Valor
+			aReceber += c.liquido()
 		}
 		b.WriteString("<tr><td>" + dataNaPlanilha(c.DataVencimento))
 		if venc.Antes(hoje) {
@@ -290,7 +290,7 @@ func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 		if despesa {
 			tipo = "A pagar"
 		}
-		b.WriteString(`</td><td>` + tipo + `</td><td align="right">` + c.Valor.reais() + "</td></tr>")
+		b.WriteString(`</td><td>` + tipo + `</td><td align="right">` + c.liquido().reais() + "</td></tr>")
 	}
 	b.WriteString("</table>")
 	if len(contas) > itensNoEmail {

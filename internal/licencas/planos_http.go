@@ -16,6 +16,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
@@ -328,6 +329,9 @@ func itensDoPedido(pedido []itemDoPlanoJSON) ([]ItemDoPlano, error) {
 func (m *Modulo) modulosDoPlano(ctx context.Context, nomes []string) ([]string, error) {
 	codigos := []string{}
 	for _, nome := range nomes {
+		if catalogo.Retirado(nome) {
+			continue // gravado no plano antes de o módulo sair do catálogo: some ao salvar
+		}
 		codigo, err := m.exigirModuloDeNegocio(ctx, nome)
 		if err != nil {
 			return nil, err
@@ -618,9 +622,11 @@ func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 		if !p.Ativo || p.PrecoMensal == nil {
 			continue
 		}
-		modulos := p.Modulos
-		if modulos == nil {
-			modulos = []string{}
+		modulos := []string{}
+		for _, codigo := range p.Modulos {
+			if !catalogo.Retirado(codigo) {
+				modulos = append(modulos, codigo)
+			}
 		}
 		lista = append(lista, planoNoSite{Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
 			LimiteDeUsuarios: p.LimiteDeUsuarios, PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,

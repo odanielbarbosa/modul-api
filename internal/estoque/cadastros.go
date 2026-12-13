@@ -58,6 +58,13 @@ type Material struct {
 	Observacao    string `dynamodbav:"observacao,omitempty"`
 	CriadoEm      int64  `dynamodbav:"criadoEm"`
 	Versao        int64  `dynamodbav:"versao"`
+	// CustoMedio é o custo médio ponderado de uma unidade, em centavos (nil = nenhuma entrada com custo ainda); muda
+	// a cada entrada com custo, na transação dela (custo.go).
+	CustoMedio *int64 `dynamodbav:"custoMedio,omitempty"`
+	// UltimoCusto é o custo de uma unidade na última entrada com custo (com frete e desconto rateados), em centavos.
+	UltimoCusto *int64 `dynamodbav:"ultimoCusto,omitempty"`
+	// CustoSeq conta as mudanças de custo: a entrada grava com a condição de que ele não mudou desde a leitura.
+	CustoSeq int64 `dynamodbav:"custoSeq,omitempty"`
 }
 
 // abaixoDoMinimo: com estoque mínimo definido e o saldo total abaixo dele.
@@ -116,6 +123,9 @@ type respostaDoMaterial struct {
 	AbaixoDoMinimo bool        `json:"abaixoDoMinimo"`
 	CriadoEm       Instante    `json:"criadoEm"`
 	Versao         int64       `json:"versao"`
+	CustoMedio     *Dinheiro   `json:"custoMedio"`
+	UltimoCusto    *Dinheiro   `json:"ultimoCusto"`
+	ValorEmEstoque *Dinheiro   `json:"valorEmEstoque"`
 }
 
 // materialComSaldo é o material e a soma do saldo dele em todos os locais.
@@ -132,6 +142,8 @@ func deMaterial(c materialComSaldo) respostaDoMaterial {
 		q := Quantidade(*c.EstoqueMinimo)
 		r.EstoqueMinimo = &q
 	}
+	r.CustoMedio, r.UltimoCusto = dinheiroOuNulo(c.CustoMedio), dinheiroOuNulo(c.UltimoCusto)
+	r.ValorEmEstoque = valorEmEstoque(c.saldoTotal, c.CustoMedio)
 	return r
 }
 
@@ -306,7 +318,9 @@ func (m *Modulo) buscarMaterial(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, deMaterial(materialComSaldo{mat, total}))
 }
 
-// editarMaterial substitui os dados (ativo ausente = mantém), com o controle otimista pela versão que o cliente leu.
+// editarMaterial substitui os dados (ativo ausente = mantém), com o controle otimista pela versão que o cliente leu. O
+// custo (custoMedio, ultimoCusto) não é editável: se uma entrada o mudou entre a leitura e a gravação, lê de novo e
+// grava outra vez (a versão do cliente continua valendo).
 func (m *Modulo) editarMaterial(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -317,47 +331,59 @@ func (m *Modulo) editarMaterial(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx, e := r.Context(), empresa(r)
-	mat, err := m.materialExistente(ctx, e, id)
-	if err != nil {
-		return err
-	}
-	if err := exigirVersao(corpo.Versao, mat.Versao); err != nil {
-		return err
-	}
-	nomeAntes, lida := mat.Nome, mat.Versao
-	ativo := mat.Ativo
-	if corpo.Ativo != nil {
-		ativo = *corpo.Ativo
-	}
-	if err := mat.alterar(corpo.Nome, corpo.Codigo, corpo.Unidade, corpo.EstoqueMinimo, corpo.Observacao, ativo); err != nil {
-		return err
-	}
-	t := m.novaTransacao()
-	if err := m.trocarNome(ctx, t, e, skNomeMaterial(nomeAntes), skNomeMaterial(mat.Nome), id, erroMaterialJaExiste(mat.Nome)); err != nil {
-		return err
-	}
-	mat.Versao = lida + 1
-	item, err := m.item(e, skMaterial(id), mat)
-	if err != nil {
-		return err
-	}
-	posicao := t.proximo()
-	cond, valores := versaoIgual(lida)
-	t.gravar(item, cond, valores)
-	if err := m.executar(ctx, t); err != nil {
-		if recusados(err)[posicao] {
-			return erros.VersaoDesatualizada
+	primeira := int64(-1)
+	for tentativa := 1; ; tentativa++ {
+		mat, err := m.materialExistente(ctx, e, id)
+		if err != nil {
+			return err
 		}
-		if dynamo.CondicaoFalhou(err) {
-			return erroMaterialJaExiste(mat.Nome)
+		if err := exigirVersao(corpo.Versao, mat.Versao); err != nil {
+			return err
 		}
-		return err
+		if primeira >= 0 && mat.Versao != primeira {
+			return erros.VersaoDesatualizada // outra edição chegou no meio
+		}
+		primeira = mat.Versao
+		nomeAntes, lida, custoLido := mat.Nome, mat.Versao, mat.CustoSeq
+		ativo := mat.Ativo
+		if corpo.Ativo != nil {
+			ativo = *corpo.Ativo
+		}
+		if err := mat.alterar(corpo.Nome, corpo.Codigo, corpo.Unidade, corpo.EstoqueMinimo, corpo.Observacao, ativo); err != nil {
+			return err
+		}
+		t := m.novaTransacao()
+		if err := m.trocarNome(ctx, t, e, skNomeMaterial(nomeAntes), skNomeMaterial(mat.Nome), id, erroMaterialJaExiste(mat.Nome)); err != nil {
+			return err
+		}
+		mat.Versao = lida + 1
+		item, err := m.item(e, skMaterial(id), mat)
+		if err != nil {
+			return err
+		}
+		posicao := t.proximo()
+		cond, valores := versaoIgual(lida)
+		cond += " AND " + condicaoDoCusto
+		valores[":custoLido"] = n(custoLido)
+		t.gravar(item, cond, valores)
+		if err := m.executar(ctx, t); err != nil {
+			if recusados(err)[posicao] {
+				if tentativa < 5 {
+					continue // na volta: a versão mudou = 409; só o custo mudou = grava de novo
+				}
+				return erros.VersaoDesatualizada
+			}
+			if dynamo.CondicaoFalhou(err) {
+				return erroMaterialJaExiste(mat.Nome)
+			}
+			return err
+		}
+		total, err := m.saldoTotal(ctx, e, id)
+		if err != nil {
+			return err
+		}
+		return web.JSON(w, http.StatusOK, deMaterial(materialComSaldo{mat, total}))
 	}
-	total, err := m.saldoTotal(ctx, e, id)
-	if err != nil {
-		return err
-	}
-	return web.JSON(w, http.StatusOK, deMaterial(materialComSaldo{mat, total}))
 }
 
 // trocarNome põe na transação a troca da marca do nome, se ele mudou (sem contar maiúsculas): o nome novo de outro

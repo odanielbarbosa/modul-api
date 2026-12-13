@@ -38,6 +38,15 @@ type Movimento struct {
 	Observacao     string `dynamodbav:"observacao,omitempty"`
 	CanceladoEm    int64  `dynamodbav:"canceladoEm,omitempty"`
 	CriadoEm       int64  `dynamodbav:"criadoEm"`
+	// CustoEfetivo é o custo de uma unidade com o frete, as outras despesas e o desconto da nota rateados (o que entra
+	// no custo médio); nil = sem custo.
+	CustoEfetivo *int64 `dynamodbav:"custoEfetivo,omitempty"`
+	// EntradaID, NumeroNota e FornecedorNome: a entrada com nota que gerou o movimento (cópia para a lista).
+	EntradaID      string `dynamodbav:"entradaId,omitempty"`
+	NumeroNota     string `dynamodbav:"numeroNota,omitempty"`
+	FornecedorNome string `dynamodbav:"fornecedorNome,omitempty"`
+	// RequisicaoID é a requisição da obra atendida por esta transferência.
+	RequisicaoID string `dynamodbav:"requisicaoId,omitempty"`
 }
 
 func skMovimento(id string) string { return "MOVIMENTO#" + id }
@@ -67,6 +76,10 @@ type respostaDoMovimento struct {
 	Cancelado        bool        `json:"cancelado"`
 	CanceladoEm      *Instante   `json:"canceladoEm"`
 	CriadoEm         Instante    `json:"criadoEm"`
+	EntradaID        *string     `json:"entradaId"`
+	NumeroNota       *string     `json:"numeroNota"`
+	FornecedorNome   *string     `json:"fornecedorNome"`
+	RequisicaoID     *string     `json:"requisicaoId"`
 }
 
 // cadastrosLidos são os materiais e locais da empresa por id, para pôr os nomes nas listas (a junção do Java).
@@ -92,7 +105,9 @@ func (c cadastrosLidos) movimento(mv Movimento) respostaDoMovimento {
 		Unidade: mat.Unidade, LocalOrigemID: nulo(mv.LocalOrigemID), LocalOrigemNome: c.nomeDoLocal(mv.LocalOrigemID),
 		LocalDestinoID: nulo(mv.LocalDestinoID), LocalDestinoNome: c.nomeDoLocal(mv.LocalDestinoID),
 		Quantidade: Quantidade(mv.Quantidade), Data: dataGravada(mv.Data), Observacao: nulo(mv.Observacao),
-		Cancelado: mv.cancelado(), CanceladoEm: instanteOuNulo(mv.CanceladoEm), CriadoEm: Instante(mv.CriadoEm)}
+		Cancelado: mv.cancelado(), CanceladoEm: instanteOuNulo(mv.CanceladoEm), CriadoEm: Instante(mv.CriadoEm),
+		EntradaID: nulo(mv.EntradaID), NumeroNota: nulo(mv.NumeroNota), FornecedorNome: nulo(mv.FornecedorNome),
+		RequisicaoID: nulo(mv.RequisicaoID)}
 	if mv.CustoUnitario != nil {
 		d := Dinheiro(*mv.CustoUnitario)
 		r.CustoUnitario = &d
@@ -222,13 +237,14 @@ func (m *Modulo) porSaldo(t *transacao, e tenant.EmpresaID, material string, mud
 
 // registrar grava o movimento novo e aplica no saldo, numa transação: confere que o material e os locais continuam
 // existindo e ativos, marca o uso e muda o saldo (a retirada só se couber). Devolve a resposta com os nomes.
+// Com custo (a entrada com custo unitário), grava também o custo novo do material.
 func (m *Modulo) registrar(ctx context.Context, e tenant.EmpresaID, mv Movimento, mat Material, locais map[string]Local,
-	condicaoDoAjuste string, valoresDoAjuste map[string]types.AttributeValue) (respostaDoMovimento, error) {
+	condicaoDoAjuste string, valoresDoAjuste map[string]types.AttributeValue, custo *mudancaDoCusto) (respostaDoMovimento, error) {
 	t := m.novaTransacao()
 	p := posicoes{locais: map[int]string{}, saldos: map[int]mudancaDoSaldo{}}
 	ativo := map[string]types.AttributeValue{":ativo": verdadeiro()}
 	p.material = t.proximo()
-	t.conferir(m.chave(e, skMaterial(mat.ID)), existe+" AND ativo = :ativo", ativo)
+	m.porMaterial(t, e, mat.ID, custo)
 	for _, id := range []string{mv.LocalOrigemID, mv.LocalDestinoID} {
 		if id != "" {
 			p.locais[t.proximo()] = id
@@ -384,7 +400,16 @@ func (m *Modulo) registrarEntrada(w http.ResponseWriter, r *http.Request) error 
 		if mv.CustoUnitario != nil && *mv.CustoUnitario < 0 {
 			return respostaDoMovimento{}, dadosInvalidos("Custo unitário não pode ser negativo.")
 		}
-		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, "", nil)
+		var custo *mudancaDoCusto
+		if mv.CustoUnitario != nil {
+			antes, err := m.saldoTotal(ctx, e, mat.ID)
+			if err != nil {
+				return respostaDoMovimento{}, err
+			}
+			c := calcularCusto(mat, antes, q, *mv.CustoUnitario)
+			custo, mv.CustoEfetivo = &c, mv.CustoUnitario
+		}
+		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, "", nil, custo)
 	})
 	if err != nil {
 		return err
@@ -426,7 +451,7 @@ func (m *Modulo) registrarSaida(w http.ResponseWriter, r *http.Request) error {
 		if err := m.comum(&mv, corpo.Data, corpo.Observacao); err != nil {
 			return respostaDoMovimento{}, err
 		}
-		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, "", nil)
+		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, "", nil, nil)
 	})
 	if err != nil {
 		return err
@@ -477,7 +502,7 @@ func (m *Modulo) registrarTransferencia(w http.ResponseWriter, r *http.Request) 
 			return respostaDoMovimento{}, regra("LOCAIS_IGUAIS", "Escolha locais de origem e de destino diferentes.")
 		}
 		mv.LocalOrigemID, mv.LocalDestinoID = origem.ID, destino.ID
-		return m.registrar(ctx, e, mv, mat, map[string]Local{origem.ID: origem, destino.ID: destino}, "", nil)
+		return m.registrar(ctx, e, mv, mat, map[string]Local{origem.ID: origem, destino.ID: destino}, "", nil, nil)
 	})
 	if err != nil {
 		return err
@@ -539,7 +564,7 @@ func (m *Modulo) registrarAjuste(w http.ResponseWriter, r *http.Request) error {
 		if existeSaldo {
 			condicao, valores = "quantidade = :lida", map[string]types.AttributeValue{":lida": n(int64(atual))}
 		}
-		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, condicao, valores)
+		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, condicao, valores, nil)
 	})
 	if err != nil {
 		return err
@@ -670,6 +695,8 @@ type respostaDoSaldo struct {
 	LocalID        string     `json:"localId"`
 	LocalNome      string     `json:"localNome"`
 	Quantidade     Quantidade `json:"quantidade"`
+	CustoMedio     *Dinheiro  `json:"custoMedio"`
+	ValorEmEstoque *Dinheiro  `json:"valorEmEstoque"`
 }
 
 // listarSaldos: o saldo de cada material em cada local, ordenado pelo nome do material e depois do local. Filtros
@@ -705,7 +732,8 @@ func (m *Modulo) listarSaldos(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		lista = append(lista, respostaDoSaldo{MaterialID: mat.ID, MaterialNome: mat.Nome, MaterialCodigo: nulo(mat.Codigo),
-			Unidade: mat.Unidade, LocalID: l.ID, LocalNome: l.Nome, Quantidade: Quantidade(sl.Quantidade)})
+			Unidade: mat.Unidade, LocalID: l.ID, LocalNome: l.Nome, Quantidade: Quantidade(sl.Quantidade),
+			CustoMedio: dinheiroOuNulo(mat.CustoMedio), ValorEmEstoque: valorEmEstoque(Quantidade(sl.Quantidade), mat.CustoMedio)})
 	}
 	sort.SliceStable(lista, func(i, j int) bool {
 		a, b := lista[i], lista[j]

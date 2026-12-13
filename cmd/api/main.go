@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,6 +38,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/operacao"
+	"github.com/odanielbarbosa/modul-api/internal/orcamentos"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -94,16 +96,6 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
-	modPlataforma := plataforma.Novo(plataforma.Deps{
-		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria,
-	}, plataforma.Config{
-		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
-		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
-		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
-		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
-	})
-	empresasAtivas.p = modPlataforma
 	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{
 		Endereco: cfg.EnderecoDoS3, Regiao: cfg.RegiaoDoS3, Bucket: cfg.BucketDoS3,
 		ChaveDeAcesso: cfg.ChaveDoS3, Segredo: cfg.SegredoDoS3,
@@ -111,6 +103,16 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
+	modPlataforma := plataforma.Novo(plataforma.Deps{
+		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
+		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria, Arquivos: arqs,
+	}, plataforma.Config{
+		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
+		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
+		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
+		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
+	})
+	empresasAtivas.p = modPlataforma
 	modFinanceiro := financeiro.Novo(financeiro.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
@@ -124,6 +126,7 @@ func rodar() error {
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
+	modPlataforma.RegistrarLimpeza("logo", modPlataforma.LimparLogo)
 	modPlataforma.RegistrarLimpeza(financeiro.Tabela.Nome, modFinanceiro.LimparEmpresa)
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modComercial := comercial.Novo(comercial.Deps{
@@ -131,11 +134,21 @@ func rodar() error {
 		Auditoria: modAuditoria, Limites: deps.Limites,
 	}, comercial.Config{
 		Fonte: cfg.FonteDoComercial, URLDaFonte: cfg.URLDaFonteDoComercial, ChamadasPorMinuto: cfg.ChamadasPorMinutoDoComercial,
-		BuscasPorDia: cfg.CotaDiariaDoComercial,
+		BuscasPorDia: cfg.CotaDiariaDoComercial, Empresa: empresaDoComercial(cfg.EmpresaDoComercial),
 	})
 	modulos = append(modulos, modComercial)
 	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
-	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
+	modOrcamentos := orcamentos.Novo(orcamentos.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas},
+		Usuarios: usuariosDosOrcamentos{modPlataforma}, Empresas: empresasDosOrcamentos{modPlataforma},
+		Contratos: modContratos,
+	})
+	modulos = append(modulos, modOrcamentos)
+	modPlataforma.RegistrarLimpeza(orcamentos.Tabela.Nome, modOrcamentos.LimparEmpresa)
+	modEstoque := estoque.Novo(estoque.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Financeiro: modFinanceiro,
+		Usuarios: usuariosDosContratos{modPlataforma},
+	})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
 	cc := cfg.Lia
@@ -287,6 +300,14 @@ type empresasDaPlataforma struct{ p *plataforma.Modulo }
 
 func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error) {
 	return e.p.EmpresaAtiva(ctx, empresa)
+}
+
+// empresaDoComercial é o MODUL_COMERCIAL_EMPRESA_ID (já validado pela config; vazio = zero, não configurada).
+func empresaDoComercial(id string) uuid.UUID {
+	if id == "" {
+		return uuid.Nil
+	}
+	return uuid.MustParse(id)
 }
 
 // licencaDoFinanceiro: o financeiro vale com o módulo ligado e licenciado para a empresa.
@@ -515,4 +536,54 @@ func (a operacaoDaAtividade) ErrosPorDia(ctx context.Context, e tenant.EmpresaID
 		r = append(r, atividade.ErrosDoDia(x))
 	}
 	return r, err
+}
+
+// usuariosDosOrcamentos dá aos Orçamentos o responsável (usuário ativo da empresa) e quem pode ser responsável.
+type usuariosDosOrcamentos struct{ p *plataforma.Modulo }
+
+func (a usuariosDosOrcamentos) Ativo(ctx context.Context, empresa tenant.EmpresaID, id string) (orcamentos.Pessoa, bool, error) {
+	u, ok, err := a.p.BuscarUsuario(ctx, id)
+	if err != nil || !ok || u.EmpresaID != empresa.String() || u.Situacao != plataforma.UsuarioAtivo {
+		return orcamentos.Pessoa{}, false, err
+	}
+	return orcamentos.Pessoa{ID: u.ID, Nome: u.Nome}, true, nil
+}
+
+func (a usuariosDosOrcamentos) AtivosComAcesso(ctx context.Context, empresa tenant.EmpresaID, acesso string) ([]orcamentos.Pessoa, error) {
+	usuarios, err := a.p.UsuariosDaEmpresa(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
+	var pessoas []orcamentos.Pessoa
+	for _, u := range usuarios {
+		if u.Situacao == plataforma.UsuarioAtivo && slices.Contains(u.Acessos, acesso) {
+			pessoas = append(pessoas, orcamentos.Pessoa{ID: u.ID, Nome: u.Nome})
+		}
+	}
+	slices.SortFunc(pessoas, func(x, y orcamentos.Pessoa) int {
+		return strings.Compare(strings.ToLower(x.Nome), strings.ToLower(y.Nome))
+	})
+	return pessoas, nil
+}
+
+// empresasDosOrcamentos dá aos Orçamentos os dados da empresa que vão na proposta.
+type empresasDosOrcamentos struct{ p *plataforma.Modulo }
+
+func (a empresasDosOrcamentos) Dados(ctx context.Context, empresa tenant.EmpresaID) (orcamentos.DadosDaEmpresa, bool, error) {
+	e, ok, err := a.p.Empresa(ctx, empresa)
+	if err != nil || !ok {
+		return orcamentos.DadosDaEmpresa{}, ok, err
+	}
+	dados := orcamentos.DadosDaEmpresa{RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia, Cnpj: e.Cnpj,
+		Telefone: e.Telefone}
+	if d := e.Endereco; d != nil {
+		partes := []string{strings.TrimSpace(d.Logradouro + ", " + d.Numero)}
+		for _, p := range []string{d.Complemento, d.Bairro, strings.TrimSpace(d.Cidade + "/" + d.Uf), d.Cep} {
+			if strings.Trim(p, " /") != "" {
+				partes = append(partes, p)
+			}
+		}
+		dados.Endereco = strings.Join(partes, " · ")
+	}
+	return dados, true, nil
 }
