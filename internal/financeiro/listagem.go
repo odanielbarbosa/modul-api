@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
-	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
@@ -49,8 +48,9 @@ func (f filtro) aceitaCentroDeCusto(centroDeCusto string) bool {
 }
 
 func (f filtro) aceita(l Conta) bool {
+	centroOk := f.aceitaCentroDeCusto(l.CentroDeCustoID) || (f.centroDeCusto != "" && l.temCentro(f.centroDeCusto))
 	return (f.tipo == "" || l.Tipo == f.tipo) && (f.situacao == "" || l.Situacao == f.situacao) &&
-		f.aceitaCentroDeCusto(l.CentroDeCustoID) && (f.fornecedorOuCliente == "" || l.FornecedorOuClienteID == f.fornecedorOuCliente) &&
+		centroOk && (f.fornecedorOuCliente == "" || l.FornecedorOuClienteID == f.fornecedorOuCliente) &&
 		(f.categoria == "" || strings.EqualFold(f.categoria, l.Categoria)) &&
 		(f.contrato == "" || l.ContratoID == f.contrato) &&
 		(f.contaBancaria == "" || l.ContaBancariaID == f.contaBancaria) &&
@@ -138,8 +138,8 @@ func (m *Modulo) contasDoPeriodo(ctx context.Context, e tenant.EmpresaID, f filt
 	if err != nil {
 		return nil, err
 	}
-	var todos []Conta
-	if err := attributevalue.UnmarshalListOfMaps(itens, &todos); err != nil {
+	todos, err := m.contasDosItens(ctx, e, itens)
+	if err != nil {
 		return nil, err
 	}
 	filtrados := todos[:0]
@@ -495,7 +495,7 @@ func (m *Modulo) doPeriodoComProjecoes(ctx context.Context, e tenant.EmpresaID, 
 	for _, l := range reais {
 		// a fatura do cartão não é despesa: as compras dela já entraram (cartoes.go)
 		if l.Situacao != Cancelado && !l.ehFatura() {
-			validos = append(validos, l)
+			validos = append(validos, l.naParteDoCentro(centroDeCusto))
 		}
 	}
 	projetadas, err := m.projetar(ctx, e, f)

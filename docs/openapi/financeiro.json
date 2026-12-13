@@ -3002,6 +3002,13 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "rateio" : {
+            "type" : "array",
+            "description" : "Rateio entre centros de custo (de 2 a 10, sem repetir): todas as partes por valor (somando o valor final, valor − desconto + acréscimo) ou todas por percentual (somando 100). Com rateio, o centroDeCustoId é ignorado: o centro da conta passa a ser o da maior parte. Ausente ou vazio = sem rateio (no PUT, tira o rateio). Erros: 422 FINANCEIRO.RATEIO_INVALIDO; 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroParteDoRateioCommand"
+            }
           }
         },
         "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
@@ -3303,6 +3310,13 @@
             "type" : "string",
             "example" : "2026-12",
             "description" : "Na compra e na fatura: o mês da fatura (o do vencimento)."
+          },
+          "rateio" : {
+            "type" : "array",
+            "description" : "As partes de cada centro de custo, no valor final de agora (null = sem rateio). A conta aparece na lista de cada centro, e o resumo do centro soma só a parte dele.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroParteDoRateioResponse"
+            }
           }
         }
       },
@@ -3518,6 +3532,13 @@
           "valor" : {
             "type" : "number",
             "exclusiveMinimum" : 0
+          },
+          "rateio" : {
+            "type" : "array",
+            "description" : "Rateio entre centros de custo (de 2 a 10, sem repetir): todas as partes por valor (somando o valor final, valor − desconto + acréscimo) ou todas por percentual (somando 100). Com rateio, o centroDeCustoId é ignorado: o centro da conta passa a ser o da maior parte. Ausente ou vazio = sem rateio (no PUT, tira o rateio). Erros: 422 FINANCEIRO.RATEIO_INVALIDO; 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroParteDoRateioCommand"
+            }
           }
         },
         "required" : [ "categoria", "dataVencimento", "descricao", "tipo", "valor" ]
@@ -4486,6 +4507,46 @@
             }
           }
         }
+      },
+      "FinanceiroParteDoRateioCommand" : {
+        "type" : "object",
+        "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "percentual" : {
+            "type" : "number",
+            "description" : "Percentual da parte (até 2 casas). Todas as partes por percentual (somando 100) ou todas por valor.",
+            "example" : 33.33
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Valor da parte. Todas as partes por valor (somando o valor final da conta) ou todas por percentual."
+          }
+        },
+        "required" : [ "centroDeCustoId" ]
+      },
+      "FinanceiroParteDoRateioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "centroDeCustoNome" : {
+            "type" : "string"
+          },
+          "percentual" : {
+            "type" : "number",
+            "description" : "A parte em % do valor final (2 casas)."
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "A parte do centro no valor final de agora (as partes somam o valor final)."
+          }
+        },
+        "required" : [ "centroDeCustoId", "centroDeCustoNome", "percentual", "valor" ]
       }
     },
     "securitySchemes" : {

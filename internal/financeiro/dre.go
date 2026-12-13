@@ -76,6 +76,7 @@ func (m *Modulo) dre(w http.ResponseWriter, r *http.Request) error {
 	linhas := map[string]*linhaDaDRE{}
 	var ordem []string
 	for _, c := range append(reais, projetadas...) {
+		c = c.naParteDoCentro(centroDeCusto)
 		i, ok := indice[c.competencia()]
 		if !ok || c.Situacao == Cancelado || c.ehFatura() {
 			continue

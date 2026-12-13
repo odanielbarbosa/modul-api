@@ -45,12 +45,21 @@ func (m *Modulo) renomear(indice int, pk func(tenant.EmpresaID, string) string, 
 		if err != nil {
 			return err
 		}
+		if campo == "centroDeCustoNome" {
+			if err := m.renomearNoRateio(ctx, e, itens, r.ID, r.Nome); err != nil {
+				return err
+			}
+		}
 		for _, item := range itens {
 			var k struct {
-				SK string `dynamodbav:"SK"`
+				SK       string `dynamodbav:"SK"`
+				TipoItem string `dynamodbav:"tipoItem"`
 			}
 			if err := attributevalue.UnmarshalMap(item, &k); err != nil {
 				return err
+			}
+			if k.TipoItem == tipoDoPonteiroDoRateio {
+				continue // o ponteiro não guarda o nome; a conta dele já foi acertada acima
 			}
 			_, err := m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
 				TableName: aws.String(m.tabela), Key: m.chave(e, k.SK),
