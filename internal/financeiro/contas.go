@@ -62,7 +62,15 @@ type Conta struct {
 	// FormaDePagamento é PIX, BOLETO...; vazio = não informada.
 	FormaDePagamento string   `dynamodbav:"formaDePagamento,omitempty"`
 	Etiquetas        []string `dynamodbav:"etiquetas,omitempty"`
-	Versao           int64    `dynamodbav:"versao"`
+	// Cartão de crédito (cartoes.go): CartaoID na compra; FaturaDe na conta da fatura; Fatura ("AAAA-MM") nas duas.
+	CartaoID string `dynamodbav:"cartaoId,omitempty"`
+	FaturaDe string `dynamodbav:"faturaDe,omitempty"`
+	Fatura   string `dynamodbav:"fatura,omitempty"`
+	// Rateio entre centros de custo (rateio.go); vazio = a conta inteira no CentroDeCustoID.
+	Rateio []ParteDoRateio `dynamodbav:"rateio,omitempty"`
+	// SemRegua: a conta a receber desligou a régua de cobrança (regua.go).
+	SemRegua bool  `dynamodbav:"semRegua,omitempty"`
+	Versao   int64 `dynamodbav:"versao"`
 
 	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
@@ -186,6 +194,9 @@ func (m *Modulo) trocarConta(ctx context.Context, t *transacao, e tenant.Empresa
 		}
 	}
 	d.somar(novo, 1)
+	if err := m.trocarPonteirosDoRateio(t, e, atual, novo, sk); err != nil {
+		return err
+	}
 	t.somarResumos(e, d)
 	t.somarEtiquetas(e, novo.Etiquetas)
 	var antes campos
@@ -321,35 +332,47 @@ func valorPositivo(v valorInformado) error {
 // HTTP
 
 type respostaDaConta struct {
-	ID                      string   `json:"id"`
-	Numero                  *int64   `json:"numero"`
-	EmpresaID               string   `json:"empresaId"`
-	Tipo                    string   `json:"tipo"`
-	Valor                   Dinheiro `json:"valor"`
-	Descricao               string   `json:"descricao"`
-	Categoria               string   `json:"categoria"`
-	Situacao                string   `json:"situacao"`
-	DataVencimento          Data     `json:"dataVencimento"`
-	DataPagamento           Data     `json:"dataPagamento"`
-	CriadoEm                Instante `json:"criadoEm"`
-	Recorrente              bool     `json:"recorrente"`
-	Versao                  *int64   `json:"versao"`
-	CentroDeCustoID         *string  `json:"centroDeCustoId"`
-	CentroDeCustoNome       *string  `json:"centroDeCustoNome"`
-	FornecedorOuClienteID   *string  `json:"fornecedorOuClienteId"`
-	FornecedorOuClienteNome *string  `json:"fornecedorOuClienteNome"`
-	ParcelamentoID          *string  `json:"parcelamentoId"`
-	Parcela                 *int     `json:"parcela"`
-	Parcelas                *int     `json:"parcelas"`
-	QuantidadeDeAnexos      int64    `json:"quantidadeDeAnexos"`
-	ContratoID              *string  `json:"contratoId"`
-	ContaBancariaID         *string  `json:"contaBancariaId"`
-	Competencia             *string  `json:"competencia"`
-	Desconto                Dinheiro `json:"desconto"`
-	Acrescimo               Dinheiro `json:"acrescimo"`
-	ValorLiquido            Dinheiro `json:"valorLiquido"`
-	FormaDePagamento        *string  `json:"formaDePagamento"`
-	Etiquetas               []string `json:"etiquetas"`
+	ID                      string            `json:"id"`
+	Numero                  *int64            `json:"numero"`
+	EmpresaID               string            `json:"empresaId"`
+	Tipo                    string            `json:"tipo"`
+	Valor                   Dinheiro          `json:"valor"`
+	Descricao               string            `json:"descricao"`
+	Categoria               string            `json:"categoria"`
+	Situacao                string            `json:"situacao"`
+	DataVencimento          Data              `json:"dataVencimento"`
+	DataPagamento           Data              `json:"dataPagamento"`
+	CriadoEm                Instante          `json:"criadoEm"`
+	Recorrente              bool              `json:"recorrente"`
+	Versao                  *int64            `json:"versao"`
+	CentroDeCustoID         *string           `json:"centroDeCustoId"`
+	CentroDeCustoNome       *string           `json:"centroDeCustoNome"`
+	FornecedorOuClienteID   *string           `json:"fornecedorOuClienteId"`
+	FornecedorOuClienteNome *string           `json:"fornecedorOuClienteNome"`
+	ParcelamentoID          *string           `json:"parcelamentoId"`
+	Parcela                 *int              `json:"parcela"`
+	Parcelas                *int              `json:"parcelas"`
+	QuantidadeDeAnexos      int64             `json:"quantidadeDeAnexos"`
+	ContratoID              *string           `json:"contratoId"`
+	ContaBancariaID         *string           `json:"contaBancariaId"`
+	Competencia             *string           `json:"competencia"`
+	Desconto                Dinheiro          `json:"desconto"`
+	Acrescimo               Dinheiro          `json:"acrescimo"`
+	ValorLiquido            Dinheiro          `json:"valorLiquido"`
+	FormaDePagamento        *string           `json:"formaDePagamento"`
+	Etiquetas               []string          `json:"etiquetas"`
+	CartaoID                *string           `json:"cartaoId"`
+	FaturaDoCartaoID        *string           `json:"faturaDoCartaoId"`
+	Fatura                  *string           `json:"fatura"`
+	Rateio                  []respostaDaParte `json:"rateio"`
+	SemReguaDeCobranca      bool              `json:"semReguaDeCobranca"`
+}
+
+type respostaDaParte struct {
+	CentroDeCustoID   string   `json:"centroDeCustoId"`
+	CentroDeCustoNome string   `json:"centroDeCustoNome"`
+	Valor             Dinheiro `json:"valor"`
+	Percentual        Dinheiro `json:"percentual"`
 }
 
 func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
@@ -362,6 +385,19 @@ func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
 		ContratoID: nulo(l.ContratoID), ContaBancariaID: nulo(l.ContaBancariaID),
 		Competencia: nulo(l.Competencia), Desconto: l.Desconto, Acrescimo: l.Acrescimo, ValorLiquido: l.liquido(),
 		FormaDePagamento: nulo(l.FormaDePagamento), Etiquetas: append([]string{}, l.Etiquetas...),
+		CartaoID: nulo(l.CartaoID), FaturaDoCartaoID: nulo(l.FaturaDe), Fatura: nulo(l.Fatura),
+		SemReguaDeCobranca: l.SemRegua,
+	}
+	if partes := l.partesDoRateio(); len(partes) > 0 {
+		total := int64(l.liquido())
+		for _, p := range partes {
+			pct := Dinheiro(0)
+			if total > 0 {
+				pct = Dinheiro((int64(p.Valor)*10000 + total/2) / total)
+			}
+			r.Rateio = append(r.Rateio, respostaDaParte{CentroDeCustoID: p.CentroDeCustoID,
+				CentroDeCustoNome: p.CentroDeCustoNome, Valor: p.Valor, Percentual: pct})
+		}
 	}
 	if l.projetada {
 		r.ID = l.RecorrenteID + "@" + l.DataVencimento
@@ -378,14 +414,15 @@ func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
 
 // pedidoDeConta é o RegistrarContaCommand (as mensagens próprias dele).
 type pedidoDeConta struct {
-	Tipo                  string         `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
-	Valor                 valorInformado `json:"valor"`
-	Descricao             string         `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
-	Categoria             string         `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
-	DataVencimento        Data           `json:"dataVencimento"`
-	RecorrenteID          *idJSON        `json:"recorrenteId"`
-	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
-	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
+	Tipo                  string          `json:"tipo" validate:"naovazio" msg:"naovazio:tipo é obrigatório (RECEITA ou DESPESA)"`
+	Valor                 valorInformado  `json:"valor"`
+	Descricao             string          `json:"descricao" validate:"naovazio" msg:"naovazio:descrição é obrigatória"`
+	Categoria             string          `json:"categoria" validate:"naovazio" msg:"naovazio:categoria é obrigatória"`
+	DataVencimento        Data            `json:"dataVencimento"`
+	RecorrenteID          *idJSON         `json:"recorrenteId"`
+	CentroDeCustoID       *idJSON         `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON         `json:"fornecedorOuClienteId"`
+	Rateio                []pedidoDeParte `json:"rateio"`
 	complementosDoPedido
 }
 
@@ -447,6 +484,9 @@ func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
 	if err := p.aplicar(&l); err != nil {
 		return err
 	}
+	if err := m.aplicarRateio(ctx, e, &l, p.Rateio); err != nil {
+		return err
+	}
 	novos := []Conta{l}
 	if err := m.gravarNovos(ctx, e, novos, nil); err != nil {
 		return err
@@ -457,14 +497,15 @@ func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
 
 // pedidoDeEdicao é o EditarContaCommand (sem mensagens próprias: as padrão do Bean Validation).
 type pedidoDeEdicao struct {
-	Tipo                  string         `json:"tipo" validate:"naovazio"`
-	Valor                 valorInformado `json:"valor"`
-	Descricao             string         `json:"descricao" validate:"naovazio"`
-	Categoria             string         `json:"categoria" validate:"naovazio"`
-	DataVencimento        Data           `json:"dataVencimento"`
-	Versao                *int64         `json:"versao"`
-	CentroDeCustoID       *idJSON        `json:"centroDeCustoId"`
-	FornecedorOuClienteID *idJSON        `json:"fornecedorOuClienteId"`
+	Tipo                  string          `json:"tipo" validate:"naovazio"`
+	Valor                 valorInformado  `json:"valor"`
+	Descricao             string          `json:"descricao" validate:"naovazio"`
+	Categoria             string          `json:"categoria" validate:"naovazio"`
+	DataVencimento        Data            `json:"dataVencimento"`
+	Versao                *int64          `json:"versao"`
+	CentroDeCustoID       *idJSON         `json:"centroDeCustoId"`
+	FornecedorOuClienteID *idJSON         `json:"fornecedorOuClienteId"`
+	Rateio                []pedidoDeParte `json:"rateio"`
 	complementosDoPedido
 }
 
@@ -490,6 +531,9 @@ func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 	e := empresa(r)
 	ctx := r.Context()
 	l, err := m.alterarConta(ctx, e, id, func(atual Conta) (Conta, bool, error) {
+		if atual.CartaoID != "" || atual.ehFatura() {
+			return atual, false, erroDoCartao()
+		}
 		if err := exigirVersao(p.Versao, atual.Versao); err != nil {
 			return atual, false, err
 		}
@@ -518,6 +562,9 @@ func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 		novo.CategoriaID, novo.Categoria = c.ID, c.Nome
 		novo.DataVencimento = p.DataVencimento.String()
 		if err := p.aplicar(&novo); err != nil {
+			return atual, false, err
+		}
+		if err := m.aplicarRateio(ctx, e, &novo, p.Rateio); err != nil {
 			return atual, false, err
 		}
 		return novo, true, nil
@@ -564,7 +611,7 @@ func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 	e := empresa(r)
 	conta := p.ContaBancariaID.texto()
 	if conta != "" {
-		if _, err := m.contaParaMovimento(r.Context(), e, conta); err != nil {
+		if _, err := m.contaParaPagar(r.Context(), e, conta); err != nil {
 			return err
 		}
 	}
@@ -599,6 +646,9 @@ func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 }
 
 func cancelar(atual Conta) (Conta, bool, error) {
+	if atual.CartaoID != "" || atual.ehFatura() {
+		return atual, false, erroDoCartao()
+	}
 	switch atual.Situacao {
 	case Pago:
 		return atual, false, regra("CONTA_JA_PAGA", "Não é possível cancelar um lançamento pago.")

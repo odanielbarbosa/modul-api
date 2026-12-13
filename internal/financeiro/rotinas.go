@@ -45,12 +45,21 @@ func (m *Modulo) renomear(indice int, pk func(tenant.EmpresaID, string) string, 
 		if err != nil {
 			return err
 		}
+		if campo == "centroDeCustoNome" {
+			if err := m.renomearNoRateio(ctx, e, itens, r.ID, r.Nome); err != nil {
+				return err
+			}
+		}
 		for _, item := range itens {
 			var k struct {
-				SK string `dynamodbav:"SK"`
+				SK       string `dynamodbav:"SK"`
+				TipoItem string `dynamodbav:"tipoItem"`
 			}
 			if err := attributevalue.UnmarshalMap(item, &k); err != nil {
 				return err
+			}
+			if k.TipoItem == tipoDoPonteiroDoRateio {
+				continue // o ponteiro não guarda o nome; a conta dele já foi acertada acima
 			}
 			_, err := m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
 				TableName: aws.String(m.tabela), Key: m.chave(e, k.SK),
@@ -253,6 +262,16 @@ func (m *Modulo) Rodar(ctx context.Context) {
 	go m.agendar(ctx, 7, 10, "financeiro.avisos", func(ctx context.Context) error {
 		n, err := m.EnviarAvisos(ctx)
 		slog.InfoContext(ctx, "financeiro: avisos de vencimento", "enviados", n)
+		return err
+	})
+	go m.agendar(ctx, 7, 20, "financeiro.relatorios", func(ctx context.Context) error {
+		n, err := m.EnviarRelatorios(ctx)
+		slog.InfoContext(ctx, "financeiro: relatórios por e-mail", "enviados", n)
+		return err
+	})
+	go m.agendar(ctx, 8, 0, "financeiro.regua", func(ctx context.Context) error {
+		n, err := m.EnviarCobrancas(ctx)
+		slog.InfoContext(ctx, "financeiro: régua de cobrança", "enviados", n)
 		return err
 	})
 	go m.agendar(ctx, 3, 30, "financeiro.conferencia", func(ctx context.Context) error {
