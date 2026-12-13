@@ -87,6 +87,12 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 vencimento), fica com as receitas vencidas antes de hoje e agrupa por cliente na memória; o nome, o telefone e o e-mail
 vêm do cadastro do cliente (um `GetItem` por cliente). Nada de varrer as pagas nem de item de resumo novo.
 
+**DRE por competência (financeiro, `dre.go`).** De 1 a 12 meses, calculada na leitura: as contas da empresa com a
+competência no intervalo (a data de vencimento pode estar em qualquer mês, então a consulta não limita a faixa de
+datas, como a lista com "Período pelo: Competência") e as projeções dos recorrentes, somadas por tipo, categoria e
+mês. Fatura do cartão e conta cancelada ficam fora. Sem item de resumo novo: se a partição crescer demais, o próximo
+passo é um resumo por competência e categoria gravado na transação da conta.
+
 **Cartão de crédito (financeiro, `cartoes.go`).** O cartão é um "caixa e banco" do tipo `CARTAO_CREDITO`, com o dia
 de fechamento e o de vencimento. A compra é uma conta de despesa já paga pelo cartão (`cartaoId`, `fatura` = o mês do
 vencimento da fatura em que caiu; parcelada, uma parcela por fatura). A fatura é UMA conta a pagar por cartão e mês,

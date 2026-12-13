@@ -2509,6 +2509,55 @@
         "summary" : "Recibo em PDF de uma conta paga. Na receita, a empresa dá o recibo ao cliente; na despesa, o fornecedor dá à empresa (para ele assinar). Traz os dados da empresa, quem pagou, o valor final por extenso, a data, a forma e a descrição. Conta não paga (ou fatura): 422 FINANCEIRO.CONTA_NAO_PAGA.",
         "tags" : [ "financeiro-conta-controller" ]
       }
+    },
+    "/financeiro/contas/dre" : {
+      "get" : {
+        "operationId" : "dre",
+        "parameters" : [ {
+          "description" : "Primeiro mês de competência (AAAA-MM).",
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Último mês de competência (AAAA-MM); no máximo 12 meses a partir do início.",
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "pattern" : "^\\d{4}-(0[1-9]|1[0-2])$",
+            "example" : "2026-12"
+          }
+        }, {
+          "description" : "Só as contas deste centro de custo.",
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroDreResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "DRE simples por competência: receitas e despesas por categoria em cada mês e o resultado (valor final das contas não canceladas, pagas ou em aberto, e as projeções dos recorrentes). A fatura do cartão fica fora (as compras dela já são as despesas). Mais de 12 meses ou início depois do fim: 422 FINANCEIRO.DADOS_INVALIDOS.",
+        "tags" : [ "financeiro-conta-controller" ]
+      }
     }
   },
   "components" : {
@@ -4353,6 +4402,88 @@
           "vencimentoMaisAntigo" : {
             "type" : "string",
             "format" : "date"
+          }
+        }
+      },
+      "FinanceiroLinhaDaDreResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "example" : "Material"
+          },
+          "total" : {
+            "type" : "number",
+            "description" : "Soma dos meses."
+          },
+          "valores" : {
+            "type" : "array",
+            "description" : "Um valor por mês, na ordem de `meses`.",
+            "items" : {
+              "type" : "number"
+            }
+          }
+        }
+      },
+      "FinanceiroTotaisDaDreResponse" : {
+        "type" : "object",
+        "properties" : {
+          "despesas" : {
+            "type" : "number"
+          },
+          "receitas" : {
+            "type" : "number"
+          },
+          "resultado" : {
+            "type" : "number"
+          }
+        }
+      },
+      "FinanceiroDreResponse" : {
+        "type" : "object",
+        "properties" : {
+          "despesas" : {
+            "type" : "array",
+            "description" : "Do maior total para o menor.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroLinhaDaDreResponse"
+            }
+          },
+          "meses" : {
+            "type" : "array",
+            "description" : "Os meses (AAAA-MM), do início ao fim.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "receitas" : {
+            "type" : "array",
+            "description" : "Do maior total para o menor.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroLinhaDaDreResponse"
+            }
+          },
+          "resultado" : {
+            "type" : "array",
+            "description" : "Receitas − despesas, por mês.",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "totais" : {
+            "$ref" : "#/components/schemas/FinanceiroTotaisDaDreResponse"
+          },
+          "totalDespesas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "totalReceitas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
           }
         }
       }

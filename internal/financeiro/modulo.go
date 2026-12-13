@@ -207,6 +207,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
 	r("GET", "/contas/por-categoria", m.porCategoria)
 	r("GET", "/contas/quem-me-deve", m.quemMeDeve)
+	r("GET", "/contas/dre", m.dre)
 	r("GET", "/contas/{id}/recibo", m.reciboDaConta)
 	r("POST", "/contas/parcelado", m.registrarParcelamento)
 	r("POST", "/contas/lote/pagar", m.pagarEmLote)
