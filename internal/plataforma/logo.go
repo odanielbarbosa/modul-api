@@ -161,14 +161,20 @@ func (m *Modulo) lerLogo(w http.ResponseWriter, r *http.Request) error {
 	if quem.Operador() {
 		return errSemLogo
 	}
-	e, existe, err := m.empresas.buscar(r.Context(), quem.Empresa.String())
+	return m.escreverLogo(w, r, quem.Empresa)
+}
+
+// escreverLogo responde com a imagem do logo da empresa (404 EMPRESA.LOGO_NAO_ENCONTRADO sem logo). Quem chama já
+// conferiu que a pessoa é membro dela.
+func (m *Modulo) escreverLogo(w http.ResponseWriter, r *http.Request, empresa tenant.EmpresaID) error {
+	e, existe, err := m.empresas.buscar(r.Context(), empresa.String())
 	if err != nil {
 		return err
 	}
 	if !existe || e.LogoTipo == "" || m.arquivos == nil {
 		return errSemLogo
 	}
-	leitor, err := m.arquivos.Abrir(r.Context(), quem.Empresa, pastaDoLogo, idDoLogo)
+	leitor, err := m.arquivos.Abrir(r.Context(), empresa, pastaDoLogo, idDoLogo)
 	if errors.Is(err, arquivos.ErrNaoExiste) {
 		return errSemLogo
 	}

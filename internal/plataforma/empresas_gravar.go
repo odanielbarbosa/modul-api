@@ -148,7 +148,7 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 		}
 		return Empresa{}, 0, errDominioJaCadastrado(novo)
 	}
-	todos, err := m.usuarios.daEmpresa(ctx, idDaEmpresa(e.ID))
+	todos, err := m.usuarios.deOrigem(ctx, idDaEmpresa(e.ID))
 	if err != nil {
 		return Empresa{}, 0, err
 	}
@@ -187,9 +187,25 @@ func (m *Modulo) alterarDominio(ctx context.Context, e Empresa, dominio string) 
 	return salva, len(migrar), nil
 }
 
-// daEmpresa lê todos os usuários da empresa (GSI1, por nome).
+// daEmpresa lê todos os usuários da empresa (GSI1, por nome): os de origem e, pelos vínculos, a visão das pessoas de
+// outras empresas da conta.
 func (s usuarios) daEmpresa(ctx context.Context, e tenant.EmpresaID) ([]Usuario, error) {
 	return s.consultarIndice(ctx, dynamo.DaEmpresa(e, "USUARIOS"))
+}
+
+// deOrigem são só os usuários que nasceram na empresa (sem a visão das pessoas de outras empresas da conta).
+func (s usuarios) deOrigem(ctx context.Context, e tenant.EmpresaID) ([]Usuario, error) {
+	todos, err := s.daEmpresa(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	lista := todos[:0]
+	for _, u := range todos {
+		if !u.DeOutraEmpresa() {
+			lista = append(lista, u)
+		}
+	}
+	return lista, nil
 }
 
 // consultarIndice lê todos os usuários de uma partição do GSI1 (empresa ou operadores), em ordem de nome.
@@ -207,8 +223,8 @@ func (s usuarios) consultarIndice(ctx context.Context, pk string) ([]Usuario, er
 		if err != nil {
 			return nil, err
 		}
-		var pagina []Usuario
-		if err := attributevalue.UnmarshalListOfMaps(out.Items, &pagina); err != nil {
+		pagina, err := s.lerVinculosDaLista(ctx, out.Items)
+		if err != nil {
 			return nil, err
 		}
 		lista = append(lista, pagina...)

@@ -302,6 +302,10 @@ func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.
 	return e.p.EmpresaAtiva(ctx, empresa)
 }
 
+func (e *empresasDaPlataforma) Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error) {
+	return e.p.Titular(ctx, empresa)
+}
+
 // empresaDoComercial é o MODUL_COMERCIAL_EMPRESA_ID (já validado pela config; vazio = zero, não configurada).
 func empresaDoComercial(id string) uuid.UUID {
 	if id == "" {
@@ -323,8 +327,8 @@ func (a licencaDoFinanceiro) Vigente(ctx context.Context, empresa tenant.Empresa
 // usuariosDaPlataforma acha os destinatários dos avisos do financeiro.
 type usuariosDaPlataforma struct{ p *plataforma.Modulo }
 
-func (a usuariosDaPlataforma) Buscar(ctx context.Context, id string) (financeiro.Destinatario, bool, error) {
-	u, ok, err := a.p.BuscarUsuario(ctx, id)
+func (a usuariosDaPlataforma) Buscar(ctx context.Context, e tenant.EmpresaID, id string) (financeiro.Destinatario, bool, error) {
+	u, ok, err := a.p.UsuarioNaEmpresa(ctx, e, id)
 	if err != nil || !ok {
 		return financeiro.Destinatario{}, ok, err
 	}
@@ -420,6 +424,10 @@ func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID
 // assina.
 type pagadorDaPlataforma struct{ p *plataforma.Modulo }
 
+func (a pagadorDaPlataforma) Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error) {
+	return a.p.Titular(ctx, empresa)
+}
+
 func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.EmpresaID, usuario string) (cobranca.Pagador, bool, error) {
 	e, ok, err := a.p.Empresa(ctx, empresa)
 	if err != nil || !ok {
@@ -430,7 +438,7 @@ func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.Empresa
 		pagador.Endereco = &cobranca.EnderecoDoPagador{Cep: d.Cep, Logradouro: d.Logradouro, Numero: d.Numero,
 			Complemento: d.Complemento, Bairro: d.Bairro, Cidade: d.Cidade, Uf: d.Uf}
 	}
-	if u, ok, err := a.p.BuscarUsuario(ctx, usuario); err != nil {
+	if u, ok, err := a.p.UsuarioNaEmpresa(ctx, empresa, usuario); err != nil {
 		return cobranca.Pagador{}, false, err
 	} else if ok && u.EmpresaID == empresa.String() {
 		pagador.Email = u.Email
@@ -572,7 +580,7 @@ func (a operacaoDaAtividade) ErrosPorDia(ctx context.Context, e tenant.EmpresaID
 type usuariosDosOrcamentos struct{ p *plataforma.Modulo }
 
 func (a usuariosDosOrcamentos) Ativo(ctx context.Context, empresa tenant.EmpresaID, id string) (orcamentos.Pessoa, bool, error) {
-	u, ok, err := a.p.BuscarUsuario(ctx, id)
+	u, ok, err := a.p.UsuarioNaEmpresa(ctx, empresa, id)
 	if err != nil || !ok || u.EmpresaID != empresa.String() || u.Situacao != plataforma.UsuarioAtivo {
 		return orcamentos.Pessoa{}, false, err
 	}

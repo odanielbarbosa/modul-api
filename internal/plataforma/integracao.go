@@ -33,6 +33,17 @@ func (m *Modulo) BuscarUsuario(ctx context.Context, id string) (Usuario, bool, e
 	return m.usuarios.buscar(ctx, id)
 }
 
+// UsuarioNaEmpresa acha o usuário pelo id visto na empresa: os acessos e a situação de lá, se ele é membro por um
+// vínculo; quem não é membro dela volta como o cadastro de origem (EmpresaID diferente: quem chama confere).
+func (m *Modulo) UsuarioNaEmpresa(ctx context.Context, e tenant.EmpresaID, id string) (Usuario, bool, error) {
+	u, ok, err := m.usuarios.buscar(ctx, id)
+	if err != nil || !ok {
+		return u, ok, err
+	}
+	u, err = m.naEmpresaOuOrigem(ctx, u, e)
+	return u, err == nil, err
+}
+
 // trialDoCadastro devolve o trial do cadastro (todos os licenciáveis até fim, mais o plano padrão) para a transação
 // que cria a empresa. Sem o módulo de licenças (testes da plataforma), nada a gravar e os licenciáveis.
 func (m *Modulo) trialDoCadastro(ctx context.Context, empresa tenant.EmpresaID, fim string) (licencasapi.EmpresaNova, error) {

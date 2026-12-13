@@ -30,8 +30,8 @@ const (
 // refresh).
 const IntervaloDoUltimoAcesso = time.Hour
 
-// Usuario é o cadastro de quem entra no sistema. Um MEMBRO pertence a uma empresa; o OPERADOR da plataforma, a
-// nenhuma (EmpresaID vazio).
+// Usuario é o cadastro de quem entra no sistema. Um MEMBRO pertence a uma empresa (a de origem) e pode ser membro de
+// outras da mesma conta (OutrasEmpresas); o OPERADOR da plataforma, a nenhuma (EmpresaID vazio).
 //
 // Versao sobe a cada mudança do cadastro (senha, acessos, situação, nome, e-mail) e vai no token: token com versão
 // antiga não vale (a conferência a cada requisição). GeracaoDeSessoes sobe quando todas as sessões do usuário são
@@ -63,6 +63,14 @@ type Usuario struct {
 	// SenhaPeloEmail: a senha provisória foi só para o e-mail (cadastro do teste grátis). Quem a troca provou que lê
 	// o e-mail: ele fica confirmado (trocouASenhaDoEmail). Qualquer outra troca de senha ou de e-mail desliga.
 	SenhaPeloEmail bool `dynamodbav:"senhaPeloEmail,omitempty"`
+	// OutrasEmpresas: as empresas da conta, além da de origem (EmpresaID), em que a pessoa é membro (um vínculo
+	// MEMBRO# em cada uma; ver multiempresa.go). Vazio = só a de origem.
+	OutrasEmpresas []string `dynamodbav:"outrasEmpresas,stringset,omitempty"`
+	// UltimaEmpresaID: a empresa em que a pessoa entrou por último (o login volta para ela).
+	UltimaEmpresaID string `dynamodbav:"ultimaEmpresaId,omitempty"`
+
+	// origem: preenchida quando este Usuario é a visão da pessoa noutra empresa (projetar); nil = o cadastro.
+	origem *origemDoMembro
 }
 
 // trocouASenhaDoEmail: o dono trocou a senha provisória que só foi para o e-mail; o e-mail fica confirmado.

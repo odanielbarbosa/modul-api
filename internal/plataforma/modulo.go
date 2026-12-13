@@ -143,6 +143,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	m.rotasDoCadastro(rt)
 	m.rotasDeUsuarios(rt)
 	m.rotasDeEmpresas(rt)
+	m.rotasDeMultiempresa(rt)
 }
 
 // RotasSemIdempotencia devolve os prefixos que não usam Idempotency-Key (no Java, @SemIdempotencia): no login e na
@@ -161,17 +162,17 @@ func (m *Modulo) RotaComSenhaProvisoria(r *http.Request) bool {
 	return false
 }
 
-// Conferir confere, a cada requisição, se o usuário do token ainda pode usá-lo: a empresa do membro está ativa, o
-// usuário existe, é da empresa do token (ou é operador), está ativo e a versão é a do token.
+// Conferir confere, a cada requisição, se o usuário do token ainda pode usá-lo: a empresa do token está ativa, o
+// usuário existe, é membro dela (a de origem ou um vínculo ativo; ou é operador), está ativo e a versão é a do token.
 func (m *Modulo) Conferir(ctx context.Context, u auth.Usuario) (auth.Situacao, error) {
 	chaves := []map[string]types.AttributeValue{chaveDoUsuario(u.ID.String())}
 	if !u.Operador() {
-		chaves = append(chaves, chaveDaEmpresa(u.Empresa))
+		chaves = append(chaves, chaveDaEmpresa(u.Empresa), chaveDoVinculo(u.Empresa, u.ID.String()))
 	}
 	out, err := m.c.API.BatchGetItem(ctx, &dynamodb.BatchGetItemInput{
 		RequestItems: map[string]types.KeysAndAttributes{m.tabela: {
 			Keys:                 chaves,
-			ProjectionExpression: aws.String("PK, tipo, empresaId, situacao, versao"),
+			ProjectionExpression: aws.String("PK, SK, tipo, empresaId, situacao, versao"),
 		}},
 	})
 	if err != nil {
@@ -181,24 +182,30 @@ func (m *Modulo) Conferir(ctx context.Context, u auth.Usuario) (auth.Situacao, e
 		// Sem ler tudo não dá para decidir; o 503 manda o front tentar de novo.
 		return 0, &types.ProvisionedThroughputExceededException{Message: aws.String("leitura incompleta da conferência")}
 	}
-	var usuario *Usuario
+	var usuario, doVinculo *Usuario
 	empresaAtiva := false
 	for _, item := range out.Responses[m.tabela] {
 		var lido Usuario
 		if err := attributevalue.UnmarshalMap(item, &lido); err != nil {
 			return 0, err
 		}
-		if pk, _ := item[dynamo.PK].(*types.AttributeValueMemberS); !u.Operador() && pk != nil && pk.Value == dynamo.DaEmpresa(u.Empresa) {
+		pk, _ := item[dynamo.PK].(*types.AttributeValueMemberS)
+		switch {
+		case ehVinculo(item):
+			doVinculo = &lido
+		case !u.Operador() && pk != nil && pk.Value == dynamo.DaEmpresa(u.Empresa):
 			empresaAtiva = lido.Situacao == EmpresaAtiva
-			continue
+		default:
+			usuario = &lido
 		}
-		usuario = &lido
 	}
 	if !u.Operador() && !empresaAtiva {
 		return auth.EmpresaInativa, nil
 	}
-	if usuario == nil || !usuario.Ativo() || usuario.Operador() != u.Operador() ||
-		(!u.Operador() && usuario.EmpresaID != u.Empresa.String()) {
+	if usuario == nil || !usuario.Ativo() || usuario.Operador() != u.Operador() {
+		return auth.UsuarioInativo, nil
+	}
+	if !u.Operador() && usuario.EmpresaID != u.Empresa.String() && (doVinculo == nil || !doVinculo.Ativo()) {
 		return auth.UsuarioInativo, nil
 	}
 	if u.Versao == nil || *u.Versao != usuario.Versao {

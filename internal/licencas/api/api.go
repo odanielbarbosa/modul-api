@@ -37,7 +37,21 @@ type Licencas interface {
 	ItensDoCadastro(ctx context.Context, empresa tenant.EmpresaID, modulos []string, fim string) (EmpresaNova, error)
 	// LimiteDeUsuarios é o teto de usuários ATIVOS da empresa, do plano dela; nil = sem limite.
 	LimiteDeUsuarios(ctx context.Context, empresa tenant.EmpresaID) (*int, error)
+	// LimiteDeEmpresas é quantas empresas a conta da empresa pode ter: as do plano da titular (sem plano: 1) mais as
+	// empresas extras vigentes que o operador liberou para a titular (como os pacotes extras da Lia).
+	LimiteDeEmpresas(ctx context.Context, empresa tenant.EmpresaID) (LimiteDeEmpresas, error)
 }
+
+// LimiteDeEmpresas é o limite de empresas da conta: DoPlano + Extras.
+type LimiteDeEmpresas struct {
+	// DoPlano: as empresas do plano da titular.
+	DoPlano int
+	// Extras: as empresas extras vigentes liberadas para a titular.
+	Extras int
+}
+
+// Total é o limite efetivo.
+func (l LimiteDeEmpresas) Total() int { return l.DoPlano + l.Extras }
 
 // EmpresaNova é o resultado de ItensDaEmpresaNova.
 type EmpresaNova struct {

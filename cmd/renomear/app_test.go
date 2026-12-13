@@ -448,6 +448,10 @@ func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.
 	return e.p.EmpresaAtiva(ctx, empresa)
 }
 
+func (e *empresasDaPlataforma) Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error) {
+	return e.p.Titular(ctx, empresa)
+}
+
 type licencaDoFinanceiro struct{ l licencasapi.Licencas }
 
 func (a licencaDoFinanceiro) Vigente(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error) {
@@ -459,8 +463,8 @@ func (a licencaDoFinanceiro) Vigente(ctx context.Context, empresa tenant.Empresa
 
 type usuariosDaPlataforma struct{ p *plataforma.Modulo }
 
-func (a usuariosDaPlataforma) Buscar(ctx context.Context, id string) (financeiro.Destinatario, bool, error) {
-	u, ok, err := a.p.BuscarUsuario(ctx, id)
+func (a usuariosDaPlataforma) Buscar(ctx context.Context, e tenant.EmpresaID, id string) (financeiro.Destinatario, bool, error) {
+	u, ok, err := a.p.UsuarioNaEmpresa(ctx, e, id)
 	if err != nil || !ok {
 		return financeiro.Destinatario{}, ok, err
 	}

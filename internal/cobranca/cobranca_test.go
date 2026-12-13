@@ -75,6 +75,11 @@ func (l *licencasFalsas) EncerrarPlanoPago(_ context.Context, e tenant.EmpresaID
 // empresasFalsas: a empresa A tem CNPJ, a B não.
 type empresasFalsas map[string]Pagador
 
+// Titular: nos testes da cobrança, toda empresa é titular de si mesma.
+func (e empresasFalsas) Titular(_ context.Context, id tenant.EmpresaID) (tenant.EmpresaID, error) {
+	return id, nil
+}
+
 func (e empresasFalsas) Pagador(_ context.Context, id tenant.EmpresaID, _ string) (Pagador, bool, error) {
 	p, ok := e[id.String()]
 	return p, ok, nil

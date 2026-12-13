@@ -200,7 +200,7 @@ func (m *Modulo) enviarAviso(ctx context.Context, e tenant.EmpresaID, usuario st
 
 // emailDoAviso é o e-mail de quem ligou o aviso, se ainda está ativo, na mesma empresa e pode ver o módulo.
 func (m *Modulo) emailDoAviso(ctx context.Context, e tenant.EmpresaID, usuario string) (string, error) {
-	d, ok, err := m.usuarios.Buscar(ctx, usuario)
+	d, ok, err := m.usuarios.Buscar(ctx, e, usuario)
 	if err != nil || !ok || !d.Ativo || d.EmpresaID != e.String() {
 		return "", err
 	}

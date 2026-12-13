@@ -2,6 +2,7 @@ package plataforma
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,6 +62,10 @@ func camposDaEmpresa(e *Empresa) map[string]any {
 		"situacao":        e.Situacao,
 		"termosVersao":    textoOuNulo(e.TermosVersao),
 		"termosAceitosEm": instanteDoJava(e.TermosAceitosEm),
+		// multiempresa (não existiam no Java): a titular da conta e as secundárias. As empresas extras são licenças
+		// (módulo licencas, entidade empresa_extra).
+		"titularId":   textoOuNulo(e.TitularID),
+		"secundarias": textoOuNulo(strings.Join(slices.Sorted(slices.Values(e.Secundarias)), ",")),
 	}
 }
 

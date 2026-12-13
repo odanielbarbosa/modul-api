@@ -159,7 +159,7 @@ func (m *Modulo) meusModulos(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	c, _, err := m.s.lerContratacao(ctx, empresa, false)
+	c, err := m.contratacaoQueVale(ctx, empresa)
 	if err != nil {
 		return err
 	}

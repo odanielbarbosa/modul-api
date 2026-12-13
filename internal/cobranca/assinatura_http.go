@@ -201,6 +201,10 @@ func nomeDoPlano(id string, a assinaturaDaEmpresa, planos []licencasapi.PlanoAVe
 
 func (m *Modulo) verAssinatura(w http.ResponseWriter, r *http.Request) error {
 	e, _ := tenant.DoContexto(r.Context())
+	e, err := m.daConta(r.Context(), e)
+	if err != nil {
+		return err
+	}
 	resposta, _, err := m.retrato(r.Context(), e, true)
 	if err != nil {
 		return err
@@ -210,6 +214,10 @@ func (m *Modulo) verAssinatura(w http.ResponseWriter, r *http.Request) error {
 
 func (m *Modulo) listarCobrancas(w http.ResponseWriter, r *http.Request) error {
 	e, _ := tenant.DoContexto(r.Context())
+	e, err := m.daConta(r.Context(), e)
+	if err != nil {
+		return err
+	}
 	lista, err := m.s.cobrancas(r.Context(), e)
 	if err != nil {
 		return err
@@ -272,6 +280,9 @@ func (m *Modulo) assinar(w http.ResponseWriter, r *http.Request) error {
 		return errCobrancaDesligada
 	}
 	e, _ := tenant.DoContexto(ctx)
+	if err := m.exigirTitular(ctx, e); err != nil {
+		return err
+	}
 	u, _ := auth.UsuarioDoContexto(ctx)
 	var pedido pedidoDeAssinatura
 	if err := web.LerJSON(r, &pedido); err != nil {
@@ -422,6 +433,9 @@ func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente s
 func (m *Modulo) cancelar(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	e, _ := tenant.DoContexto(ctx)
+	if err := m.exigirTitular(ctx, e); err != nil {
+		return err
+	}
 	a, _, err := m.s.lerAssinatura(ctx, e)
 	if err != nil {
 		return err

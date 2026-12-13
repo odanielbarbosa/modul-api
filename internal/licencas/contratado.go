@@ -16,7 +16,7 @@ var _ api.Contratado = (*Modulo)(nil)
 // ligados e licenciáveis entram como "liberados" (o não licenciável, como ATIVIDADE, toda empresa usa); as licenças
 // vão todas, por módulo.
 func (m *Modulo) PlanoELicencas(ctx context.Context, e tenant.EmpresaID) (api.PlanoELicencas, error) {
-	c, _, err := m.s.lerContratacao(ctx, e, false)
+	c, err := m.contratacaoQueVale(ctx, e)
 	if err != nil {
 		return api.PlanoELicencas{}, err
 	}

@@ -8,6 +8,7 @@
 //   - EMPRESA#<e> / CONTRATO#<id>: os contratos (histórico);
 //   - PLANOS / PLANO#<id> e PLANOS / CODIGO#<codigo>: os planos da plataforma (poucos, numa partição) e o código
 //     único de cada um;
+//   - EMPRESA#<titular> / EMPRESA_EXTRA#<id>: as empresas extras liberadas para a conta (empresas_extras.go);
 //   - MODULOS_DESLIGADOS / <codigo>: os módulos que o operador desligou para todas as empresas.
 package licencas
 
@@ -52,6 +53,8 @@ const tempoDoCache = time.Minute
 // checagem fica de fora (ver o roteiro, fase 2).
 type Empresas interface {
 	EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error)
+	// Titular é a titular da conta da empresa (ela mesma, se é a titular): a secundária herda o plano e as licenças.
+	Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error)
 }
 
 // Config do módulo.
@@ -130,6 +133,9 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("POST /empresas/{empresaId}/licencas", m.doOperador(acessoEditar, m.concederLicenca))
 	rt.Handle("POST /empresas/{empresaId}/licencas/{modulo}/suspender", m.doOperador(acessoEditar, m.suspenderLicenca))
 	rt.Handle("POST /empresas/{empresaId}/licencas/{modulo}/reativar", m.doOperador(acessoEditar, m.reativarLicenca))
+
+	rt.Handle("GET /empresas/{empresaId}/empresas-extras", m.doOperador(acessoVisualizar, m.consultarEmpresasExtras))
+	rt.Handle("POST /empresas/{empresaId}/empresas-extras", m.doOperador(acessoEditar, m.liberarEmpresasExtras))
 
 	rt.Handle("GET /empresas/{empresaId}/plano", m.doOperador(acessoVisualizar, m.buscarPlanoDaEmpresa))
 	rt.Handle("PUT /empresas/{empresaId}/plano", m.doOperador(acessoEditar, m.atribuirPlano))
@@ -253,4 +259,22 @@ func (m *Modulo) negocioLigados(ctx context.Context) ([]catalogo.Modulo, error) 
 
 func dadosInvalidos(codigo, mensagem string) error {
 	return erros.Novo(erros.RegraDeNegocio, "CONTRATO_LICENCA."+codigo, mensagem)
+}
+
+// titularDe é a empresa cujo plano e licenças valem para e: a titular da conta (sem a plataforma, a própria e).
+func (m *Modulo) titularDe(ctx context.Context, e tenant.EmpresaID) (tenant.EmpresaID, error) {
+	if m.empresas == nil || !e.Valida() {
+		return e, nil
+	}
+	return m.empresas.Titular(ctx, e)
+}
+
+// contratacaoQueVale é a contratação que vale para a empresa: a da titular da conta.
+func (m *Modulo) contratacaoQueVale(ctx context.Context, e tenant.EmpresaID) (contratacao, error) {
+	titular, err := m.titularDe(ctx, e)
+	if err != nil {
+		return contratacao{}, err
+	}
+	c, _, err := m.s.lerContratacao(ctx, titular, false)
+	return c, err
 }

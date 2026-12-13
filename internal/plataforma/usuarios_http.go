@@ -60,8 +60,9 @@ func uuidDoTexto(nome, valor string) (string, error) {
 	return id.String(), nil
 }
 
-// usuarioAlvo lê o usuário de uma rota por id. O membro só enxerga a própria empresa (o resto = 404); o operador
-// enxerga tudo e o chamador confere leitura e escrita.
+// usuarioAlvo lê o usuário de uma rota por id. O membro só enxerga a própria empresa (o resto = 404): quem é de lá
+// ou, pelo vínculo, a visão de quem veio de outra empresa da conta. O operador enxerga tudo (o cadastro de origem) e
+// o chamador confere leitura e escrita.
 func (m *Modulo) usuarioAlvo(r *http.Request) (Usuario, chamador, error) {
 	quem, _ := auth.UsuarioDoContexto(r.Context())
 	ch := chamadorDe(quem)
@@ -73,10 +74,20 @@ func (m *Modulo) usuarioAlvo(r *http.Request) (Usuario, chamador, error) {
 	if err != nil {
 		return Usuario{}, ch, err
 	}
-	if !existe || (!ch.operador() && u.EmpresaID != ch.empresa) {
+	if !existe {
 		return Usuario{}, ch, errUsuarioNaoEncontrado(id)
 	}
-	return u, ch, nil
+	if ch.operador() {
+		return u, ch, nil
+	}
+	visao, membro, err := m.usuarios.naEmpresa(r.Context(), u, ch.empresa)
+	if err != nil {
+		return Usuario{}, ch, err
+	}
+	if !membro {
+		return Usuario{}, ch, errUsuarioNaoEncontrado(id)
+	}
+	return visao, ch, nil
 }
 
 func (m *Modulo) buscarUsuario(w http.ResponseWriter, r *http.Request) error {
@@ -87,7 +98,7 @@ func (m *Modulo) buscarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if err := ch.exigirPodeVer(u.EmpresaID); err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, doUsuario(u))
+	return web.JSON(w, http.StatusOK, m.comEmpresaDeOrigem(r.Context(), u))
 }
 
 // listarUsuarios: ?situacao=ATIVO|INATIVO, ?busca= (nome ou e-mail, sem diferenciar maiúsculas), paginação e
@@ -142,8 +153,22 @@ func (m *Modulo) listarUsuarios(w http.ResponseWriter, r *http.Request) error {
 		}
 		filtrados = append(filtrados, u)
 	}
+	nomes := map[string]string{}
+	if !ch.operador() {
+		if nomes, err = m.nomesDaConta(ctx, ch.empresa); err != nil {
+			return err
+		}
+	}
 	return web.JSON(w, http.StatusOK, paginar(filtrados, p, chaveDeOrdemDoUsuario,
-		func(u Usuario) string { return u.ID }, doUsuario))
+		func(u Usuario) string { return u.ID }, func(u Usuario) respostaDoUsuario {
+			r := doUsuario(u)
+			if r.EmpresaDeOrigemID != nil {
+				if nome, ok := nomes[*r.EmpresaDeOrigemID]; ok {
+					r.EmpresaDeOrigemNome = &nome
+				}
+			}
+			return r
+		}))
 }
 
 func chaveDeOrdemDoUsuario(u Usuario, campo string) string {
@@ -347,7 +372,7 @@ func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, doUsuario(salvo))
+	return web.JSON(w, http.StatusOK, m.comEmpresaDeOrigem(r.Context(), salvo))
 }
 
 // inativarUsuario: não entra mais e todas as sessões caem.
@@ -361,7 +386,11 @@ func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := u
 	depois.Situacao = UsuarioInativo
-	depois.GeracaoDeSessoes++
+	if !u.DeOutraEmpresa() {
+		// Inativo na origem não entra em nenhuma empresa: todas as sessões caem. Noutra empresa, só o vínculo fica
+		// inativo (a versão nova derruba o token de lá; as sessões das outras empresas seguem).
+		depois.GeracaoDeSessoes++
+	}
 	salvo, err := m.salvarUsuario(r.Context(), u, depois)
 	if err != nil {
 		return err
@@ -382,7 +411,8 @@ func (m *Modulo) ativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	depois := u
 	depois.Situacao = UsuarioAtivo
 	var salvo Usuario
-	if u.Ativo() || u.Operador() {
+	// Quem veio de outra empresa da conta já ocupa a vaga dela (o limite conta pessoas, não vínculos).
+	if u.Ativo() || u.Operador() || u.DeOutraEmpresa() {
 		salvo, err = m.salvarUsuario(r.Context(), u, depois)
 	} else {
 		err = m.comVaga(r.Context(), u.EmpresaID, func(vaga []types.TransactWriteItem) error {
