@@ -2607,6 +2607,116 @@
         "summary" : "DRE simples por competência: receitas e despesas por categoria em cada mês e o resultado (valor final das contas não canceladas, pagas ou em aberto, e as projeções dos recorrentes). A fatura do cartão fica fora (as compras dela já são as despesas). Mais de 12 meses ou início depois do fim: 422 FINANCEIRO.DADOS_INVALIDOS.",
         "tags" : [ "financeiro-conta-controller" ]
       }
+    },
+    "/financeiro/regua-de-cobranca" : {
+      "get" : {
+        "operationId" : "consultarRegua",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroReguaDeCobrancaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A régua de cobrança da empresa (sem gravação, os padrões, com versao -1).",
+        "tags" : [ "financeiro-regua-de-cobranca-controller" ]
+      },
+      "put" : {
+        "operationId" : "definirRegua",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroReguaDeCobrancaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroReguaDeCobrancaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Grava a régua inteira. Ligada, uma rotina diária (8h) manda ao cliente de cada conta a receber em aberto, com e-mail no cadastro, o passo devido (o mais recente cujo dia chegou; cada passo uma vez por conta; até 200 e-mails por empresa por dia). Só e-mail. Erros: 422 FINANCEIRO.REGUA_INVALIDA (dias fora de 1 a 60, mais de 6 momentos, ligada sem momento); 409 COMUM.CONFLITO_DE_VERSAO.",
+        "tags" : [ "financeiro-regua-de-cobranca-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}/cobranca" : {
+      "get" : {
+        "operationId" : "cobrancaDaConta",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCobrancaDaContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "A régua na conta: se a empresa ligou, se a conta desligou, o e-mail do cliente e o histórico de envios. 404 FINANCEIRO.CONTA_NAO_ENCONTRADA.",
+        "tags" : [ "financeiro-regua-de-cobranca-controller" ]
+      },
+      "put" : {
+        "operationId" : "definirCobrancaDaConta",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroCobrancaDaContaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCobrancaDaContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Liga ou desliga a régua numa conta a receber (não muda a versão da conta). Despesa ou fatura: 422 FINANCEIRO.REGUA_SO_NA_RECEITA.",
+        "tags" : [ "financeiro-regua-de-cobranca-controller" ]
+      }
     }
   },
   "components" : {
@@ -3399,6 +3509,10 @@
             "items" : {
               "$ref" : "#/components/schemas/FinanceiroParteDoRateioResponse"
             }
+          },
+          "semReguaDeCobranca" : {
+            "type" : "boolean",
+            "description" : "A conta a receber desligou a régua de cobrança."
           }
         }
       },
@@ -4659,6 +4773,153 @@
             "type" : "string",
             "format" : "date",
             "description" : "O pagamento mais recente no período; nulo = nenhum."
+          }
+        }
+      },
+      "FinanceiroReguaDeCobrancaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "assunto" : {
+            "type" : "string",
+            "description" : "Assunto do e-mail (até 200), com as variáveis {cliente}, {valor}, {vencimento}, {descricao}, {empresa} e {prazo}. Vazio = o padrão."
+          },
+          "comoPagar" : {
+            "type" : "string",
+            "description" : "\"Como pagar\" (até 2000): chave Pix, dados bancários... escritos pela empresa; vai no fim do e-mail."
+          },
+          "diasAntes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Dias antes do vencimento (1 a 60, sem repetir). Padrão da tela: 3 e 1."
+          },
+          "diasDepois" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Dias depois do vencimento (1 a 60). Padrão da tela: 1, 5 e 15."
+          },
+          "ligada" : {
+            "type" : "boolean"
+          },
+          "noDia" : {
+            "type" : "boolean",
+            "description" : "E-mail no dia do vencimento (ausente = sim)."
+          },
+          "texto" : {
+            "type" : "string",
+            "description" : "Texto do e-mail (até 4000), com as mesmas variáveis; linha em branco separa os parágrafos. Vazio = o padrão."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A lida (obrigatória depois da primeira gravação; 409 COMUM.CONFLITO_DE_VERSAO)."
+          }
+        },
+        "required" : [ "ligada" ]
+      },
+      "FinanceiroReguaDeCobrancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assunto" : {
+            "type" : "string"
+          },
+          "comoPagar" : {
+            "type" : "string"
+          },
+          "diasAntes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Do mais longe para o mais perto."
+          },
+          "diasDepois" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "description" : "Do mais longe para o mais perto."
+          },
+          "ligada" : {
+            "type" : "boolean"
+          },
+          "noDia" : {
+            "type" : "boolean"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "-1 = nunca gravada (os padrões)."
+          }
+        }
+      },
+      "FinanceiroEnvioDaCobrancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "assunto" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "O dia do envio."
+          },
+          "enviadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "para" : {
+            "type" : "string",
+            "description" : "O e-mail do cliente."
+          },
+          "passo" : {
+            "type" : "string",
+            "description" : "ANTES_<n>, NO_DIA ou DEPOIS_<n> (dias em relação ao vencimento).",
+            "example" : "DEPOIS_5"
+          }
+        }
+      },
+      "FinanceiroCobrancaDaContaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "desligada" : {
+            "type" : "boolean",
+            "description" : "true = esta conta não recebe a régua."
+          }
+        },
+        "required" : [ "desligada" ]
+      },
+      "FinanceiroCobrancaDaContaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "desligada" : {
+            "type" : "boolean",
+            "description" : "A conta desligou a régua."
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "O e-mail do cliente da conta (do cadastro); nulo = sem e-mail (a régua não manda)."
+          },
+          "envios" : {
+            "type" : "array",
+            "description" : "Os e-mails já mandados, do mais antigo para o mais novo.",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroEnvioDaCobrancaResponse"
+            }
+          },
+          "reguaLigada" : {
+            "type" : "boolean",
+            "description" : "A empresa ligou a régua."
           }
         }
       }

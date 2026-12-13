@@ -68,7 +68,9 @@ type Conta struct {
 	Fatura   string `dynamodbav:"fatura,omitempty"`
 	// Rateio entre centros de custo (rateio.go); vazio = a conta inteira no CentroDeCustoID.
 	Rateio []ParteDoRateio `dynamodbav:"rateio,omitempty"`
-	Versao int64           `dynamodbav:"versao"`
+	// SemRegua: a conta a receber desligou a régua de cobrança (regua.go).
+	SemRegua bool  `dynamodbav:"semRegua,omitempty"`
+	Versao   int64 `dynamodbav:"versao"`
 
 	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
@@ -363,6 +365,7 @@ type respostaDaConta struct {
 	FaturaDoCartaoID        *string           `json:"faturaDoCartaoId"`
 	Fatura                  *string           `json:"fatura"`
 	Rateio                  []respostaDaParte `json:"rateio"`
+	SemReguaDeCobranca      bool              `json:"semReguaDeCobranca"`
 }
 
 type respostaDaParte struct {
@@ -383,6 +386,7 @@ func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
 		Competencia: nulo(l.Competencia), Desconto: l.Desconto, Acrescimo: l.Acrescimo, ValorLiquido: l.liquido(),
 		FormaDePagamento: nulo(l.FormaDePagamento), Etiquetas: append([]string{}, l.Etiquetas...),
 		CartaoID: nulo(l.CartaoID), FaturaDoCartaoID: nulo(l.FaturaDe), Fatura: nulo(l.Fatura),
+		SemReguaDeCobranca: l.SemRegua,
 	}
 	if partes := l.partesDoRateio(); len(partes) > 0 {
 		total := int64(l.liquido())
