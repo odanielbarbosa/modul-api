@@ -353,7 +353,7 @@ func (m *Modulo) criarEmpresaDaConta(w http.ResponseWriter, r *http.Request) err
 // gravarEmpresaDaConta grava, numa transação, a empresa nova (CNPJ e domínio únicos), o vínculo de quem criou, a
 // empresa nova na lista da pessoa e na de secundárias da titular (com a versão das duas na condição) e a trilha.
 func (m *Modulo) gravarEmpresaDaConta(ctx context.Context, titular, nova Empresa, pessoa, admin Usuario) error {
-	daEmpresa, posicoes, err := m.empresas.itensParaCriar(nova, idDaEmpresa(nova.ID))
+	daEmpresa, posicoes, err := m.itensParaCriarEmpresa(nova, idDaEmpresa(nova.ID))
 	if err != nil {
 		return err
 	}
@@ -457,6 +457,14 @@ func (m *Modulo) pessoasDaConta(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, lista)
 }
 
+// errVinculoSemAcessos: o vínculo sem nenhum acesso poria a pessoa na empresa sem ver nada (nem o Início).
+var errVinculoSemAcessos = errDadosInvalidos("VINCULO_SEM_ACESSOS",
+	"Escolha ao menos um acesso: sem nenhum, a pessoa entraria na empresa sem ver nada.")
+
+// errVinculoSemAcessosNaEdicao: tirar todos os acessos de quem veio de outra empresa é remover o vínculo.
+var errVinculoSemAcessosNaEdicao = errDadosInvalidos("VINCULO_SEM_ACESSOS",
+	"Quem veio de outra empresa precisa de ao menos um acesso. Para tirar todos, use \"Remover desta empresa\".")
+
 type pedidoDeVinculo struct {
 	Acessos []string `json:"acessos"`
 }
@@ -501,6 +509,9 @@ func (m *Modulo) criarVinculo(w http.ResponseWriter, r *http.Request) error {
 	acessos, err := acessosValidados(pedido.Acessos, false)
 	if err != nil {
 		return err
+	}
+	if len(acessos) == 0 {
+		return errVinculoSemAcessos
 	}
 	visao := projetar(pessoa, vinculo{ID: pessoa.ID, Tipo: pessoa.Tipo, EmpresaID: ch.empresa, Acessos: acessos,
 		Situacao: UsuarioAtivo, CriadoEm: m.relogio.Agora().UnixMilli()})

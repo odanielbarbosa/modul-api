@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
+	"github.com/odanielbarbosa/modul-api/internal/comum/eventos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
@@ -23,6 +24,7 @@ import (
 // Renomear: as cópias do nome seguem pela fila
 
 func (m *Modulo) registrarTratadores(f *fila.Fila) {
+	f.Tratar(eventos.EmpresaCriada, m.categoriasDaEmpresaNova)
 	f.Tratar(msgCategoriaRenomeada, m.renomear(4, pkPorCategoria, "categoria"))
 	f.Tratar(msgCentroDeCustoRenomeado, m.renomear(1, pkPorCentroDeCusto, "centroDeCustoNome"))
 	f.Tratar(msgFornecedorOuClienteRenomeado, m.renomear(2, pkPorFornecedorOuCliente, "fornecedorOuClienteNome"))

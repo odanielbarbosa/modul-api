@@ -2,6 +2,7 @@ package plataforma
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,6 +68,9 @@ func TestMultiempresa(t *testing.T) {
 		TitularID *string `json:"titularId"`
 	}
 	lerJSON(rec, &loc)
+	if criadas := a.empresasCriadas(); !slices.Contains(criadas, loc.ID) {
+		t.Fatalf("aviso de empresa criada: %v (esperava %s)", criadas, loc.ID)
+	}
 	if loc.TitularID == nil || *loc.TitularID != ana.EmpresaID {
 		t.Fatalf("secundária: %s", rec.Body.String())
 	}
@@ -125,6 +129,12 @@ func TestMultiempresa(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), bia.ID) {
 		t.Fatalf("da conta: %d %s", rec.Code, rec.Body.String())
 	}
+	// sem nenhum acesso não dá: a pessoa entraria sem ver nada
+	rec = a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + bia.ID + "/vinculo", token: tokLoc,
+		corpo: `{"acessos":[]}`, cabecalhos: map[string]string{"Idempotency-Key": "00000000-0000-4000-8000-000000000009"}})
+	if rec.Code != 422 || codigo(t, rec) != "IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS" {
+		t.Fatalf("vínculo sem acessos: %d %s", rec.Code, rec.Body.String())
+	}
 	rec = a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + bia.ID + "/vinculo", token: tokLoc,
 		corpo: `{"acessos":["FINANCEIRO_EDITAR"]}`, cabecalhos: idem()})
 	var biaLoc respostaDoUsuario
@@ -132,6 +142,11 @@ func TestMultiempresa(t *testing.T) {
 	if rec.Code != 201 || *biaLoc.EmpresaID != loc.ID || biaLoc.EmpresaDeOrigemID == nil ||
 		!strings.Contains(strings.Join(biaLoc.Acessos, ","), "FINANCEIRO_EDITAR") {
 		t.Fatalf("vínculo: %d %s", rec.Code, rec.Body.String())
+	}
+	// na secundária, tirar todos os acessos de quem veio da titular é "Remover desta empresa"
+	rec = a.chamar(pedido{metodo: "PUT", caminho: "/usuarios/" + bia.ID, token: tokLoc, corpo: `{"nome":"Bia","acessos":[]}`})
+	if rec.Code != 422 || codigo(t, rec) != "IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS" {
+		t.Fatalf("editar vínculo sem acessos: %d %s", rec.Code, rec.Body.String())
 	}
 	rec = a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + bia.ID + "/vinculo", token: tokLoc,
 		corpo: `{"acessos":[]}`, cabecalhos: map[string]string{"Idempotency-Key": "00000000-0000-4000-8000-000000000002"}})

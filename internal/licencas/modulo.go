@@ -136,6 +136,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 	rt.Handle("GET /empresas/{empresaId}/empresas-extras", m.doOperador(acessoVisualizar, m.consultarEmpresasExtras))
 	rt.Handle("POST /empresas/{empresaId}/empresas-extras", m.doOperador(acessoEditar, m.liberarEmpresasExtras))
+	rt.Handle("POST /empresas/{empresaId}/empresas-extras/{id}/revogar", m.doOperador(acessoEditar, m.revogarEmpresaExtra))
 
 	rt.Handle("GET /empresas/{empresaId}/plano", m.doOperador(acessoVisualizar, m.buscarPlanoDaEmpresa))
 	rt.Handle("PUT /empresas/{empresaId}/plano", m.doOperador(acessoEditar, m.atribuirPlano))

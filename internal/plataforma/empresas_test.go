@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -141,6 +142,9 @@ func TestProvisionarEAdministrador(t *testing.T) {
 	if rec.Code != 201 || rec.Header().Get("Location") != "/empresas/"+r.EmpresaID || r.AdminEmail != "gil@gama.com" || r.AdminUsuario != "gil" ||
 		len(r.SenhaProvisoria) != 16 || strings.Join(r.Modulos, ",") != "FINANCEIRO" {
 		t.Fatalf("provisionar: %d %s", rec.Code, rec.Body.String())
+	}
+	if criadas := a.empresasCriadas(); !slices.Contains(criadas, r.EmpresaID) {
+		t.Fatalf("aviso de empresa criada: %v (esperava %s)", criadas, r.EmpresaID)
 	}
 	if tok, _ := a.entrar("gil@gama.com", r.SenhaProvisoria); !tok.SenhaProvisoria {
 		t.Fatal("o administrador novo não tem senha provisória")

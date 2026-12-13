@@ -150,7 +150,7 @@ func TestRecusaTokensInvalidos(t *testing.T) {
 	subInvalido["sub"], subInvalido["empresaId"] = "não-é-uuid", uuid.NewString()
 
 	casos := map[string]string{
-		"adulterado":           valido.Token[:len(valido.Token)-2] + "xx",
+		"adulterado":           adulterarAssinatura(valido.Token),
 		"outra chave":          assinar(base(), jwt.SigningMethodHS512, []byte(strings.Repeat("z", 64))),
 		"alg none":             assinar(base(), jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType),
 		"operador com empresa": assinar(operadorComEmpresa, jwt.SigningMethodHS512, []byte(segredo64)),
@@ -169,4 +169,16 @@ func TestRecusaTokensInvalidos(t *testing.T) {
 	if _, ok := e.Autenticar(valido.Token); ok {
 		t.Error("aceitou token expirado")
 	}
+}
+
+// adulterarAssinatura troca o 1º caractere da assinatura (todos os 6 bits dele contam). Trocar os últimos não servia:
+// o último caractere do base64 sem padding tem bits que a decodificação ignora, e de vez em quando o token adulterado
+// decodificava igual ao original (o teste falhava ao acaso).
+func adulterarAssinatura(token string) string {
+	i := strings.LastIndex(token, ".") + 1
+	troca := "A"
+	if token[i] == 'A' {
+		troca = "B"
+	}
+	return token[:i] + troca + token[i+1:]
 }

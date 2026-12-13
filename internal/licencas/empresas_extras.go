@@ -27,7 +27,9 @@ import (
 // na partição da TITULAR, com a quantidade, a validade (sem ela, 12 meses), o valor combinado (nulo = cortesia), a
 // observação, quem lançou e quando. Só as vigentes contam no limite. Sem cobrança automática: como o pacote da Lia, a
 // liberação é manual (o preço de referência é o PrecoDaEmpresaExtra do plano). Vai para a trilha de auditoria da
-// titular (entidade empresa_extra).
+// titular (entidade empresa_extra). O operador também REVOGA uma liberação (lançada por engano, combinado desfeito): o
+// item fica, marcado com quando, quem e o motivo, para o histórico, e deixa de contar no limite na hora. As empresas
+// que a conta já tem continuam; só não dá para criar outra além do limite novo.
 //
 //	EMPRESA#<titular> / EMPRESA_EXTRA#<id>
 const (
@@ -47,9 +49,15 @@ type empresaExtra struct {
 	Observacao *string `dynamodbav:"observacao,omitempty"`
 	LancadoPor string  `dynamodbav:"lancadoPor,omitempty"`
 	CriadoEm   int64   `dynamodbav:"criadoEm"`
+	// RevogadaEm (epoch ms; 0 = não revogada), RevogadaPor e MotivoDaRevogacao: a revogação pelo operador.
+	RevogadaEm        int64   `dynamodbav:"revogadaEm,omitempty"`
+	RevogadaPor       string  `dynamodbav:"revogadaPor,omitempty"`
+	MotivoDaRevogacao *string `dynamodbav:"motivoDaRevogacao,omitempty"`
 }
 
-func (x empresaExtra) valeEm(hoje string) bool { return x.ValidoAte >= hoje }
+func (x empresaExtra) revogada() bool { return x.RevogadaEm != 0 }
+
+func (x empresaExtra) valeEm(hoje string) bool { return !x.revogada() && x.ValidoAte >= hoje }
 
 // extrasVigentes soma as quantidades das liberações que valem hoje.
 func extrasVigentes(lista []empresaExtra, hoje string) int {
@@ -107,6 +115,12 @@ func empresaExtraAuditada(x empresaExtra) map[string]any {
 	if x.Observacao != nil {
 		campos["observacao"] = *x.Observacao
 	}
+	if x.revogada() {
+		campos["revogada"] = true
+		if x.MotivoDaRevogacao != nil {
+			campos["motivoDaRevogacao"] = *x.MotivoDaRevogacao
+		}
+	}
 	return campos
 }
 
@@ -150,13 +164,22 @@ type empresaExtraResposta struct {
 	Cortesia   bool      `json:"cortesia"`
 	Observacao *string   `json:"observacao"`
 	CriadoEm   string    `json:"criadoEm"`
-	Vencida    bool      `json:"vencida"`
+	// Vencida: passou da validade. Revogada: o operador revogou (RevogadaEm e MotivoDaRevogacao dizem quando e por quê).
+	Vencida           bool    `json:"vencida"`
+	Revogada          bool    `json:"revogada"`
+	RevogadaEm        *string `json:"revogadaEm"`
+	MotivoDaRevogacao *string `json:"motivoDaRevogacao"`
 }
 
 func empresaExtraDe(x empresaExtra, hoje string) empresaExtraResposta {
-	return empresaExtraResposta{ID: x.ID, Quantidade: x.Quantidade, ValidoAte: x.ValidoAte, Valor: deCentavos(x.Valor),
+	r := empresaExtraResposta{ID: x.ID, Quantidade: x.Quantidade, ValidoAte: x.ValidoAte, Valor: deCentavos(x.Valor),
 		Cortesia: x.Cortesia, Observacao: x.Observacao, CriadoEm: time.UnixMilli(x.CriadoEm).UTC().Format(time.RFC3339),
-		Vencida: !x.valeEm(hoje)}
+		Vencida: x.ValidoAte < hoje, Revogada: x.revogada(), MotivoDaRevogacao: x.MotivoDaRevogacao}
+	if x.revogada() {
+		em := time.UnixMilli(x.RevogadaEm).UTC().Format(time.RFC3339)
+		r.RevogadaEm = &em
+	}
+	return r
 }
 
 // empresasExtrasDaConta é o GET: o limite da conta e as liberações.
@@ -291,4 +314,86 @@ func (m *Modulo) novaEmpresaExtra(p pedidoDeEmpresaExtra) (empresaExtra, error) 
 		x.Valor = paraCentavos(p.Valor)
 	}
 	return x, nil
+}
+
+// pedidoDeRevogacao é o corpo (opcional) do POST .../revogar.
+type pedidoDeRevogacao struct {
+	Motivo *string `json:"motivo" validate:"omitempty,max=300" msg:"max:motivo deve ter no máximo 300 caracteres"`
+}
+
+var errEmpresaExtraNaoEncontrada = erros.Novo(erros.NaoEncontrado, "CONTRATO_LICENCA.EMPRESA_EXTRA_NAO_ENCONTRADA",
+	"Liberação de empresa extra não encontrada.")
+
+// revogarEmpresaExtra: POST /empresas/{empresaId}/empresas-extras/{id}/revogar — 200 com a liberação revogada. Deixa
+// de contar no limite na hora; as empresas que a conta já tem continuam. Já revogada: 422
+// CONTRATO_LICENCA.EMPRESA_EXTRA_INVALIDA; de outra conta ou inexistente: 404 EMPRESA_EXTRA_NAO_ENCONTRADA.
+func (m *Modulo) revogarEmpresaExtra(w http.ResponseWriter, r *http.Request) error {
+	e, err := empresaDoCaminho(r)
+	if err != nil {
+		return err
+	}
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		return errEmpresaExtraNaoEncontrada
+	}
+	var corpo pedidoDeRevogacao
+	if r.ContentLength != 0 {
+		if err := web.LerJSON(r, &corpo); err != nil {
+			return err
+		}
+	}
+	ctx := r.Context()
+	titular, err := m.titularDe(ctx, e)
+	if err != nil {
+		return err
+	}
+	k := chave(dynamo.DaEmpresa(titular), prefixoDaEmpresaExtra+id.String())
+	out, err := m.s.c.API.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(m.s.tabela), Key: k, ConsistentRead: aws.Bool(true)})
+	if err != nil {
+		return err
+	}
+	if len(out.Item) == 0 {
+		return errEmpresaExtraNaoEncontrada
+	}
+	var antes empresaExtra
+	if err := attributevalue.UnmarshalMap(out.Item, &antes); err != nil {
+		return err
+	}
+	if antes.revogada() {
+		return errEmpresaExtraInvalida("Esta liberação já foi revogada.")
+	}
+	depois := antes
+	u, _ := auth.UsuarioDoContexto(ctx)
+	depois.RevogadaEm, depois.RevogadaPor = m.relogio.Agora().UnixMilli(), u.ID.String()
+	valores := map[string]types.AttributeValue{
+		":em":  &types.AttributeValueMemberN{Value: strconv.FormatInt(depois.RevogadaEm, 10)},
+		":por": texto(depois.RevogadaPor),
+	}
+	expressao := "SET revogadaEm = :em, revogadaPor = :por"
+	if corpo.Motivo != nil && strings.TrimSpace(*corpo.Motivo) != "" {
+		t := strings.TrimSpace(*corpo.Motivo)
+		if utf8.RuneCountInString(t) > observacaoMaximaDaExtra {
+			return errEmpresaExtraInvalida("O motivo tem no máximo " + strconv.Itoa(observacaoMaximaDaExtra) + " caracteres.")
+		}
+		depois.MotivoDaRevogacao = &t
+		valores[":motivo"] = texto(t)
+		expressao += ", motivoDaRevogacao = :motivo"
+	}
+	itens := []types.TransactWriteItem{{Update: &types.Update{
+		TableName: aws.String(m.s.tabela), Key: k, UpdateExpression: aws.String(expressao),
+		ConditionExpression:       aws.String("attribute_exists(PK) AND attribute_not_exists(revogadaEm)"),
+		ExpressionAttributeValues: valores,
+	}}}
+	trilha, err := m.itensDeAuditoria(m.registro(ctx, titular, "empresa_extra", antes.ID,
+		empresaExtraAuditada(antes), empresaExtraAuditada(depois)))
+	if err != nil {
+		return err
+	}
+	if _, err := m.s.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: append(itens, trilha...)}); err != nil {
+		if indiceRecusado(err) == 0 {
+			return errEmpresaExtraInvalida("Esta liberação já foi revogada.")
+		}
+		return err
+	}
+	return web.JSON(w, http.StatusOK, empresaExtraDe(depois, m.hoje()))
 }

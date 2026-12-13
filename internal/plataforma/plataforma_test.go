@@ -32,6 +32,8 @@ type ambiente struct {
 	relogio *relogio.Fixo
 	fila    *fila.Fila
 	caixa   *caixaDeEmails
+	// criadas: as empresas da mensagem EmpresaCriada que a fila já entregou (empresasCriadas esvazia)
+	criadas *empresasAvisadas
 	// segredos do MFA dos operadores (por e-mail minúsculo), cadastrados pelo entrar
 	segredos map[string]string
 }
