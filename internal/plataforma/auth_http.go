@@ -480,6 +480,16 @@ type recursoDoCatalogo struct {
 	Rotulo                    string               `json:"rotulo"`
 	Operacoes                 []operacaoDoCatalogo `json:"operacoes"`
 	ConcedidoAoAdminDaEmpresa bool                 `json:"concedidoAoAdminDaEmpresa"`
+	// Telas do recurso para o acesso personalizado (vazio = só o acesso ao módulo inteiro).
+	Telas []telaDoCatalogo `json:"telas"`
+}
+
+// telaDoCatalogo é uma tela do módulo com os acessos dela (<RECURSO>.<TELA>_VISUALIZAR/_EDITAR).
+type telaDoCatalogo struct {
+	Codigo    string               `json:"codigo"`
+	Rotulo    string               `json:"rotulo"`
+	Caminho   string               `json:"caminho"`
+	Operacoes []operacaoDoCatalogo `json:"operacoes"`
 }
 
 // catalogoDeAcessos: a matriz de acessos (recurso × VISUALIZAR/EDITAR) para a tela de usuários, sem os recursos dos
@@ -499,6 +509,7 @@ func (m *Modulo) catalogoDeAcessos(w http.ResponseWriter, r *http.Request) error
 			Operacoes: []operacaoDoCatalogo{
 				{rec.AcessoVisualizar(), catalogo.Visualizar}, {rec.AcessoEditar(), catalogo.Editar},
 			},
+			Telas: telasDoCatalogo(rec.Codigo),
 		})
 	}
 	return web.JSON(w, http.StatusOK, lista)
@@ -563,4 +574,15 @@ func (m *Modulo) cookie(valor string, maxAge int) *http.Cookie {
 		Name: NomeDoCookie, Value: valor, Path: m.cfg.CaminhoDoCookie, MaxAge: maxAge,
 		HttpOnly: true, Secure: m.cfg.CookieSeguro, SameSite: http.SameSiteStrictMode,
 	}
+}
+
+func telasDoCatalogo(recurso string) []telaDoCatalogo {
+	telas := []telaDoCatalogo{}
+	for _, t := range catalogo.TelasDoRecurso(recurso) {
+		telas = append(telas, telaDoCatalogo{Codigo: t.Codigo, Rotulo: t.Rotulo, Caminho: t.Caminho,
+			Operacoes: []operacaoDoCatalogo{
+				{t.AcessoVisualizar(recurso), catalogo.Visualizar}, {t.AcessoEditar(recurso), catalogo.Editar},
+			}})
+	}
+	return telas
 }

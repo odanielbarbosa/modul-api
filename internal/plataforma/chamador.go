@@ -90,11 +90,21 @@ func (c chamador) exigirPodeGerenciar(alvo Usuario) error {
 		return nil
 	}
 	for _, a := range alvo.Acessos {
-		if !c.acessos[a] {
+		if !c.tem(a) {
 			return errAcessoNegado("USUARIO_COM_MAIS_ACESSOS", "Acesso negado: este usuário tem acessos que você não possui.")
 		}
 	}
 	return nil
+}
+
+// tem diz se o chamador tem o acesso (para conceder ou gerenciar quem o tem). Acesso de tela: tem o do módulo com a
+// mesma operação e, se tiver acesso personalizado no módulo, a própria tela.
+func (c chamador) tem(acesso string) bool {
+	if c.acessos[acesso] {
+		return true
+	}
+	recurso, _, operacao, ok := catalogo.AcessoDeTela(acesso)
+	return ok && c.acessos[recurso+"_"+operacao] && !catalogo.Personalizado(c.acessos, recurso)
 }
 
 // exigirPodeConceder: só concede o acesso que tem.
@@ -106,7 +116,7 @@ func (c chamador) exigirPodeConceder(concedidos []string) error {
 		if catalogo.Retirado(a) {
 			continue // acessosValidados tira
 		}
-		if !c.acessos[strings.ToUpper(strings.TrimSpace(a))] {
+		if !c.tem(strings.ToUpper(strings.TrimSpace(a))) {
 			return errAcessoNegado("ACESSO_NAO_CONCEDIVEL", "Você não pode conceder um acesso que não possui: "+a)
 		}
 	}
@@ -132,11 +142,27 @@ func acessosValidados(codigos []string, operador bool) ([]string, error) {
 		if !catalogo.AcessoValido(normalizado) {
 			return nil, errDadosInvalidos("ACESSO_INVALIDO", "Acesso inválido: "+codigo)
 		}
-		if !operador && !doAdmin[normalizado] {
+		doRecurso := normalizado
+		if recurso, _, operacao, ok := catalogo.AcessoDeTela(normalizado); ok {
+			doRecurso = recurso + "_" + operacao
+		}
+		if !operador && !doAdmin[doRecurso] {
 			return nil, errDadosInvalidos("ACESSO_SO_DO_OPERADOR",
 				"Acesso exclusivo do operador da plataforma (não vale para usuário de empresa): "+codigo)
 		}
 		validos = append(validos, normalizado)
 	}
-	return NormalizarAcessos(validos), nil
+	validos = NormalizarAcessos(validos)
+	tem := map[string]bool{}
+	for _, a := range validos {
+		tem[a] = true
+	}
+	// A tela só estreita o módulo: o acesso de tela pede o do módulo com a mesma operação.
+	for _, a := range validos {
+		if recurso, _, operacao, ok := catalogo.AcessoDeTela(a); ok && !tem[recurso+"_"+operacao] {
+			return nil, errDadosInvalidos("ACESSO_DE_TELA_SEM_MODULO",
+				"O acesso "+a+" precisa do acesso "+recurso+"_"+operacao+" ao módulo.")
+		}
+	}
+	return validos, nil
 }
