@@ -360,6 +360,15 @@ func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string)
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
 }
 
+// EnviarComAnexos manda o e-mail com anexos (os CSV dos relatórios por e-mail do Financeiro).
+func (c correioPelaFila) EnviarComAnexos(ctx context.Context, para, assunto, html string, anexos []financeiro.AnexoDoEmail) error {
+	m := email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html}
+	for _, a := range anexos {
+		m.Anexos = append(m.Anexos, email.Anexo{Nome: a.Nome, Tipo: a.Tipo, Conteudo: a.Conteudo})
+	}
+	return c.f.Publicar(ctx, email.Tipo, m)
+}
+
 // usuariosDosContratos dá aos Contratos o nome do autor de uma alteração e os destinatários dos avisos.
 type usuariosDosContratos struct{ p *plataforma.Modulo }
 

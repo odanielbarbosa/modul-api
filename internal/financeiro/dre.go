@@ -1,10 +1,12 @@
 package financeiro
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"strings"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
@@ -55,17 +57,26 @@ func (m *Modulo) dre(w http.ResponseWriter, r *http.Request) error {
 			return dadosInvalidos("A DRE compara no máximo 12 meses.")
 		}
 	}
-	ctx, e := r.Context(), empresa(r)
+	resposta, err := m.calcularDRE(r.Context(), empresa(r), meses, centroDeCusto)
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+// calcularDRE monta a DRE dos meses (AAAA-MM, em ordem) de um centro de custo ou de todos ("").
+func (m *Modulo) calcularDRE(ctx context.Context, e tenant.EmpresaID, meses []string, centroDeCusto string) (respostaDaDRE, error) {
+	inicio, fim := meses[0], meses[len(meses)-1]
 	f := filtro{centroDeCusto: centroDeCusto, competenciaInicio: inicio, competenciaFim: fim}
 	// pela competência: a data de vencimento pode estar em qualquer mês, então a faixa de datas fica aberta (como na
 	// lista de Contas com "Período pelo: Competência")
 	reais, err := m.contasDoPeriodo(ctx, e, f)
 	if err != nil {
-		return err
+		return respostaDaDRE{}, err
 	}
 	projetadas, err := m.projetar(ctx, e, f)
 	if err != nil {
-		return err
+		return respostaDaDRE{}, err
 	}
 	indice := map[string]int{}
 	for i, mes := range meses {
@@ -119,5 +130,5 @@ func (m *Modulo) dre(w http.ResponseWriter, r *http.Request) error {
 		resposta.Totais.Despesas += resposta.TotalDespesas[i]
 	}
 	resposta.Totais.Resultado = resposta.Totais.Receitas - resposta.Totais.Despesas
-	return web.JSON(w, http.StatusOK, resposta)
+	return resposta, nil
 }

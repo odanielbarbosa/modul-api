@@ -1,10 +1,12 @@
 package financeiro
 
 import (
+	"context"
 	"net/http"
 	"sort"
 	"time"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
@@ -25,11 +27,19 @@ type respostaDoDevedor struct {
 const semClienteInformado = "Sem cliente informado"
 
 func (m *Modulo) quemMeDeve(w http.ResponseWriter, r *http.Request) error {
-	e, ctx := empresa(r), r.Context()
+	resposta, err := m.devedores(r.Context(), empresa(r))
+	if err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, resposta)
+}
+
+// devedores: as receitas vencidas em aberto por cliente, de quem deve mais para quem deve menos.
+func (m *Modulo) devedores(ctx context.Context, e tenant.EmpresaID) ([]respostaDoDevedor, error) {
 	hoje := m.hoje()
 	abertas, err := m.contasEmAberto(ctx, e)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	grupos := map[string]*respostaDoDevedor{}
 	var ordem []string
@@ -64,7 +74,7 @@ func (m *Modulo) quemMeDeve(w http.ResponseWriter, r *http.Request) error {
 		if id != "" {
 			f, ok, err := m.fornecedorOuCliente(ctx, e, id)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if ok {
 				g.Nome, g.Telefone, g.Email = f.Nome, nulo(f.Telefone), nulo(f.Email)
@@ -78,5 +88,5 @@ func (m *Modulo) quemMeDeve(w http.ResponseWriter, r *http.Request) error {
 		}
 		return compararTexto(resposta[i].Nome, resposta[j].Nome) < 0
 	})
-	return web.JSON(w, http.StatusOK, resposta)
+	return resposta, nil
 }

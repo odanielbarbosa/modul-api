@@ -101,6 +101,19 @@ type Correio interface {
 	Enviar(ctx context.Context, para, assunto, html string) error
 }
 
+// CorreioComAnexos é o correio que também manda anexos (o CSV dos relatórios por e-mail). Opcional: sem ele, o
+// relatório vai só no corpo.
+type CorreioComAnexos interface {
+	EnviarComAnexos(ctx context.Context, para, assunto, html string, anexos []AnexoDoEmail) error
+}
+
+// AnexoDoEmail é um arquivo anexo a um e-mail.
+type AnexoDoEmail struct {
+	Nome     string
+	Tipo     string
+	Conteudo []byte
+}
+
 // Deps do módulo.
 type Deps struct {
 	Dynamo   *dynamo.Cliente
@@ -171,7 +184,7 @@ func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.Definica
 const raiz = "/financeiro"
 
 // Rotas do módulo. GET exige FINANCEIRO_VISUALIZAR e o resto _EDITAR (a regra padrão do Java), salvo o
-// PUT /avisos/meu, que é escolha de cada pessoa sobre ela mesma (_VISUALIZAR). Toda rota exige empresa e licença.
+// PUT /avisos/meu e os relatórios por e-mail, que são escolha de cada pessoa sobre ela mesma (_VISUALIZAR). Toda rota exige empresa e licença.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	r := func(metodo, caminho string, h web.Handler) {
 		acesso := AcessoEditar
@@ -255,6 +268,9 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/transferencias", m.registrarTransferencia)
 	r("DELETE", "/transferencias/{id}", m.excluirTransferencia)
 
+	r("GET", "/relatorios-por-email", m.consultarRelatorios)
+	m.registrar(rt, "PUT "+raiz+"/relatorios-por-email", AcessoVisualizar, m.definirRelatorios)
+	m.registrar(rt, "POST "+raiz+"/relatorios-por-email/enviar-agora", AcessoVisualizar, m.enviarRelatoriosAgora)
 	r("GET", "/avisos/meu", m.consultarMeuAviso)
 	m.registrar(rt, "PUT "+raiz+"/avisos/meu", AcessoVisualizar, m.definirMeuAviso)
 }

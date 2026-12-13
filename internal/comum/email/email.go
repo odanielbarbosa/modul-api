@@ -33,11 +33,19 @@ import (
 // Tipo da mensagem na fila.
 const Tipo = "EMAIL"
 
-// Mensagem é um e-mail a enviar (corpo em HTML).
+// Mensagem é um e-mail a enviar (corpo em HTML), com anexos opcionais (pequenos: vão dentro da mensagem da fila).
 type Mensagem struct {
-	Para      string `json:"para"`
-	Assunto   string `json:"assunto"`
-	CorpoHTML string `json:"corpoHtml"`
+	Para      string  `json:"para"`
+	Assunto   string  `json:"assunto"`
+	CorpoHTML string  `json:"corpoHtml"`
+	Anexos    []Anexo `json:"anexos,omitempty"`
+}
+
+// Anexo de um e-mail (ex.: um CSV de relatório). O conteúdo vai em base64 no JSON da fila.
+type Anexo struct {
+	Nome     string `json:"nome"`
+	Tipo     string `json:"tipo"`
+	Conteudo []byte `json:"conteudo"`
 }
 
 // Enviador entrega um e-mail.
@@ -170,7 +178,8 @@ func enderecoDe(remetente string) string {
 	return strings.TrimSpace(remetente)
 }
 
-// Montar gera a mensagem MIME (HTML em UTF-8, base64), como o MimeMessageHelper do Java.
+// Montar gera a mensagem MIME (HTML em UTF-8, base64), como o MimeMessageHelper do Java. Com anexos, vira
+// multipart/mixed: o HTML na primeira parte e cada anexo numa parte "attachment".
 func Montar(remetente string, m Mensagem, agora time.Time) []byte {
 	var b strings.Builder
 	cabecalho := func(nome, valor string) { b.WriteString(nome + ": " + valor + "\r\n") }
@@ -180,16 +189,45 @@ func Montar(remetente string, m Mensagem, agora time.Time) []byte {
 	cabecalho("Date", agora.Format(time.RFC1123Z))
 	cabecalho("Message-ID", "<"+uuid.NewString()+"@"+dominioDe(enderecoDe(remetente))+">")
 	cabecalho("MIME-Version", "1.0")
+	if len(m.Anexos) == 0 {
+		cabecalho("Content-Type", `text/html; charset="UTF-8"`)
+		cabecalho("Content-Transfer-Encoding", "base64")
+		b.WriteString("\r\n")
+		escreverBase64(&b, []byte(m.CorpoHTML))
+		return []byte(b.String())
+	}
+	fronteira := "modul-" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	cabecalho("Content-Type", `multipart/mixed; boundary="`+fronteira+`"`)
+	b.WriteString("\r\n--" + fronteira + "\r\n")
 	cabecalho("Content-Type", `text/html; charset="UTF-8"`)
 	cabecalho("Content-Transfer-Encoding", "base64")
 	b.WriteString("\r\n")
-	codificado := base64.StdEncoding.EncodeToString([]byte(m.CorpoHTML))
+	escreverBase64(&b, []byte(m.CorpoHTML))
+	for _, a := range m.Anexos {
+		tipo := a.Tipo
+		if tipo == "" {
+			tipo = "application/octet-stream"
+		}
+		nome := mime.QEncoding.Encode("UTF-8", a.Nome)
+		b.WriteString("--" + fronteira + "\r\n")
+		cabecalho("Content-Type", tipo+`; name="`+nome+`"`)
+		cabecalho("Content-Disposition", `attachment; filename="`+nome+`"`)
+		cabecalho("Content-Transfer-Encoding", "base64")
+		b.WriteString("\r\n")
+		escreverBase64(&b, a.Conteudo)
+	}
+	b.WriteString("--" + fronteira + "--\r\n")
+	return []byte(b.String())
+}
+
+// escreverBase64 escreve o conteúdo em base64, em linhas de 76 caracteres.
+func escreverBase64(b *strings.Builder, conteudo []byte) {
+	codificado := base64.StdEncoding.EncodeToString(conteudo)
 	for len(codificado) > 76 {
 		b.WriteString(codificado[:76] + "\r\n")
 		codificado = codificado[76:]
 	}
 	b.WriteString(codificado + "\r\n")
-	return []byte(b.String())
 }
 
 func dominioDe(endereco string) string {

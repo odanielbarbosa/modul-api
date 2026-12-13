@@ -2717,6 +2717,81 @@
         "summary" : "Liga ou desliga a régua numa conta a receber (não muda a versão da conta). Despesa ou fatura: 422 FINANCEIRO.REGUA_SO_NA_RECEITA.",
         "tags" : [ "financeiro-regua-de-cobranca-controller" ]
       }
+    },
+    "/financeiro/relatorios-por-email" : {
+      "get" : {
+        "operationId" : "consultarRelatorios",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroRelatoriosPorEmailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Os relatórios por e-mail de quem está logado.",
+        "tags" : [ "financeiro-relatorios-por-email-controller" ]
+      },
+      "put" : {
+        "operationId" : "definirRelatorios",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroRelatoriosPorEmailCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroRelatoriosPorEmailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Grava a escolha de quem está logado (FINANCEIRO_VISUALIZAR basta). A rotina das 7h20 manda um e-mail a cada destinatário com os relatórios no corpo e, com csv, um CSV de cada um anexo; o mês é o corrente, no dia 1 o que fechou. Erros: 422 FINANCEIRO.RELATORIOS_INVALIDOS (modelo, frequência ou e-mail inválido, mais de 5 destinatários); 409 COMUM.CONFLITO_DE_VERSAO.",
+        "tags" : [ "financeiro-relatorios-por-email-controller" ]
+      }
+    },
+    "/financeiro/relatorios-por-email/enviar-agora" : {
+      "post" : {
+        "operationId" : "enviarRelatoriosAgora",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroEnviarRelatoriosAgoraCommand"
+              }
+            }
+          },
+          "required" : false
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroEnvioDeRelatoriosResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Manda agora os relatórios só para o e-mail de quem está logado, para testar (até 10 por dia). Erros: 422 FINANCEIRO.RELATORIOS_INVALIDOS (nenhum relatório), FINANCEIRO.SEM_EMAIL, FINANCEIRO.LIMITE_DE_ENVIOS.",
+        "tags" : [ "financeiro-relatorios-por-email-controller" ]
+      }
     }
   },
   "components" : {
@@ -4920,6 +4995,111 @@
           "reguaLigada" : {
             "type" : "boolean",
             "description" : "A empresa ligou a régua."
+          }
+        }
+      },
+      "FinanceiroRelatoriosPorEmailCommand" : {
+        "type" : "object",
+        "properties" : {
+          "csv" : {
+            "type" : "boolean",
+            "description" : "Anexar um CSV de cada relatório."
+          },
+          "destinatarios" : {
+            "type" : "array",
+            "description" : "Até 5 e-mails (repetidos e vazios saem).",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "frequencia" : {
+            "type" : "string",
+            "enum" : [ "SEMANAL", "MENSAL" ],
+            "description" : "SEMANAL (segunda, 7h20) ou MENSAL (dia 1)."
+          },
+          "modelos" : {
+            "type" : "array",
+            "description" : "Os relatórios escolhidos; vazio = não manda nada.",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "RESUMO_DO_MES", "CONTAS_A_PAGAR_DA_SEMANA", "CONTAS_A_RECEBER_DA_SEMANA", "DRE_DO_MES", "QUEM_ME_DEVE" ]
+            }
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A lida (obrigatória depois da primeira gravação)."
+          }
+        },
+        "required" : [ "frequencia", "modelos" ]
+      },
+      "FinanceiroRelatoriosPorEmailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "csv" : {
+            "type" : "boolean"
+          },
+          "destinatarios" : {
+            "type" : "array",
+            "description" : "Nunca gravada: o e-mail de quem está logado.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "frequencia" : {
+            "type" : "string",
+            "enum" : [ "SEMANAL", "MENSAL" ]
+          },
+          "modelos" : {
+            "type" : "array",
+            "description" : "Na ordem da lista de modelos.",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "RESUMO_DO_MES", "CONTAS_A_PAGAR_DA_SEMANA", "CONTAS_A_RECEBER_DA_SEMANA", "DRE_DO_MES", "QUEM_ME_DEVE" ]
+            }
+          },
+          "ultimoEnvio" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "O último envio da rotina; nulo = nunca."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "-1 = nunca gravada."
+          }
+        }
+      },
+      "FinanceiroEnviarRelatoriosAgoraCommand" : {
+        "type" : "object",
+        "properties" : {
+          "csv" : {
+            "type" : "boolean",
+            "description" : "Ausente = o escolhido."
+          },
+          "modelos" : {
+            "type" : "array",
+            "description" : "Ausente ou vazio = os escolhidos.",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "RESUMO_DO_MES", "CONTAS_A_PAGAR_DA_SEMANA", "CONTAS_A_RECEBER_DA_SEMANA", "DRE_DO_MES", "QUEM_ME_DEVE" ]
+            }
+          }
+        }
+      },
+      "FinanceiroEnvioDeRelatoriosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "modelos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "RESUMO_DO_MES", "CONTAS_A_PAGAR_DA_SEMANA", "CONTAS_A_RECEBER_DA_SEMANA", "DRE_DO_MES", "QUEM_ME_DEVE" ]
+            }
+          },
+          "para" : {
+            "type" : "string",
+            "description" : "O e-mail de quem está logado."
           }
         }
       }

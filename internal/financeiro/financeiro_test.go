@@ -42,12 +42,20 @@ func (u usuariosFixos) Buscar(_ context.Context, id string) (Destinatario, bool,
 	return d, ok, nil
 }
 
-type email struct{ para, assunto, html string }
+type email struct {
+	para, assunto, html string
+	anexos              []AnexoDoEmail
+}
 
 type correioDeTeste struct{ enviados []email }
 
+func (c *correioDeTeste) EnviarComAnexos(_ context.Context, para, assunto, html string, anexos []AnexoDoEmail) error {
+	c.enviados = append(c.enviados, email{para, assunto, html, anexos})
+	return nil
+}
+
 func (c *correioDeTeste) Enviar(_ context.Context, para, assunto, html string) error {
-	c.enviados = append(c.enviados, email{para, assunto, html})
+	c.enviados = append(c.enviados, email{para: para, assunto: assunto, html: html})
 	return nil
 }
 

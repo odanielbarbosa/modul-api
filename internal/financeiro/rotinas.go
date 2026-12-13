@@ -264,6 +264,11 @@ func (m *Modulo) Rodar(ctx context.Context) {
 		slog.InfoContext(ctx, "financeiro: avisos de vencimento", "enviados", n)
 		return err
 	})
+	go m.agendar(ctx, 7, 20, "financeiro.relatorios", func(ctx context.Context) error {
+		n, err := m.EnviarRelatorios(ctx)
+		slog.InfoContext(ctx, "financeiro: relatórios por e-mail", "enviados", n)
+		return err
+	})
 	go m.agendar(ctx, 8, 0, "financeiro.regua", func(ctx context.Context) error {
 		n, err := m.EnviarCobrancas(ctx)
 		slog.InfoContext(ctx, "financeiro: régua de cobrança", "enviados", n)
