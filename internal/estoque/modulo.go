@@ -1,8 +1,12 @@
 // Package estoque é o módulo Estoque (no Java: estoque, código ESTOQUE): materiais, locais (depósito, obra,
 // loja, veículo) e o saldo de cada material em cada local, mudado só pelos movimentos (entrada, saída, transferência e
-// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. A v1 não tem ligação com o
-// Financeiro (o custo unitário da entrada é só para consulta) nem rotina (o "abaixo do mínimo" é calculado na
-// leitura, como no Java).
+// ajuste de contagem). Movimento não se edita: cancela (o saldo volta) e registra de novo. Sem rotina (o "abaixo do
+// mínimo" é calculado na leitura, como no Java).
+//
+// A entrada com nota (entradas.go) registra vários materiais de uma vez, com o custo de cada um (que muda o custo médio
+// do material, custo.go) e, se pedido, gera a conta a pagar no Financeiro pela porta internal/financeiro/api. A
+// requisição da obra (requisicoes.go) é o pedido de material para um local; aprovada, vira transferências. O XML da
+// NF-e (nfe.go) só é lido para pré-preencher a entrada, sem gravar nada.
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
 //
@@ -14,6 +18,9 @@
 //	SK = MOVIMENTO#<id>                 um movimento
 //	SK = USO#MATERIAL#<id>              marca de que o material tem movimento (não se exclui mais)
 //	SK = USO#LOCAL#<id>                 marca de que o local tem movimento
+//	SK = ENTRADA#<id>                   a entrada com nota (itens, frete, desconto, contas geradas)
+//	SK = REQUISICAO#<id>                a requisição da obra (itens dentro do item)
+//	SK = SEQ#REQUISICAO                 o último número de requisição da empresa
 //
 // Cada movimento grava, numa transação só: o movimento, o saldo de cada local que ele toca (a retirada com a condição
 // "quantidade >= pedido", que garante o saldo nunca negativo, como o UPDATE ... WHERE do Java), as marcas de uso e a
@@ -42,6 +49,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
+	financeiroapi "github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
 // Codigo do módulo (licença e acessos).
@@ -68,19 +76,38 @@ type LiberaTudo struct{}
 // Vigente sempre libera.
 func (LiberaTudo) Vigente(context.Context, tenant.EmpresaID, string) (bool, error) { return true, nil }
 
+// Usuarios dá o nome de quem pede ou atende uma requisição (o main liga a plataforma).
+type Usuarios interface {
+	Nome(ctx context.Context, usuarioID string) (string, bool, error)
+}
+
+// SemUsuarios não conhece ninguém (o nome fica vazio).
+type SemUsuarios struct{}
+
+// Nome nunca acha.
+func (SemUsuarios) Nome(context.Context, string) (string, bool, error) { return "", false, nil }
+
+// ModuloFinanceiro é o código da licença do Financeiro (a entrada que gera conta a pagar exige).
+const ModuloFinanceiro = "FINANCEIRO"
+
 // Deps do módulo.
 type Deps struct {
 	Dynamo   *dynamo.Cliente
 	Relogio  relogio.Relogio
 	Licencas Licencas
+	// Financeiro é a porta do Financeiro (internal/financeiro/api); nil = a entrada não gera conta.
+	Financeiro financeiroapi.ContasDoEstoque
+	Usuarios   Usuarios
 }
 
 // Modulo Estoque.
 type Modulo struct {
-	c        *dynamo.Cliente
-	tabela   string
-	relogio  relogio.Relogio
-	licencas Licencas
+	c          *dynamo.Cliente
+	tabela     string
+	relogio    relogio.Relogio
+	licencas   Licencas
+	financeiro financeiroapi.ContasDoEstoque
+	usuarios   Usuarios
 }
 
 // Novo cria o módulo.
@@ -88,7 +115,10 @@ func Novo(d Deps) *Modulo {
 	if d.Licencas == nil {
 		d.Licencas = LiberaTudo{}
 	}
-	m := &Modulo{c: d.Dynamo, relogio: d.Relogio, licencas: d.Licencas}
+	if d.Usuarios == nil {
+		d.Usuarios = SemUsuarios{}
+	}
+	m := &Modulo{c: d.Dynamo, relogio: d.Relogio, licencas: d.Licencas, financeiro: d.Financeiro, usuarios: d.Usuarios}
 	if d.Dynamo != nil {
 		m.tabela = d.Dynamo.Tabela(Tabela.Nome)
 	}
@@ -100,15 +130,19 @@ func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.Definica
 
 const raiz = "/estoque"
 
-// Rotas do módulo. GET exige ESTOQUE_VISUALIZAR e o resto _EDITAR (a regra padrão do Java); toda rota exige empresa e
-// licença do módulo.
+// Rotas do módulo. GET exige ESTOQUE_VISUALIZAR e o resto _EDITAR (a regra padrão do Java), menos pedir e cancelar
+// uma requisição da obra, que só pedem _VISUALIZAR (pedir não mexe no saldo: o mestre de obra pede, o escritório
+// atende); toda rota exige empresa e licença do módulo.
 func (m *Modulo) Rotas(rt *web.Roteador) {
+	com := func(acesso, metodo, caminho string, h web.Handler) {
+		rt.Handle(metodo+" "+raiz+caminho, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.licenciado(h))))
+	}
 	r := func(metodo, caminho string, h web.Handler) {
 		acesso := AcessoEditar
 		if metodo == http.MethodGet {
 			acesso = AcessoVisualizar
 		}
-		rt.Handle(metodo+" "+raiz+caminho, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.licenciado(h))))
+		com(acesso, metodo, caminho, h)
 	}
 	r("GET", "/materiais", m.listarMateriais)
 	r("POST", "/materiais", m.criarMaterial)
@@ -130,6 +164,17 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/movimentos/{id}/cancelar", m.cancelarMovimento)
 
 	r("GET", "/saldos", m.listarSaldos)
+
+	r("POST", "/entradas", m.registrarEntradaComNota)
+	r("GET", "/entradas/{id}", m.buscarEntrada)
+	r("POST", "/entradas/xml", m.lerXMLDaNota)
+
+	r("GET", "/requisicoes", m.listarRequisicoes)
+	com(AcessoVisualizar, "POST", "/requisicoes", m.criarRequisicao)
+	r("GET", "/requisicoes/{id}", m.buscarRequisicao)
+	r("POST", "/requisicoes/{id}/aprovar", m.aprovarRequisicao)
+	r("POST", "/requisicoes/{id}/recusar", m.recusarRequisicao)
+	com(AcessoVisualizar, "POST", "/requisicoes/{id}/cancelar", m.cancelarRequisicao)
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO, como o interceptor do Java.
