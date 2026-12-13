@@ -2458,6 +2458,57 @@
         },
         "tags" : [ "financeiro-cartao-controller" ]
       }
+    },
+    "/financeiro/contas/quem-me-deve" : {
+      "get" : {
+        "operationId" : "quemMeDeve",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroDevedorResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Receitas em aberto já vencidas (antes de hoje), agrupadas por cliente (as sem cliente num grupo só), do maior total para o menor. Faturas de cartão não entram.",
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}/recibo" : {
+      "get" : {
+        "operationId" : "recibo",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/pdf" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Recibo em PDF de uma conta paga. Na receita, a empresa dá o recibo ao cliente; na despesa, o fornecedor dá à empresa (para ele assinar). Traz os dados da empresa, quem pagou, o valor final por extenso, a data, a forma e a descrição. Conta não paga (ou fatura): 422 FINANCEIRO.CONTA_NAO_PAGA.",
+        "tags" : [ "financeiro-conta-controller" ]
+      }
     }
   },
   "components" : {
@@ -4265,6 +4316,45 @@
           }
         },
         "required" : [ "compras", "contaBancariaId", "contaId", "dataPagamento", "fechamento", "mes", "numero", "situacao", "valor", "vencimento", "versao" ]
+      },
+      "FinanceiroDevedorResponse" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "description" : "E-mail do cliente (null = sem cliente ou sem e-mail)."
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "null = as receitas sem cliente informado."
+          },
+          "maiorAtrasoEmDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Dias desde o vencimento mais antigo."
+          },
+          "nome" : {
+            "type" : "string",
+            "example" : "Ana Souza"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "telefone" : {
+            "type" : "string",
+            "description" : "Telefone do cliente, só dígitos (null = sem cliente ou sem telefone)."
+          },
+          "total" : {
+            "type" : "number",
+            "description" : "Soma do valor final das receitas atrasadas."
+          },
+          "vencimentoMaisAntigo" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
       }
     },
     "securitySchemes" : {

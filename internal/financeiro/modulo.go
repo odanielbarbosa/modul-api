@@ -111,6 +111,8 @@ type Deps struct {
 	Licencas Licencas
 	Usuarios Usuarios
 	Correio  Correio
+	// Empresas dá os dados da empresa para o recibo; nil = SemEmpresas.
+	Empresas Empresas
 	// Auditoria grava a trilha de auditoria na transação de cada mudança; nil = auditoriaapi.Desligada.
 	Auditoria auditoriaapi.Trilha
 }
@@ -132,6 +134,7 @@ type Modulo struct {
 	licencas Licencas
 	usuarios Usuarios
 	correio  Correio
+	empresas Empresas
 	trilha   auditoriaapi.Trilha
 	cfg      Config
 }
@@ -147,10 +150,14 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Usuarios == nil {
 		d.Usuarios = SemUsuarios{}
 	}
+	if d.Empresas == nil {
+		d.Empresas = SemEmpresas{}
+	}
 	m := &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
-		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, trilha: d.Auditoria,
-		cfg: cfg,
+		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, empresas: d.Empresas,
+		trilha: d.Auditoria,
+		cfg:    cfg,
 	}
 	if d.Fila != nil {
 		m.registrarTratadores(d.Fila)
@@ -199,6 +206,8 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas/etiquetas", m.listarEtiquetas)
 	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
 	r("GET", "/contas/por-categoria", m.porCategoria)
+	r("GET", "/contas/quem-me-deve", m.quemMeDeve)
+	r("GET", "/contas/{id}/recibo", m.reciboDaConta)
 	r("POST", "/contas/parcelado", m.registrarParcelamento)
 	r("POST", "/contas/lote/pagar", m.pagarEmLote)
 	r("POST", "/contas/lote/cancelar", m.cancelarEmLote)
