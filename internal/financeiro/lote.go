@@ -150,8 +150,8 @@ func (m *Modulo) cancelarEmLote(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, resposta)
 }
 
-// contasPelosIds lê as contas da empresa pelos ids (as que não existem ficam de fora): a exportação dos selecionados.
-func (m *Modulo) contasPelosIds(ctx context.Context, e tenant.EmpresaID, texto string) ([]Conta, error) {
+// contasPelosIDs lê as contas da empresa pelos ids (as que não existem ficam de fora): a exportação dos selecionados.
+func (m *Modulo) contasPelosIDs(ctx context.Context, e tenant.EmpresaID, texto string) ([]Conta, error) {
 	ids, err := pedidoDeLote{IDs: strings.Split(texto, ",")}.idsValidos()
 	if err != nil {
 		return nil, err
