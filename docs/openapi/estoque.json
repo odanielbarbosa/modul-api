@@ -12,6 +12,111 @@
     "bearer" : [ ]
   } ],
   "paths" : {
+    "/estoque/entradas" : {
+      "post" : {
+        "description" : "Entrada com nota (201): vários materiais num local, com custo, frete e desconto rateados, e a conta a pagar opcional. 422 ESTOQUE.PARCELAS_NAO_FECHAM, ESTOQUE.FINANCEIRO_INDISPONIVEL, ESTOQUE.DESCONTO_MAIOR_QUE_O_TOTAL; 404 ESTOQUE.CENTRO_DE_CUSTO_NAO_ENCONTRADO.",
+        "operationId" : "registrarComNota",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueRegistrarEntradaComNotaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueEntradaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-entrada-controller" ]
+      }
+    },
+    "/estoque/entradas/xml" : {
+      "post" : {
+        "description" : "Lê o XML da NF-e e devolve a prévia da entrada, sem gravar. 422 ESTOQUE.XML_INVALIDO.",
+        "operationId" : "lerXml",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueLerXmlCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueNotaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-entrada-controller" ]
+      }
+    },
+    "/estoque/entradas/{id}" : {
+      "get" : {
+        "operationId" : "buscarEntrada",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueEntradaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-entrada-controller" ]
+      }
+    },
     "/estoque/locais" : {
       "get" : {
         "operationId" : "listar_1",
@@ -659,6 +764,286 @@
         "tags" : [ "estoque-movimento-controller" ]
       }
     },
+    "/estoque/requisicoes" : {
+      "get" : {
+        "operationId" : "listarRequisicoes",
+        "parameters" : [ {
+          "description" : "PENDENTE, ATENDIDA, RECUSADA ou CANCELADA.",
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "localDestinoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "true = só as que quem chama pediu.",
+          "in" : "query",
+          "name" : "minhas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: criadoEm, numero.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "criadoEm,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaEstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      },
+      "post" : {
+        "description" : "Pede materiais para um local (201). Exige só ESTOQUE_VISUALIZAR.",
+        "operationId" : "criarRequisicao",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueCriarRequisicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      }
+    },
+    "/estoque/requisicoes/{id}" : {
+      "get" : {
+        "operationId" : "buscarRequisicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      }
+    },
+    "/estoque/requisicoes/{id}/aprovar" : {
+      "post" : {
+        "description" : "Transfere cada item da origem para o destino e marca ATENDIDA. 422 ESTOQUE.SALDO_INSUFICIENTE, ESTOQUE.LOCAIS_IGUAIS; 409 ESTOQUE.REQUISICAO_NAO_PENDENTE.",
+        "operationId" : "aprovarRequisicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueAprovarRequisicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      }
+    },
+    "/estoque/requisicoes/{id}/cancelar" : {
+      "post" : {
+        "description" : "Quem pediu (ou quem tem ESTOQUE_EDITAR) cancela enquanto pendente. 403 ESTOQUE.REQUISICAO_DE_OUTRO; 409 ESTOQUE.REQUISICAO_NAO_PENDENTE.",
+        "operationId" : "cancelarRequisicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueCancelarRequisicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      }
+    },
+    "/estoque/requisicoes/{id}/recusar" : {
+      "post" : {
+        "description" : "Marca RECUSADA com o motivo. 409 ESTOQUE.REQUISICAO_NAO_PENDENTE.",
+        "operationId" : "recusarRequisicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueRecusarRequisicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-requisicao-controller" ]
+      }
+    },
     "/estoque/saldos" : {
       "get" : {
         "operationId" : "listar_2",
@@ -743,6 +1128,60 @@
   },
   "components" : {
     "schemas" : {
+      "EstoqueAprovarRequisicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Data das transferências; ausente = hoje."
+          },
+          "localOrigemId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "De onde sai o material."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "localOrigemId" ]
+      },
+      "EstoqueCancelarRequisicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "EstoqueContaDaEntradaCommand" : {
+        "type" : "object",
+        "description" : "Gerar conta a pagar no Financeiro (exige a licença dele e o custo de todos os itens); as parcelas somam o total da nota.",
+        "properties" : {
+          "categoria" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "description" : "Categoria da conta; ausente = Materiais."
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Centro de custo (obra) do Financeiro; opcional."
+          },
+          "parcelas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueParcelaCommand"
+            },
+            "maxItems" : 60,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "parcelas" ]
+      },
       "EstoqueCriarLocalCommand" : {
         "type" : "object",
         "properties" : {
@@ -795,6 +1234,31 @@
           }
         },
         "required" : [ "nome", "unidade" ]
+      },
+      "EstoqueCriarRequisicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDaRequisicaoCommand"
+            },
+            "maxItems" : 15,
+            "minItems" : 1,
+            "description" : "Sem material repetido."
+          },
+          "localDestinoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Local (obra) que precisa do material."
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "itens", "localDestinoId" ]
       },
       "EstoqueEditarLocalCommand" : {
         "type" : "object",
@@ -856,6 +1320,210 @@
         },
         "required" : [ "nome", "unidade" ]
       },
+      "EstoqueEntradaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "contaIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "description" : "Contas a pagar geradas no Financeiro (vazio = não gerou)."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "desconto" : {
+            "type" : "number"
+          },
+          "fornecedorDocumento" : {
+            "type" : "string"
+          },
+          "fornecedorNome" : {
+            "type" : "string"
+          },
+          "frete" : {
+            "type" : "number"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDaEntradaResponse"
+            }
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localNome" : {
+            "type" : "string"
+          },
+          "numeroNota" : {
+            "type" : "string"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "outrasDespesas" : {
+            "type" : "number"
+          },
+          "valorDosItens" : {
+            "type" : "number"
+          },
+          "valorTotal" : {
+            "type" : "number",
+            "description" : "Itens + frete + outras despesas − desconto."
+          }
+        }
+      },
+      "EstoqueItemDaEntradaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "custoUnitario" : {
+            "type" : "number",
+            "description" : "Custo de cada unidade na nota (opcional; obrigatório para gerar a conta).",
+            "example" : 32.9
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidade" : {
+            "type" : "number",
+            "example" : 10
+          }
+        },
+        "required" : [ "materialId", "quantidade" ]
+      },
+      "EstoqueItemDaEntradaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "custoEfetivo" : {
+            "type" : "number",
+            "description" : "Custo de uma unidade com frete, despesas e desconto rateados."
+          },
+          "custoUnitario" : {
+            "type" : "number"
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "movimentoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "unidade" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EstoqueItemDaNotaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "codigo" : {
+            "type" : "string"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "ean" : {
+            "type" : "string"
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Material ativo com o mesmo código (ou EAN) ou o mesmo nome; null = nenhum."
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "unidadeDaNota" : {
+            "type" : "string",
+            "description" : "Unidade comercial como veio na nota (UN, SC, M2...)."
+          },
+          "unidadeSugerida" : {
+            "type" : "string",
+            "description" : "Unidade do cadastro que corresponde à da nota; null = não reconhecida."
+          },
+          "valorTotal" : {
+            "type" : "number"
+          },
+          "valorUnitario" : {
+            "type" : "number"
+          }
+        }
+      },
+      "EstoqueItemDaRequisicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidade" : {
+            "type" : "number",
+            "example" : 20
+          }
+        },
+        "required" : [ "materialId", "quantidade" ]
+      },
+      "EstoqueItemDaRequisicaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "movimentoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A transferência que atendeu o item (na ATENDIDA)."
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "unidade" : {
+            "type" : "string"
+          }
+        }
+      },
+      "EstoqueLerXmlCommand" : {
+        "type" : "object",
+        "properties" : {
+          "xml" : {
+            "type" : "string",
+            "description" : "O conteúdo do XML da NF-e (modelo 55), até 1 MB."
+          }
+        },
+        "required" : [ "xml" ]
+      },
       "EstoqueLocalResponse" : {
         "type" : "object",
         "properties" : {
@@ -899,6 +1567,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "custoMedio" : {
+            "type" : "number",
+            "description" : "Custo médio ponderado de uma unidade (muda a cada entrada com custo); null = nenhuma entrada com custo."
+          },
           "estoqueMinimo" : {
             "type" : "number"
           },
@@ -916,9 +1588,17 @@
             "type" : "number",
             "description" : "Soma do saldo em todos os locais."
           },
+          "ultimoCusto" : {
+            "type" : "number",
+            "description" : "Custo de uma unidade na última entrada com custo, com frete, despesas e desconto da nota rateados."
+          },
           "unidade" : {
             "type" : "string",
             "description" : "UNIDADE, PECA, CAIXA, PACOTE, SACO, ROLO, BARRA, LATA, GALAO, PAR, CONJUNTO, METRO, METRO_QUADRADO, METRO_CUBICO, QUILO, TONELADA ou LITRO."
+          },
+          "valorEmEstoque" : {
+            "type" : "number",
+            "description" : "Saldo total × custo médio; null sem custo médio."
           },
           "versao" : {
             "type" : "integer",
@@ -948,6 +1628,15 @@
             "type" : "string",
             "format" : "date"
           },
+          "entradaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A entrada com nota que gerou o movimento."
+          },
+          "fornecedorNome" : {
+            "type" : "string",
+            "description" : "Fornecedor da entrada (cópia)."
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
@@ -973,11 +1662,20 @@
           "materialNome" : {
             "type" : "string"
           },
+          "numeroNota" : {
+            "type" : "string",
+            "description" : "Nº da nota da entrada (cópia)."
+          },
           "observacao" : {
             "type" : "string"
           },
           "quantidade" : {
             "type" : "number"
+          },
+          "requisicaoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A requisição da obra atendida por esta transferência."
           },
           "saldoContado" : {
             "type" : "number",
@@ -991,6 +1689,82 @@
             "type" : "string"
           }
         }
+      },
+      "EstoqueNotaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "chave" : {
+            "type" : "string",
+            "description" : "Chave de acesso (44 dígitos)."
+          },
+          "dataEmissao" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "desconto" : {
+            "type" : "number"
+          },
+          "fornecedorDocumento" : {
+            "type" : "string",
+            "description" : "CNPJ ou CPF do emitente, só dígitos."
+          },
+          "fornecedorNome" : {
+            "type" : "string"
+          },
+          "frete" : {
+            "type" : "number"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDaNotaResponse"
+            }
+          },
+          "numero" : {
+            "type" : "string"
+          },
+          "outrasDespesas" : {
+            "type" : "number",
+            "description" : "Seguro, outras despesas, IPI, ST e II somados."
+          },
+          "serie" : {
+            "type" : "string"
+          },
+          "valorDosProdutos" : {
+            "type" : "number"
+          },
+          "valorTotal" : {
+            "type" : "number"
+          }
+        }
+      },
+      "EstoqueParcelaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "valor" : {
+            "type" : "number",
+            "example" : 155
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "valor", "vencimento" ]
+      },
+      "EstoqueRecusarRequisicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 500
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "motivo" ]
       },
       "EstoqueRegistrarAjusteCommand" : {
         "type" : "object",
@@ -1021,12 +1795,70 @@
         },
         "required" : [ "localId", "materialId", "saldoContado" ]
       },
+      "EstoqueRegistrarEntradaComNotaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "conta" : {
+            "$ref" : "#/components/schemas/EstoqueContaDaEntradaCommand"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Data da entrada; ausente = hoje. Não pode ser depois de hoje."
+          },
+          "desconto" : {
+            "type" : "number",
+            "description" : "Rateado no custo dos itens pelo valor de cada um."
+          },
+          "fornecedorDocumento" : {
+            "type" : "string",
+            "maxLength" : 18,
+            "description" : "CNPJ ou CPF do fornecedor."
+          },
+          "fornecedorNome" : {
+            "type" : "string",
+            "maxLength" : 150
+          },
+          "frete" : {
+            "type" : "number",
+            "description" : "Rateado no custo dos itens pelo valor de cada um."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDaEntradaCommand"
+            },
+            "maxItems" : 24,
+            "minItems" : 1,
+            "description" : "Sem material repetido."
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Local que recebe os materiais."
+          },
+          "numeroNota" : {
+            "type" : "string",
+            "maxLength" : 60
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "outrasDespesas" : {
+            "type" : "number",
+            "description" : "Seguro, IPI, ST e outras: rateadas como o frete."
+          }
+        },
+        "required" : [ "itens", "localId" ]
+      },
       "EstoqueRegistrarEntradaCommand" : {
         "type" : "object",
         "properties" : {
           "custoUnitario" : {
             "type" : "number",
-            "description" : "Custo de cada unidade, só para consulta (opcional).",
+            "description" : "Custo de cada unidade (opcional): muda o último custo e o custo médio do material.",
             "example" : 38.9
           },
           "data" : {
@@ -1116,9 +1948,91 @@
         },
         "required" : [ "localDestinoId", "localOrigemId", "materialId", "quantidade" ]
       },
+      "EstoqueRequisicaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "atendidaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "canceladaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDaRequisicaoResponse"
+            }
+          },
+          "localDestinoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localDestinoNome" : {
+            "type" : "string"
+          },
+          "localOrigemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localOrigemNome" : {
+            "type" : "string"
+          },
+          "minha" : {
+            "type" : "boolean",
+            "description" : "Quem chama é quem pediu."
+          },
+          "motivoRecusa" : {
+            "type" : "string"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "recusadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "respondidaPorNome" : {
+            "type" : "string",
+            "description" : "Quem aprovou ou recusou."
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "PENDENTE, ATENDIDA, RECUSADA ou CANCELADA."
+          },
+          "solicitanteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "solicitanteNome" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "EstoqueSaldoResponse" : {
         "type" : "object",
         "properties" : {
+          "custoMedio" : {
+            "type" : "number",
+            "description" : "Custo médio do material (o mesmo em todos os locais)."
+          },
           "localId" : {
             "type" : "string",
             "format" : "uuid"
@@ -1141,6 +2055,10 @@
           },
           "unidade" : {
             "type" : "string"
+          },
+          "valorEmEstoque" : {
+            "type" : "number",
+            "description" : "Quantidade no local × custo médio; null sem custo médio."
           }
         }
       },
@@ -1205,6 +2123,33 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/EstoqueMovimentoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PaginaEstoqueRequisicaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueRequisicaoResponse"
             }
           },
           "pagina" : {
