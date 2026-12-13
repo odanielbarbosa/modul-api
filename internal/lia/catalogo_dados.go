@@ -126,18 +126,6 @@ var ajudas = []Ajuda{
 		Texto: "- Esqueceu: na tela de entrada, clique em \"Esqueceu a senha?\", informe o e-mail de login e abra o link que chega por e-mail (vale 30 minutos e uma vez só) para definir a nova senha. Não chegou? Confira o spam.\n- Trocar estando logado: saia e use \"Esqueceu a senha?\" na tela de entrada.\n- Sem acesso ao e-mail: o administrador da empresa usa \"Resetar senha\" em Configurações › Usuários e passa uma senha provisória; no próximo login você define a sua.",
 	},
 	{
-		Modulo: "COMERCIAL", Codigo: "COMERCIAL.BUSCA",
-		Titulo:  "Comercial › Buscar empresas",
-		Caminho: "/comercial/busca", Acesso: "COMERCIAL_VISUALIZAR",
-		Texto: "Comercial › Buscar empresas: empresas ATIVAS da base pública do CNPJ da Receita Federal.\n1. Escolha o Estado e o Ramo de atividade (CNAE); o Município é opcional (vazio = todos).\n2. Opcional: o Tempo de mercado (até 1 ano, 1 a 3, 3 a 10 ou mais de 10 anos), pela data de abertura.\n3. Clique em \"Buscar\": vêm CNPJ, cidade, porte, há quanto tempo está aberta, telefone e e-mail públicos.\n4. Nas que interessam, clique em \"Salvar no funil\": ela entra na coluna Novo do funil; as que já estão aparecem como \"Já está no funil\".\n- Nada encontrado: tente outro município, o estado todo, outro tempo de mercado ou um ramo parecido.\n- Há um limite diário de buscas por empresa.",
-	},
-	{
-		Modulo: "COMERCIAL", Codigo: "COMERCIAL.FUNIL",
-		Titulo:  "Comercial › Funil",
-		Caminho: "/comercial/empresas", Acesso: "COMERCIAL_VISUALIZAR",
-		Texto: "Comercial › Funil: as empresas salvas da busca, num quadro (Kanban) com uma coluna por etapa: Novo, Contatado, Interessado, Cliente e Descartado. \"Lista\" troca o quadro pela tabela.\n- Arraste o cartão para a coluna da etapa nova (ou use a seta \"Avançar\" do cartão): salva na hora.\n- Clicar no cartão abre o acompanhamento: Etapa, Próximo contato, WhatsApp, Instagram e Anotações.\n- Buscar por razão social, fantasia ou CNPJ.\n- \"Para contatar hoje\": o filtro rápido no alto mostra os contatos marcados para hoje e os atrasados (em destaque); o número também aparece no Início.\n- Histórico (ícone do documento no cartão ou na linha): registre cada contato (ligação, WhatsApp, e-mail, reunião, visita ou nota) com o que foi dito; dá para já mudar a etapa e marcar o próximo contato no mesmo passo. A lixeira da interação apaga um registro errado.\n- \"Exportar\" baixa a lista (com os filtros da tela) numa planilha CSV que abre no Excel.\n- \"Tirar do funil\" (lixeira na linha da Lista) tira a empresa e apaga o histórico dela.\n- Para adicionar empresas, use Comercial › Buscar empresas.",
-	},
-	{
 		Modulo: "LIA", Codigo: "LIA.ASSISTENTE",
 		Titulo:  "Lia, a assistente",
 		Caminho: "", Acesso: "",
