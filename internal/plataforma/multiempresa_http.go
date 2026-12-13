@@ -365,7 +365,8 @@ func (m *Modulo) gravarEmpresaDaConta(ctx context.Context, titular, nova Empresa
 	if err != nil {
 		return err
 	}
-	extras := append(daEmpresa,
+	extras := slices.Clone(daEmpresa)
+	extras = append(extras,
 		types.TransactWriteItem{Put: &types.Put{TableName: aws.String(m.tabela), Item: doVinculo,
 			ConditionExpression: aws.String("attribute_not_exists(PK)")}},
 		m.entrarNaEmpresa(pessoa, nova.ID))
