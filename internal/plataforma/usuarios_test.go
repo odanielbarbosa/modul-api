@@ -126,11 +126,12 @@ func TestEditarInativarAtivarEResetar(t *testing.T) {
 		t.Fatalf("buscar: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token,
-		corpo: `{"nome":" Bia Souza ","acessos":["USUARIOS_EDITAR","COMERCIAL_EDITAR"],"versao":0}`})
+		corpo: `{"nome":" Bia Souza ","acessos":["USUARIOS_EDITAR","CONTRATOS_EDITAR","COMERCIAL_EDITAR"],"versao":0}`})
 	var editada respostaDoUsuario
 	lerJSON(rec, &editada)
 	if rec.Code != 200 || editada.Nome != "Bia Souza" || editada.Versao != 1 ||
-		strings.Join(editada.Acessos, ",") != "COMERCIAL_EDITAR,COMERCIAL_VISUALIZAR,USUARIOS_EDITAR,USUARIOS_VISUALIZAR" {
+		strings.Join(editada.Acessos, ",") != "CONTRATOS_EDITAR,CONTRATOS_VISUALIZAR,USUARIOS_EDITAR,USUARIOS_VISUALIZAR" {
+		// COMERCIAL_* (módulo retirado do catálogo, ainda gravado em usuários antigos) some ao salvar, sem erro
 		t.Fatalf("editar: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := a.chamar(pedido{metodo: "PUT", caminho: caminho, token: ana.Token,

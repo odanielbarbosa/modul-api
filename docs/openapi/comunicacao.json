@@ -1,0 +1,571 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/novidades" : {
+      "get" : {
+        "description" : "As novidades publicadas até hoje (as 50 mais recentes), com \"vista\" para quem está logado. Qualquer membro de empresa.",
+        "operationId" : "novidadesDoCliente",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComunicacaoNovidadesDoClienteResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      }
+    },
+    "/novidades/vistas" : {
+      "post" : {
+        "description" : "Marca as novidades como vistas por quem está logado (até 50 por vez).",
+        "operationId" : "marcarVistas",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComunicacaoMarcarVistasCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      }
+    },
+    "/operacao/empresas/{empresaId}/sugestoes/{id}" : {
+      "put" : {
+        "description" : "Muda a situação e a nota interna da sugestão (lock otimista com versao).",
+        "operationId" : "alterarSugestao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComunicacaoAlterarSugestaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComunicacaoSugestaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comunicacao-sugestao-controller" ]
+      }
+    },
+    "/operacao/novidades" : {
+      "get" : {
+        "description" : "Todas as novidades (inclusive as que ainda vão ser publicadas), das mais recentes para as mais antigas. Operador com GESTAO_DO_NEGOCIO_VISUALIZAR.",
+        "operationId" : "listarNovidades",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ComunicacaoNovidadeResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      },
+      "post" : {
+        "description" : "Cadastra uma novidade. Operador com GESTAO_DO_NEGOCIO_EDITAR.",
+        "operationId" : "criarNovidade",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComunicacaoNovidadeCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComunicacaoNovidadeResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      }
+    },
+    "/operacao/novidades/{id}" : {
+      "delete" : {
+        "operationId" : "excluirNovidade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      },
+      "put" : {
+        "description" : "Edita a novidade (lock otimista com versao: 409 COMUM.CONFLITO_DE_VERSAO).",
+        "operationId" : "editarNovidade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComunicacaoNovidadeCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComunicacaoNovidadeResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comunicacao-novidade-controller" ]
+      }
+    },
+    "/operacao/sugestoes" : {
+      "get" : {
+        "description" : "As sugestões de todas as empresas, das mais novas para as mais antigas. Operador com GESTAO_DO_NEGOCIO_VISUALIZAR.",
+        "operationId" : "listarSugestoes",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "situacao",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          },
+          "description" : "Uma ou várias, separadas por vírgula: NOVA, LIDA, PLANEJADA, FEITA, DESCARTADA."
+        }, {
+          "in" : "query",
+          "name" : "modulo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          },
+          "description" : "Código do módulo; SEM = as sem módulo."
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaComunicacaoSugestaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "comunicacao-sugestao-controller" ]
+      }
+    },
+    "/sugestoes" : {
+      "post" : {
+        "description" : "\"Sugerir melhoria\": grava a sugestão com a empresa, a pessoa e a data. Qualquer membro de empresa.",
+        "operationId" : "criarSugestao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComunicacaoCriarSugestaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComunicacaoSugestaoCriadaResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "comunicacao-sugestao-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ComunicacaoAlterarSugestaoCommand" : {
+        "properties" : {
+          "notaInterna" : {
+            "type" : "string",
+            "description" : "Só para o operador; ausente = mantém, vazia = apaga. Até 1000 caracteres."
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "NOVA", "LIDA", "PLANEJADA", "FEITA", "DESCARTADA" ]
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "situacao" ],
+        "type" : "object"
+      },
+      "ComunicacaoCriarSugestaoCommand" : {
+        "properties" : {
+          "modulo" : {
+            "type" : "string",
+            "description" : "Código do módulo (ex. FINANCEIRO), opcional."
+          },
+          "podeContatar" : {
+            "type" : "boolean",
+            "description" : "\"Pode me procurar para conversar?\""
+          },
+          "texto" : {
+            "type" : "string",
+            "description" : "Até 2000 caracteres.",
+            "maxLength" : 2000,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "texto" ],
+        "type" : "object"
+      },
+      "ComunicacaoMarcarVistasCommand" : {
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 50,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "ids" ],
+        "type" : "object"
+      },
+      "ComunicacaoNovidadeCommand" : {
+        "properties" : {
+          "modulo" : {
+            "type" : "string",
+            "description" : "Código do módulo (ex. ESTOQUE), opcional."
+          },
+          "publicadaEm" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "O cliente vê a partir deste dia."
+          },
+          "texto" : {
+            "type" : "string",
+            "maxLength" : 600,
+            "minLength" : 1
+          },
+          "titulo" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 1
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "No PUT."
+          }
+        },
+        "required" : [ "publicadaEm", "texto", "titulo" ],
+        "type" : "object"
+      },
+      "ComunicacaoNovidadeDoClienteResponse" : {
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "publicadaEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vista" : {
+            "type" : "boolean",
+            "description" : "Quem está logado já viu."
+          }
+        },
+        "type" : "object"
+      },
+      "ComunicacaoNovidadeResponse" : {
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "publicadaEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "type" : "object"
+      },
+      "ComunicacaoNovidadesDoClienteResponse" : {
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComunicacaoNovidadeDoClienteResponse"
+            }
+          },
+          "naoVistas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "type" : "object"
+      },
+      "ComunicacaoSugestaoCriadaResponse" : {
+        "properties" : {
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "podeContatar" : {
+            "type" : "boolean"
+          },
+          "texto" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ComunicacaoSugestaoResponse" : {
+        "properties" : {
+          "alteradoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "empresaNome" : {
+            "type" : "string",
+            "description" : "Cópia do nome da empresa na gravação."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "modulo" : {
+            "type" : "string"
+          },
+          "notaInterna" : {
+            "type" : "string"
+          },
+          "podeContatar" : {
+            "type" : "boolean"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "NOVA", "LIDA", "PLANEJADA", "FEITA", "DESCARTADA" ]
+          },
+          "texto" : {
+            "type" : "string"
+          },
+          "usuarioEmail" : {
+            "type" : "string"
+          },
+          "usuarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "usuarioLogin" : {
+            "type" : "string"
+          },
+          "usuarioNome" : {
+            "type" : "string"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "type" : "object"
+      },
+      "PaginaComunicacaoSugestaoResponse" : {
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComunicacaoSugestaoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}

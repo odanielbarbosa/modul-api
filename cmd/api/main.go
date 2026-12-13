@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comunicacao"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/estoque"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
@@ -36,6 +38,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/licencas"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 	"github.com/odanielbarbosa/modul-api/internal/operacao"
+	"github.com/odanielbarbosa/modul-api/internal/orcamentos"
 	"github.com/odanielbarbosa/modul-api/internal/plataforma"
 )
 
@@ -130,10 +133,17 @@ func rodar() error {
 		Auditoria: modAuditoria, Limites: deps.Limites,
 	}, comercial.Config{
 		Fonte: cfg.FonteDoComercial, URLDaFonte: cfg.URLDaFonteDoComercial, ChamadasPorMinuto: cfg.ChamadasPorMinutoDoComercial,
-		BuscasPorDia: cfg.CotaDiariaDoComercial,
+		BuscasPorDia: cfg.CotaDiariaDoComercial, Empresa: empresaDoComercial(cfg.EmpresaDoComercial),
 	})
 	modulos = append(modulos, modComercial)
 	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
+	modOrcamentos := orcamentos.Novo(orcamentos.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas},
+		Usuarios: usuariosDosOrcamentos{modPlataforma}, Empresas: empresasDosOrcamentos{modPlataforma},
+		Contratos: modContratos,
+	})
+	modulos = append(modulos, modOrcamentos)
+	modPlataforma.RegistrarLimpeza(orcamentos.Tabela.Nome, modOrcamentos.LimparEmpresa)
 	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
@@ -188,6 +198,11 @@ func rodar() error {
 	})
 	modulos = append(modulos, modAuditoria, modAtividade)
 	modPlataforma.RegistrarLimpeza(auditoria.Tabela.Nome, modAuditoria.LimparEmpresa)
+
+	// Novidades do mês e sugestões de melhoria (o operador cadastra e lê no app de gestão).
+	modComunicacao := comunicacao.Novo(comunicacao.Deps{Dynamo: cliente, Relogio: r, Pessoas: pessoasDaComunicacao{modPlataforma}})
+	modulos = append(modulos, modComunicacao)
+	modPlataforma.RegistrarLimpeza(comunicacao.Tabela.Nome, modComunicacao.LimparEmpresa)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -281,6 +296,14 @@ type empresasDaPlataforma struct{ p *plataforma.Modulo }
 
 func (e *empresasDaPlataforma) EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error) {
 	return e.p.EmpresaAtiva(ctx, empresa)
+}
+
+// empresaDoComercial é o MODUL_COMERCIAL_EMPRESA_ID (já validado pela config; vazio = zero, não configurada).
+func empresaDoComercial(id string) uuid.UUID {
+	if id == "" {
+		return uuid.Nil
+	}
+	return uuid.MustParse(id)
 }
 
 // licencaDoFinanceiro: o financeiro vale com o módulo ligado e licenciado para a empresa.
@@ -403,6 +426,31 @@ func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.Empresa
 }
 
 // plataformaDoConsole dá ao Console de Operação as empresas, os usuários de cada uma e os operadores.
+// pessoasDaComunicacao: o nome da pessoa e da empresa que a sugestão copia.
+type pessoasDaComunicacao struct{ p *plataforma.Modulo }
+
+func (a pessoasDaComunicacao) Autor(ctx context.Context, e tenant.EmpresaID, usuario string) (comunicacao.Autor, error) {
+	var autor comunicacao.Autor
+	u, ok, err := a.p.BuscarUsuario(ctx, usuario)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.Nome, autor.Login, autor.Email = u.Nome, u.Login, u.Email
+	}
+	emp, ok, err := a.p.Empresa(ctx, e)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.EmpresaNome = emp.NomeFantasia
+		if autor.EmpresaNome == "" {
+			autor.EmpresaNome = emp.RazaoSocial
+		}
+	}
+	return autor, nil
+}
+
 type plataformaDoConsole struct{ p *plataforma.Modulo }
 
 func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, error) {
@@ -505,4 +553,54 @@ func (a operacaoDaAtividade) ErrosPorDia(ctx context.Context, e tenant.EmpresaID
 		r = append(r, atividade.ErrosDoDia(x))
 	}
 	return r, err
+}
+
+// usuariosDosOrcamentos dá aos Orçamentos o responsável (usuário ativo da empresa) e quem pode ser responsável.
+type usuariosDosOrcamentos struct{ p *plataforma.Modulo }
+
+func (a usuariosDosOrcamentos) Ativo(ctx context.Context, empresa tenant.EmpresaID, id string) (orcamentos.Pessoa, bool, error) {
+	u, ok, err := a.p.BuscarUsuario(ctx, id)
+	if err != nil || !ok || u.EmpresaID != empresa.String() || u.Situacao != plataforma.UsuarioAtivo {
+		return orcamentos.Pessoa{}, false, err
+	}
+	return orcamentos.Pessoa{ID: u.ID, Nome: u.Nome}, true, nil
+}
+
+func (a usuariosDosOrcamentos) AtivosComAcesso(ctx context.Context, empresa tenant.EmpresaID, acesso string) ([]orcamentos.Pessoa, error) {
+	usuarios, err := a.p.UsuariosDaEmpresa(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
+	var pessoas []orcamentos.Pessoa
+	for _, u := range usuarios {
+		if u.Situacao == plataforma.UsuarioAtivo && slices.Contains(u.Acessos, acesso) {
+			pessoas = append(pessoas, orcamentos.Pessoa{ID: u.ID, Nome: u.Nome})
+		}
+	}
+	slices.SortFunc(pessoas, func(x, y orcamentos.Pessoa) int {
+		return strings.Compare(strings.ToLower(x.Nome), strings.ToLower(y.Nome))
+	})
+	return pessoas, nil
+}
+
+// empresasDosOrcamentos dá aos Orçamentos os dados da empresa que vão na proposta.
+type empresasDosOrcamentos struct{ p *plataforma.Modulo }
+
+func (a empresasDosOrcamentos) Dados(ctx context.Context, empresa tenant.EmpresaID) (orcamentos.DadosDaEmpresa, bool, error) {
+	e, ok, err := a.p.Empresa(ctx, empresa)
+	if err != nil || !ok {
+		return orcamentos.DadosDaEmpresa{}, ok, err
+	}
+	dados := orcamentos.DadosDaEmpresa{RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia, Cnpj: e.Cnpj,
+		Telefone: e.Telefone}
+	if d := e.Endereco; d != nil {
+		partes := []string{strings.TrimSpace(d.Logradouro + ", " + d.Numero)}
+		for _, p := range []string{d.Complemento, d.Bairro, strings.TrimSpace(d.Cidade + "/" + d.Uf), d.Cep} {
+			if strings.Trim(p, " /") != "" {
+				partes = append(partes, p)
+			}
+		}
+		dados.Endereco = strings.Join(partes, " · ")
+	}
+	return dados, true, nil
 }
