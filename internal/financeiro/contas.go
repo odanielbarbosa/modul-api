@@ -49,6 +49,8 @@ type Conta struct {
 	QuantidadeDeAnexos      int64    `dynamodbav:"quantidadeDeAnexos"`
 	// ContratoID é o contrato (Contratos) que gerou a conta; vazio = lançada à mão.
 	ContratoID string `dynamodbav:"contratoId,omitempty"`
+	// EntradaEstoqueID é a entrada de material (Estoque) que gerou a conta; vazio = não veio do estoque.
+	EntradaEstoqueID string `dynamodbav:"entradaEstoqueId,omitempty"`
 	// ContaBancariaID é o caixa ou banco de onde saiu (despesa) ou onde entrou (receita) o dinheiro, informado ao
 	// pagar; vazio = não informado (não mexe em saldo nenhum).
 	ContaBancariaID string `dynamodbav:"contaBancariaId,omitempty"`
