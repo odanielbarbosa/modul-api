@@ -383,7 +383,7 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
-	w.Header().Set("Location", raiz+"/empresas/"+l.ID)
+	w.Header().Set("Location", raizDa(r)+"/empresas/"+l.ID)
 	return web.JSON(w, http.StatusCreated, deLead(l))
 }
 
