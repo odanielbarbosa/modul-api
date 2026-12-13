@@ -31,10 +31,10 @@ type licencas struct {
 	sem map[string]bool
 }
 
-func (l *licencas) Vigente(_ context.Context, e tenant.EmpresaID, _ string) (bool, error) {
+func (l *licencas) Vigente(_ context.Context, e tenant.EmpresaID, modulo string) (bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return !l.sem[e.String()], nil
+	return !l.sem[e.String()] && !l.sem[e.String()+"#"+modulo], nil
 }
 
 type ambiente struct {
@@ -47,6 +47,7 @@ type ambiente struct {
 	a, b     string
 	leitor   string
 	empresaA uuid.UUID
+	fin      *financeiroFalso
 }
 
 func montar(t *testing.T) *ambiente {
@@ -59,7 +60,8 @@ func montar(t *testing.T) *ambiente {
 	c := dynamotest.Cliente(t, app.Tabelas(&Modulo{})...)
 	d := app.NovasDeps(c, r, emissor)
 	a := &ambiente{t: t, relogio: r, emissor: emissor, empresaA: uuid.New(), licencas: &licencas{sem: map[string]bool{}}}
-	a.m = Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas})
+	a.fin = &financeiroFalso{contas: map[string][]string{}, centros: map[string]bool{}}
+	a.m = Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Financeiro: a.fin, Usuarios: usuariosFalsos{}})
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, a.m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
 	a.a = a.token(uuid.New(), a.empresaA, todos)
@@ -164,7 +166,7 @@ func TestMaterialELocalComOJSONDoJava(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &c)
 	want := `{"id":"` + c.ID + `","nome":"Cimento CP II 50 kg","codigo":"CIM-50","unidade":"SACO",` +
 		`"estoqueMinimo":10.000,"ativo":true,"observacao":null,"saldoTotal":0.000,"abaixoDoMinimo":true,` +
-		`"criadoEm":"2026-12-07T12:00:00Z","versao":0}`
+		`"criadoEm":"2026-12-07T12:00:00Z","versao":0,"custoMedio":null,"ultimoCusto":null,"valorEmEstoque":null}`
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("criar material: %d %s", rec.Code, rec.Body.String())
 	}
@@ -188,7 +190,8 @@ func TestMaterialELocalComOJSONDoJava(t *testing.T) {
 	got := a.ok(200, a.a, "PUT", "/materiais/"+c.ID,
 		`{"nome":"Cimento","unidade":"SACO","estoqueMinimo":null,"versao":0}`, nil)
 	want = `{"id":"` + c.ID + `","nome":"Cimento","codigo":null,"unidade":"SACO","estoqueMinimo":null,"ativo":true,` +
-		`"observacao":null,"saldoTotal":0.000,"abaixoDoMinimo":false,"criadoEm":"2026-12-07T12:00:00Z","versao":1}`
+		`"observacao":null,"saldoTotal":0.000,"abaixoDoMinimo":false,"criadoEm":"2026-12-07T12:00:00Z","versao":1,` +
+		`"custoMedio":null,"ultimoCusto":null,"valorEmEstoque":null}`
 	if got != want {
 		t.Fatalf("editar: %s", got)
 	}
@@ -316,7 +319,7 @@ func TestMovimentosESaldos(t *testing.T) {
 		`"unidade":"SACO","localOrigemId":null,"localOrigemNome":null,"localDestinoId":"` + deposito + `",` +
 		`"localDestinoNome":"Depósito","quantidade":20.000,"custoUnitario":38.90,"saldoContado":null,` +
 		`"data":"2026-12-07","observacao":"NF 123","cancelado":false,"canceladoEm":null,` +
-		`"criadoEm":"2026-12-07T12:00:00Z"}`
+		`"criadoEm":"2026-12-07T12:00:00Z","entradaId":null,"numeroNota":null,"fornecedorNome":null,"requisicaoId":null}`
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("entrada: %d %s", rec.Code, rec.Body.String())
 	}
@@ -362,7 +365,7 @@ func TestMovimentosESaldos(t *testing.T) {
 	}
 	if got := a.ok(200, a.a, "GET", "/saldos?materialId="+cimento+"&localId="+obra, "", nil); !strings.Contains(got,
 		`{"materialId":"`+cimento+`","materialNome":"Cimento","materialCodigo":"CIM","unidade":"SACO","localId":"`+obra+
-			`","localNome":"Obra Centro","quantidade":12.000}`) {
+			`","localNome":"Obra Centro","quantidade":12.000,"custoMedio":38.90,"valorEmEstoque":466.80}`) {
 		t.Fatalf("saldo da obra: %s", got)
 	}
 
