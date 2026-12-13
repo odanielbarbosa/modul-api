@@ -3,6 +3,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -80,10 +81,20 @@ func Problema(w http.ResponseWriter, p erros.Problema) {
 // SegundosParaTentarDeNovo vai no Retry-After de uma falha temporária.
 const SegundosParaTentarDeNovo = 5
 
+// StatusCanceladoPeloCliente é o 499 do nginx: o cliente fechou a conexão antes da resposta (ninguém vai lê-la).
+const StatusCanceladoPeloCliente = 499
+
+// CanceladoPeloCliente diz se o erro veio de o cliente ter desistido da requisição: o contexto dela foi cancelado
+// (não estourou o tempo limite, que continua sendo erro nosso) e o erro carrega esse cancelamento.
+func CanceladoPeloCliente(r *http.Request, err error) bool {
+	return errors.Is(r.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled)
+}
+
 // Responder transforma um erro na resposta HTTP:
 //   - erro de negócio → o status do tipo, com o código dele;
 //   - campos inválidos → 400 COMUM.DADOS_INVALIDOS com a lista dos campos;
 //   - falha temporária do banco → 503 COMUM.INDISPONIVEL_TEMPORARIAMENTE com Retry-After (nunca 500);
+//   - o cliente desistiu (fechou a aba, trocou de página) → 499, só no log de info: não é falha nossa;
 //   - qualquer outra coisa → 500 COMUM.ERRO_INTERNO, sem detalhes internos (o erro fica no log, com o requestId).
 func Responder(w http.ResponseWriter, r *http.Request, err error) {
 	caminho := r.URL.Path
@@ -109,6 +120,13 @@ func Responder(w http.ResponseWriter, r *http.Request, err error) {
 			"O serviço está instável. Tente de novo em instantes.", caminho)
 		p.Codigo = "COMUM.INDISPONIVEL_TEMPORARIAMENTE"
 		p.Motivo = "BANCO_INDISPONIVEL"
+		Problema(w, p)
+		return
+	}
+	if CanceladoPeloCliente(r, err) {
+		slog.InfoContext(r.Context(), "requisição cancelada pelo cliente", "erro", err.Error())
+		p := erros.PorStatus(StatusCanceladoPeloCliente, "Requisição cancelada", "O cliente cancelou a requisição.", caminho)
+		p.Codigo = "COMUM.CANCELADO_PELO_CLIENTE"
 		Problema(w, p)
 		return
 	}

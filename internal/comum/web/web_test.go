@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -154,6 +155,23 @@ func TestResponderPorTipoDeErro(t *testing.T) {
 		if c.status == 429 && rec.Header().Get("Retry-After") != "30" {
 			t.Errorf("429 sem Retry-After")
 		}
+	}
+}
+
+func TestClienteQueDesisteNaoViraErroInterno(t *testing.T) {
+	ctx, cancelar := context.WithCancel(context.Background())
+	cancelar()
+	req := httptest.NewRequest("GET", "/e", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	Responder(rec, req, fmt.Errorf("operation error DynamoDB: Query, canceled: %w", context.Canceled))
+	if rec.Code != StatusCanceladoPeloCliente || problema(t, rec).Codigo != "COMUM.CANCELADO_PELO_CLIENTE" {
+		t.Fatalf("cancelado pelo cliente: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Sem o contexto da requisição cancelado (ex.: um cancelamento interno), continua 500.
+	rec = servir(Handler(func(http.ResponseWriter, *http.Request) error { return context.Canceled }), "GET", "/e", "")
+	if rec.Code != 500 {
+		t.Fatalf("cancelamento interno: %d", rec.Code)
 	}
 }
 
