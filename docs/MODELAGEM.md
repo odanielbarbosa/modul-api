@@ -121,7 +121,7 @@ da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade
 filtra usuário, entidade e ação no DynamoDB, sem trazer as alterações (só o detalhe as lê). O módulo `atividade` não
 tem tabela: lê a trilha, os usuários, as licenças e os agregados do Console pelas portas.
 
-Os arquivos (comprovantes, anexos) ficam no S3 local. O DynamoDB guarda só o caminho e os metadados.
+Os arquivos (comprovantes, anexos, o logo da empresa) ficam no S3 local. O DynamoDB guarda só o caminho e os metadados (o logo: `logoTipo` e `logoAtualizadoEm` no cadastro da empresa, arquivo em `<empresa>/plataforma/logo`).
 
 ## Antes de portar uma tela, responda
 
