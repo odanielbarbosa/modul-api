@@ -46,9 +46,12 @@ type ContaBancaria struct {
 	Tipo         string   `dynamodbav:"tipo"`
 	Banco        string   `dynamodbav:"banco,omitempty"`
 	SaldoInicial Dinheiro `dynamodbav:"saldoInicial"`
-	Ativa        bool     `dynamodbav:"ativa"`
-	CriadoEm     int64    `dynamodbav:"criadoEm"`
-	Versao       int64    `dynamodbav:"versao"`
+	// DiaFechamento e DiaVencimento da fatura, só no cartão de crédito (cartoes.go); 1 a 31 (mês curto = o último).
+	DiaFechamento int   `dynamodbav:"diaFechamento,omitempty"`
+	DiaVencimento int   `dynamodbav:"diaVencimento,omitempty"`
+	Ativa         bool  `dynamodbav:"ativa"`
+	CriadoEm      int64 `dynamodbav:"criadoEm"`
+	Versao        int64 `dynamodbav:"versao"`
 }
 
 // Transferencia leva dinheiro de uma conta bancária para outra (ex.: do banco para o caixa). Não entra no resultado.
@@ -107,10 +110,10 @@ func tipoDeContaBancaria(texto string) (string, error) {
 	switch t := strings.ToUpper(strings.TrimSpace(texto)); t {
 	case "":
 		return ContaCorrente, nil
-	case Caixa, ContaCorrente, Poupanca, OutraConta:
+	case Caixa, ContaCorrente, Poupanca, OutraConta, TipoCartao:
 		return t, nil
 	}
-	return "", dadosInvalidos("Tipo inválido. Use CAIXA, CONTA_CORRENTE, POUPANCA ou OUTRA.")
+	return "", dadosInvalidos("Tipo inválido. Use CAIXA, CONTA_CORRENTE, POUPANCA, OUTRA ou CARTAO_CREDITO.")
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -166,8 +169,11 @@ type pedidoDeContaBancaria struct {
 	Tipo         string         `json:"tipo"`
 	Banco        *string        `json:"banco" validate:"omitempty,max=100" msg:"max:banco deve ter no máximo 100 caracteres"`
 	SaldoInicial valorInformado `json:"saldoInicial"`
-	Ativa        *bool          `json:"ativa"`
-	Versao       *int64         `json:"versao"`
+	// DiaFechamento e DiaVencimento: obrigatórios no cartão de crédito, ignorados nos outros tipos.
+	DiaFechamento *int   `json:"diaFechamento"`
+	DiaVencimento *int   `json:"diaVencimento"`
+	Ativa         *bool  `json:"ativa"`
+	Versao        *int64 `json:"versao"`
 }
 
 func (p pedidoDeContaBancaria) dados(c *ContaBancaria) error {
@@ -179,6 +185,19 @@ func (p pedidoDeContaBancaria) dados(c *ContaBancaria) error {
 		return err
 	}
 	c.Nome, c.Tipo, c.SaldoInicial = espacosUnicos(p.Nome), tipo, p.SaldoInicial.centavos
+	c.DiaFechamento, c.DiaVencimento = 0, 0
+	if tipo == TipoCartao {
+		dia := func(v *int) int {
+			if v == nil || *v < 1 || *v > 31 {
+				return 0
+			}
+			return *v
+		}
+		c.DiaFechamento, c.DiaVencimento = dia(p.DiaFechamento), dia(p.DiaVencimento)
+		if c.DiaFechamento == 0 || c.DiaVencimento == 0 {
+			return dadosInvalidos("No cartão de crédito, informe o dia de fechamento e o dia de vencimento (1 a 31).")
+		}
+	}
 	if tamanho(c.Nome) > 100 {
 		return dadosInvalidos("Nome deve ter no máximo 100 caracteres.")
 	}
@@ -190,25 +209,32 @@ func (p pedidoDeContaBancaria) dados(c *ContaBancaria) error {
 }
 
 type respostaDaContaBancaria struct {
-	ID           string   `json:"id"`
-	Nome         string   `json:"nome"`
-	Tipo         string   `json:"tipo"`
-	Banco        *string  `json:"banco"`
-	SaldoInicial Dinheiro `json:"saldoInicial"`
-	Entradas     Dinheiro `json:"entradas"`
-	Saidas       Dinheiro `json:"saidas"`
-	SaldoAtual   Dinheiro `json:"saldoAtual"`
-	Movimentos   int64    `json:"movimentos"`
-	Ativa        bool     `json:"ativa"`
-	Versao       int64    `json:"versao"`
+	ID            string   `json:"id"`
+	Nome          string   `json:"nome"`
+	Tipo          string   `json:"tipo"`
+	Banco         *string  `json:"banco"`
+	SaldoInicial  Dinheiro `json:"saldoInicial"`
+	Entradas      Dinheiro `json:"entradas"`
+	Saidas        Dinheiro `json:"saidas"`
+	SaldoAtual    Dinheiro `json:"saldoAtual"`
+	Movimentos    int64    `json:"movimentos"`
+	DiaFechamento *int     `json:"diaFechamento"`
+	DiaVencimento *int     `json:"diaVencimento"`
+	Ativa         bool     `json:"ativa"`
+	Versao        int64    `json:"versao"`
 }
 
 func deContaBancaria(c ContaBancaria, s SaldoDaConta) respostaDaContaBancaria {
-	return respostaDaContaBancaria{
+	r := respostaDaContaBancaria{
 		ID: c.ID, Nome: c.Nome, Tipo: c.Tipo, Banco: nulo(c.Banco), SaldoInicial: c.SaldoInicial, Entradas: s.Entradas,
 		Saidas: s.Saidas, SaldoAtual: c.SaldoInicial + s.Entradas - s.Saidas, Movimentos: s.Quantidade, Ativa: c.Ativa,
 		Versao: c.Versao,
 	}
+	if c.Tipo == TipoCartao {
+		f, v := c.DiaFechamento, c.DiaVencimento
+		r.DiaFechamento, r.DiaVencimento = &f, &v
+	}
+	return r
 }
 
 // listarContasBancarias devolve todas (a lista é pequena), com o saldo de cada uma, em ordem de nome. ativas=true
@@ -510,10 +536,10 @@ func (m *Modulo) registrarTransferencia(w http.ResponseWriter, r *http.Request) 
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, err := m.contaParaMovimento(ctx, e, origem); err != nil {
+	if _, err := m.contaParaPagar(ctx, e, origem); err != nil {
 		return err
 	}
-	if _, err := m.contaParaMovimento(ctx, e, destino); err != nil {
+	if _, err := m.contaParaPagar(ctx, e, destino); err != nil {
 		return err
 	}
 	data := p.Data

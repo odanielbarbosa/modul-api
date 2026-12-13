@@ -378,10 +378,11 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, ok, err := m.contaBancaria(ctx, e, conta); err != nil || !ok {
-		if err != nil {
-			return err
-		}
+	banco, ok, err := m.contaBancaria(ctx, e, conta)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		return erroContaBancariaNaoEncontrada(conta)
 	}
 	linhas, err := m.linhasDoExtrato(ctx, e, conta)
@@ -410,7 +411,7 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		var sugestoes []Conta
-		if l.Situacao == LinhaPendente {
+		if l.Situacao == LinhaPendente && banco.Tipo != TipoCartao {
 			sugestoes = sugerir(l, abertas)
 		}
 		linha := deLinha(l, sugestoes)
@@ -480,7 +481,7 @@ func (m *Modulo) conciliarLinha(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID); err != nil {
+	if _, err := m.contaParaPagar(ctx, e, l.ContaBancariaID); err != nil {
 		return err
 	}
 	for tentativa := 1; ; tentativa++ {
@@ -552,8 +553,12 @@ func (m *Modulo) lancarLinha(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID); err != nil {
+	banco, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID)
+	if err != nil {
 		return err
+	}
+	if banco.Tipo == TipoCartao {
+		return m.lancarLinhaDoCartao(w, r, banco, l, p)
 	}
 	tipo := tipoDaLinha(l)
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)

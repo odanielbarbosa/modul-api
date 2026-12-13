@@ -47,7 +47,7 @@ func TestContasBancariasCadastro(t *testing.T) {
 		`"banco":"BB","saldoInicial":"1500.50"}`, nil)
 	id := uuidNoTexto.FindString(rec.Body.String())
 	esperado := `{"id":"` + id + `","nome":"Banco do Brasil","tipo":"CONTA_CORRENTE","banco":"BB",` +
-		`"saldoInicial":1500.50,"entradas":0.00,"saidas":0.00,"saldoAtual":1500.50,"movimentos":0,"ativa":true,"versao":0}`
+		`"saldoInicial":1500.50,"entradas":0.00,"saidas":0.00,"saldoAtual":1500.50,"movimentos":0,"diaFechamento":null,"diaVencimento":null,"ativa":true,"versao":0}`
 	if corpo(rec) != esperado {
 		t.Fatalf("criar:\n%s\n%s", rec.Body.String(), esperado)
 	}

@@ -83,6 +83,17 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 
+**Cartão de crédito (financeiro, `cartoes.go`).** O cartão é um "caixa e banco" do tipo `CARTAO_CREDITO`, com o dia
+de fechamento e o de vencimento. A compra é uma conta de despesa já paga pelo cartão (`cartaoId`, `fatura` = o mês do
+vencimento da fatura em que caiu; parcelada, uma parcela por fatura). A fatura é UMA conta a pagar por cartão e mês,
+com id fixo (UUID v5 do cartão com o mês), criada com a primeira compra e somada a cada compra na mesma transação; as
+compras de uma fatura são lidas pela faixa de datas (dois meses antes do vencimento até ele) filtrando `fatura`.
+**Sem contar duas vezes:** a compra é a despesa (entra nos resumos de centro, categoria e fornecedor, no fluxo de caixa
+e no "por categoria", e tira do saldo do cartão); a fatura (`faturaDe`) fica FORA dos totais de resultado (fluxo de
+caixa e "por categoria" a pulam; não tem centro nem fornecedor) e, paga, só mexe nos saldos: sai do banco e entra no
+cartão, como uma transferência. A fatura e a compra não se editam nem se cancelam pelas Contas
+(`CONTA_DO_CARTAO`); o cartão não paga conta nem entra em transferência (`CARTAO_NAO_PAGA_CONTA`).
+
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e
 filtra usuário, entidade e ação no DynamoDB, sem trazer as alterações (só o detalhe as lê). O módulo `atividade` não

@@ -109,7 +109,7 @@ func (m *Modulo) pagarEmLote(w http.ResponseWriter, r *http.Request) error {
 	e := empresa(r)
 	banco := p.ContaBancariaID.texto()
 	if banco != "" {
-		if _, err := m.contaParaMovimento(r.Context(), e, banco); err != nil {
+		if _, err := m.contaParaPagar(r.Context(), e, banco); err != nil {
 			return err
 		}
 	}

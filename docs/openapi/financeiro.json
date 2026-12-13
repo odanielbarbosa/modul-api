@@ -2296,6 +2296,168 @@
         },
         "tags" : [ "financeiro-extrato-controller" ]
       }
+    },
+    "/financeiro/cartoes/{id}/compras" : {
+      "post" : {
+        "operationId" : "registrarCompraNoCartao",
+        "summary" : "Lança a compra no cartão de crédito: uma conta de despesa já paga pelo cartão por parcela (1 a 12), cada uma na fatura do mês em que cai (a k-ésima, k faturas depois), e soma na conta a pagar da fatura (criada com a primeira compra). Data vazia = hoje. 422 FATURA_PAGA = a fatura do mês já foi paga; 404 CARTAO_NAO_ENCONTRADO.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroCompraNoCartaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "financeiro-cartao-controller" ]
+      }
+    },
+    "/financeiro/cartoes/{id}/compras/{contaId}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelarCompraNoCartao",
+        "summary" : "Cancela a compra inteira (todas as parcelas que estão em fatura não paga; as faturas diminuem). 422 COMPRA_EM_FATURA_PAGA = nada a cancelar.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "contaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroCancelamentoDaCompraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-cartao-controller" ]
+      }
+    },
+    "/financeiro/cartoes/{id}/faturas" : {
+      "get" : {
+        "operationId" : "listarFaturas",
+        "summary" : "Faturas do cartão, de um ano atrás a um ano à frente, da mais nova à mais antiga.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroFaturaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-cartao-controller" ]
+      }
+    },
+    "/financeiro/cartoes/{id}/faturas/{mes}" : {
+      "get" : {
+        "operationId" : "buscarFatura",
+        "summary" : "A fatura do mês (AAAA-MM, o do vencimento) com as compras. A fatura se paga pelo POST /financeiro/contas/{contaId}/pagar, de um caixa ou banco. 404 FATURA_NAO_ENCONTRADA.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "mes",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "example" : "2026-12"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroFaturaComComprasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-cartao-controller" ]
+      }
     }
   },
   "components" : {
@@ -2421,13 +2583,27 @@
           },
           "tipo" : {
             "type" : "string",
-            "description" : "CAIXA, CONTA_CORRENTE (padrão), POUPANCA ou OUTRA.",
+            "description" : "CAIXA, CONTA_CORRENTE (padrão), POUPANCA, OUTRA ou CARTAO_CREDITO.",
             "example" : "CONTA_CORRENTE"
           },
           "versao" : {
             "type" : "integer",
             "format" : "int64",
             "description" : "Versão lida (só na edição)."
+          },
+          "diaFechamento" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 31,
+            "minimum" : 1,
+            "description" : "Dia de fechamento da fatura: obrigatório no cartão de crédito, ignorado nos outros."
+          },
+          "diaVencimento" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 31,
+            "minimum" : 1,
+            "description" : "Dia de vencimento da fatura: obrigatório no cartão de crédito, ignorado nos outros."
           }
         },
         "required" : [ "nome" ]
@@ -2470,14 +2646,24 @@
           },
           "tipo" : {
             "type" : "string",
-            "enum" : [ "CAIXA", "CONTA_CORRENTE", "POUPANCA", "OUTRA" ]
+            "enum" : [ "CAIXA", "CONTA_CORRENTE", "POUPANCA", "OUTRA", "CARTAO_CREDITO" ]
           },
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "diaFechamento" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Só no cartão de crédito."
+          },
+          "diaVencimento" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Só no cartão de crédito."
           }
         },
-        "required" : [ "ativa", "entradas", "id", "movimentos", "nome", "saidas", "saldoAtual", "saldoInicial", "tipo", "versao" ]
+        "required" : [ "ativa", "diaFechamento", "diaVencimento", "entradas", "id", "movimentos", "nome", "saidas", "saldoAtual", "saldoInicial", "tipo", "versao" ]
       },
       "FinanceiroFornecedorOuClienteCommand" : {
         "type" : "object",
@@ -3002,6 +3188,21 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "cartaoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Na compra no cartão de crédito: o cartão (a compra se cancela pela tela do cartão)."
+          },
+          "faturaDoCartaoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Na conta da fatura: o cartão. A fatura não entra nos totais de resultado (as compras já entraram) e só se paga."
+          },
+          "fatura" : {
+            "type" : "string",
+            "example" : "2026-12",
+            "description" : "Na compra e na fatura: o mês da fatura (o do vencimento)."
           }
         }
       },
@@ -3910,6 +4111,160 @@
           }
         },
         "required" : [ "categoria", "centroDeCustoId", "centroDeCustoNome", "fornecedorOuClienteId", "fornecedorOuClienteNome", "id", "texto", "tipo", "versao" ]
+      },
+      "FinanceiroCompraNoCartaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Valor total da compra (rateado nas parcelas, sobra nas primeiras)."
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Data da compra; vazia = hoje."
+          },
+          "categoria" : {
+            "type" : "string"
+          },
+          "parcelas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 12,
+            "minimum" : 1,
+            "description" : "Vazio = 1 (à vista)."
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fornecedorOuClienteId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "etiquetas" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "categoria", "descricao", "valor" ]
+      },
+      "FinanceiroCancelamentoDaCompraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "canceladas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "canceladas" ]
+      },
+      "FinanceiroFaturaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mes" : {
+            "type" : "string",
+            "example" : "2026-12",
+            "description" : "Mês do vencimento."
+          },
+          "fechamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ABERTA", "FECHADA", "PAGA" ]
+          },
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A conta a pagar da fatura."
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dataPagamento" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "contaBancariaId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "contaBancariaId", "contaId", "dataPagamento", "fechamento", "mes", "numero", "situacao", "valor", "vencimento", "versao" ]
+      },
+      "FinanceiroFaturaComComprasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mes" : {
+            "type" : "string",
+            "example" : "2026-12",
+            "description" : "Mês do vencimento."
+          },
+          "fechamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number"
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "ABERTA", "FECHADA", "PAGA" ]
+          },
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A conta a pagar da fatura."
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dataPagamento" : {
+            "type" : [ "string", "null" ],
+            "format" : "date"
+          },
+          "contaBancariaId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "compras" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroContaResponse"
+            }
+          }
+        },
+        "required" : [ "compras", "contaBancariaId", "contaId", "dataPagamento", "fechamento", "mes", "numero", "situacao", "valor", "vencimento", "versao" ]
       }
     },
     "securitySchemes" : {

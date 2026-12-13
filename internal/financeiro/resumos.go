@@ -132,6 +132,12 @@ func (d deltas) somar(l Conta, sinal int64) {
 		}
 		x.campos[campoQuantidade] += sinal
 	}
+	// a fatura paga quita o cartão: o que saiu do banco entra no cartão (como uma transferência; cartoes.go)
+	if pago && l.ehFatura() {
+		x := d.em(skResumoDaContaBancaria(l.FaturaDe))
+		x.campos[campoEntradas] += valor
+		x.campos[campoQuantidade] += sinal
+	}
 }
 
 // pkDasRotinas é a chave global do GSI5: as rotinas acham por ela as empresas com resumos e com avisos ligados.

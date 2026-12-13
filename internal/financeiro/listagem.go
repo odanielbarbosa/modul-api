@@ -493,7 +493,8 @@ func (m *Modulo) doPeriodoComProjecoes(ctx context.Context, e tenant.EmpresaID, 
 	}
 	validos := reais[:0]
 	for _, l := range reais {
-		if l.Situacao != Cancelado {
+		// a fatura do cartão não é despesa: as compras dela já entraram (cartoes.go)
+		if l.Situacao != Cancelado && !l.ehFatura() {
 			validos = append(validos, l)
 		}
 	}

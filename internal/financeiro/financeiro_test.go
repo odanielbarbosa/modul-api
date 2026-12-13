@@ -411,7 +411,8 @@ func TestContaAvulso(t *testing.T) {
 		`"dataVencimento":"2026-12-15","dataPagamento":null,"criadoEm":"2026-12-07T12:00:00Z","recorrente":false,` +
 		`"versao":0,"centroDeCustoId":null,"centroDeCustoNome":null,"fornecedorOuClienteId":null,"fornecedorOuClienteNome":null,` +
 		`"parcelamentoId":null,"parcela":null,"parcelas":null,"quantidadeDeAnexos":0,"contratoId":null,"contaBancariaId":null,` +
-		`"competencia":null,"desconto":0.00,"acrescimo":0.00,"valorLiquido":1234.57,"formaDePagamento":null,"etiquetas":[]}`
+		`"competencia":null,"desconto":0.00,"acrescimo":0.00,"valorLiquido":1234.57,"formaDePagamento":null,"etiquetas":[],` +
+		`"cartaoId":null,"faturaDoCartaoId":null,"fatura":null}`
 	if corpo(rec) != esperado {
 		t.Fatalf("registrar:\n%s\n%s", rec.Body.String(), esperado)
 	}

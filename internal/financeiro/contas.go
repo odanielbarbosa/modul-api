@@ -60,7 +60,11 @@ type Conta struct {
 	// FormaDePagamento é PIX, BOLETO...; vazio = não informada.
 	FormaDePagamento string   `dynamodbav:"formaDePagamento,omitempty"`
 	Etiquetas        []string `dynamodbav:"etiquetas,omitempty"`
-	Versao           int64    `dynamodbav:"versao"`
+	// Cartão de crédito (cartoes.go): CartaoID na compra; FaturaDe na conta da fatura; Fatura ("AAAA-MM") nas duas.
+	CartaoID string `dynamodbav:"cartaoId,omitempty"`
+	FaturaDe string `dynamodbav:"faturaDe,omitempty"`
+	Fatura   string `dynamodbav:"fatura,omitempty"`
+	Versao   int64  `dynamodbav:"versao"`
 
 	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
@@ -348,6 +352,9 @@ type respostaDaConta struct {
 	ValorLiquido            Dinheiro `json:"valorLiquido"`
 	FormaDePagamento        *string  `json:"formaDePagamento"`
 	Etiquetas               []string `json:"etiquetas"`
+	CartaoID                *string  `json:"cartaoId"`
+	FaturaDoCartaoID        *string  `json:"faturaDoCartaoId"`
+	Fatura                  *string  `json:"fatura"`
 }
 
 func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
@@ -360,6 +367,7 @@ func deConta(e tenant.EmpresaID, l Conta) respostaDaConta {
 		ContratoID: nulo(l.ContratoID), ContaBancariaID: nulo(l.ContaBancariaID),
 		Competencia: nulo(l.Competencia), Desconto: l.Desconto, Acrescimo: l.Acrescimo, ValorLiquido: l.liquido(),
 		FormaDePagamento: nulo(l.FormaDePagamento), Etiquetas: append([]string{}, l.Etiquetas...),
+		CartaoID: nulo(l.CartaoID), FaturaDoCartaoID: nulo(l.FaturaDe), Fatura: nulo(l.Fatura),
 	}
 	if l.projetada {
 		r.ID = l.RecorrenteID + "@" + l.DataVencimento
@@ -488,6 +496,9 @@ func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 	e := empresa(r)
 	ctx := r.Context()
 	l, err := m.alterarConta(ctx, e, id, func(atual Conta) (Conta, bool, error) {
+		if atual.CartaoID != "" || atual.ehFatura() {
+			return atual, false, erroDoCartao()
+		}
 		if err := exigirVersao(p.Versao, atual.Versao); err != nil {
 			return atual, false, err
 		}
@@ -562,7 +573,7 @@ func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 	e := empresa(r)
 	conta := p.ContaBancariaID.texto()
 	if conta != "" {
-		if _, err := m.contaParaMovimento(r.Context(), e, conta); err != nil {
+		if _, err := m.contaParaPagar(r.Context(), e, conta); err != nil {
 			return err
 		}
 	}
@@ -597,6 +608,9 @@ func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 }
 
 func cancelar(atual Conta) (Conta, bool, error) {
+	if atual.CartaoID != "" || atual.ehFatura() {
+		return atual, false, erroDoCartao()
+	}
 	switch atual.Situacao {
 	case Pago:
 		return atual, false, regra("CONTA_JA_PAGA", "Não é possível cancelar um lançamento pago.")
