@@ -19,6 +19,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/eventos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/idempotencia"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
@@ -578,9 +579,23 @@ func (m *Modulo) provisionarEmpresa(w http.ResponseWriter, r *http.Request) erro
 		AdminUsuario: admin.Login, AdminEmail: email, SenhaProvisoria: senha, Modulos: nova.Modulos})
 }
 
+// itensParaCriarEmpresa são os itens da empresa nova (CNPJ e domínio únicos, nas posições de posicoes) e, no fim, a
+// mensagem EmpresaCriada na fila, para os outros módulos reagirem (o Financeiro cadastra as categorias comuns).
+func (m *Modulo) itensParaCriarEmpresa(e Empresa, id tenant.EmpresaID) ([]types.TransactWriteItem, posicoesUnicas, error) {
+	itens, posicoes, err := m.empresas.itensParaCriar(e, id)
+	if err != nil {
+		return nil, posicoes, err
+	}
+	aviso, err := m.fila.ItemDaTransacao(eventos.EmpresaCriada, eventos.DadosDaEmpresaCriada{EmpresaID: e.ID})
+	if err != nil {
+		return nil, posicoes, err
+	}
+	return append(itens, aviso), posicoes, nil
+}
+
 // gravarEmpresaNova grava a empresa (CNPJ e domínio únicos), o administrador e as licenças numa transação.
 func (m *Modulo) gravarEmpresaNova(ctx context.Context, e Empresa, id tenant.EmpresaID, admin Usuario, licencas ...types.TransactWriteItem) error {
-	daEmpresa, posicoes, err := m.empresas.itensParaCriar(e, id)
+	daEmpresa, posicoes, err := m.itensParaCriarEmpresa(e, id)
 	if err != nil {
 		return err
 	}

@@ -291,6 +291,9 @@ func TestCadastroDoTesteGratis(t *testing.T) {
 	if len(emails) != 1 {
 		t.Fatalf("e-mails: %d", len(emails))
 	}
+	if criadas := a.empresasCriadas(); len(criadas) != 1 {
+		t.Fatalf("aviso de empresa criada (as categorias do Financeiro): %v", criadas)
+	}
 	m := a.emailCom(emails, "teste grátis")
 	achados := senhaNoEmail.FindAllStringSubmatch(m.CorpoHTML, -1)
 	if m.Para != "carla@gmail.com" || len(achados) != 2 || achados[0][1] != "carla.dias" ||

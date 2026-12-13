@@ -2002,7 +2002,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "identidade-acesso-usuario-controller" ]
+        "tags" : [ "identidade-acesso-usuario-controller" ],
+        "description" : "Quem veio de outra empresa (vínculo) não fica sem nenhum acesso: 422 IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS (para tirar todos, DELETE /usuarios/{id}/vinculo)."
       }
     },
     "/usuarios/{id}/ativar" : {
@@ -2300,7 +2301,7 @@
       "post" : {
         "operationId" : "criarVinculo",
         "summary" : "Dar acesso a esta empresa a uma pessoa de outra empresa da conta",
-        "description" : "Com os acessos pedidos (só os que quem pede tem: 403 IDENTIDADE_ACESSO.ACESSO_NAO_CONCEDIVEL). Não ocupa vaga do plano (a pessoa já conta na empresa de origem). 409 IDENTIDADE_ACESSO.JA_E_MEMBRO; pessoa de outra conta = 404 IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO. Depois, editar acessos, inativar e ativar pelas rotas de /usuarios/{id} valem só nesta empresa.",
+        "description" : "Com os acessos pedidos (só os que quem pede tem: 403 IDENTIDADE_ACESSO.ACESSO_NAO_CONCEDIVEL). Não ocupa vaga do plano (a pessoa já conta na empresa de origem). Pelo menos um acesso: sem nenhum, 422 IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS. 409 IDENTIDADE_ACESSO.JA_E_MEMBRO; pessoa de outra conta = 404 IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO. Depois, editar acessos, inativar e ativar pelas rotas de /usuarios/{id} valem só nesta empresa.",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2434,6 +2435,62 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
+      }
+    },
+    "/empresas/{empresaId}/empresas-extras/{id}/revogar" : {
+      "post" : {
+        "operationId" : "revogarEmpresaExtra",
+        "summary" : "Revogar uma liberação de empresa extra (operador)",
+        "description" : "Deixa de contar no limite na hora; a liberação fica no histórico (revogada, revogadaEm, motivoDaRevogacao) e entra na trilha de auditoria da titular (entidade empresa_extra). As empresas que a conta já tem continuam: só não dá para criar outra além do limite novo. Corpo opcional. 404 CONTRATO_LICENCA.EMPRESA_EXTRA_NAO_ENCONTRADA, 422 CONTRATO_LICENCA.EMPRESA_EXTRA_INVALIDA (já revogada). LICENCAS_EDITAR, só o operador.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratoLicencaRevogarEmpresaExtraCommand"
+              }
+            }
+          },
+          "required" : false
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaEmpresaExtraResponse"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
@@ -4456,7 +4513,7 @@
       },
       "ContratoLicencaEmpresaExtraResponse" : {
         "type" : "object",
-        "required" : [ "id", "quantidade", "validoAte", "cortesia", "criadoEm", "vencida" ],
+        "required" : [ "id", "quantidade", "validoAte", "cortesia", "criadoEm", "vencida", "revogada" ],
         "properties" : {
           "id" : {
             "type" : "string",
@@ -4487,6 +4544,19 @@
           "vencida" : {
             "type" : "boolean",
             "description" : "Passou da validade: não conta mais no limite"
+          },
+          "revogada" : {
+            "type" : "boolean",
+            "description" : "O operador revogou: não conta mais no limite (fica no histórico)"
+          },
+          "revogadaEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando foi revogada; nulo = não revogada"
+          },
+          "motivoDaRevogacao" : {
+            "type" : "string",
+            "description" : "O motivo dado pelo operador ao revogar; nulo = sem motivo"
           }
         }
       },
@@ -4527,6 +4597,17 @@
             "items" : {
               "$ref" : "#/components/schemas/ContratoLicencaEmpresaExtraResponse"
             }
+          }
+        }
+      },
+      "ContratoLicencaRevogarEmpresaExtraCommand" : {
+        "type" : "object",
+        "properties" : {
+          "motivo" : {
+            "type" : "string",
+            "maxLength" : 300,
+            "minLength" : 0,
+            "description" : "Opcional: por que a liberação foi revogada"
           }
         }
       }

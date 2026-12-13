@@ -2,6 +2,7 @@ package licencas
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -54,10 +55,36 @@ func TestEmpresasExtras(t *testing.T) {
 		t.Fatalf("consulta: %s", b)
 	}
 
+	// revogar: deixa de contar na hora, fica no histórico e vai para a trilha
+	var liberada struct{ ID string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &liberada); err != nil {
+		t.Fatal(err)
+	}
+	revogar := caminho + "/" + liberada.ID + "/revogar"
+	a.erro(a.chamar("POST", revogar, a.membroA, `{}`), 403, "COMUM.ACESSO_NEGADO")
+	a.erro(a.chamar("POST", caminho+"/"+uuid.NewString()+"/revogar", a.operador, `{}`), 404,
+		"CONTRATO_LICENCA.EMPRESA_EXTRA_NAO_ENCONTRADA")
+	antes = len(a.trilha.registros)
+	rec = a.chamar("POST", revogar, a.operador, `{"motivo":" lançada por engano "}`)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"revogada":true`) ||
+		!strings.Contains(rec.Body.String(), `"motivoDaRevogacao":"lançada por engano"`) {
+		t.Fatalf("revogar: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(a.trilha.registros) != antes+1 || a.trilha.registros[antes].Entidade != "empresa_extra" {
+		t.Fatalf("trilha da revogação: %+v", a.trilha.registros[antes:])
+	}
+	if l, _ := a.m.LimiteDeEmpresas(ctx, e); l.Extras != 2 || l.Total() != 4 {
+		t.Fatalf("limite depois de revogar: %+v", l)
+	}
+	a.erro(a.chamar("POST", revogar, a.operador, `{}`), 422, "CONTRATO_LICENCA.EMPRESA_EXTRA_INVALIDA")
+	if b := a.chamar("GET", caminho, a.operador, "").Body.String(); !strings.Contains(b, `"extras":2,"limite":4`) {
+		t.Fatalf("consulta depois de revogar: %s", b)
+	}
+
 	// a de cortesia vence no fim do mês: deixa de contar
 	a.relogio.Avancar(30 * 24 * time.Hour)
 	a.operador = a.token(uuid.Nil, "LICENCAS_VISUALIZAR", "LICENCAS_EDITAR")
-	if l, _ := a.m.LimiteDeEmpresas(ctx, e); l.Extras != 1 {
+	if l, _ := a.m.LimiteDeEmpresas(ctx, e); l.Extras != 0 {
 		t.Fatalf("depois da validade: %+v", l)
 	}
 	if b := a.chamar("GET", caminho, a.operador, "").Body.String(); !strings.Contains(b, `"vencida":true`) {

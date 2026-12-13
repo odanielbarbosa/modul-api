@@ -16,6 +16,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/email"
+	"github.com/odanielbarbosa/modul-api/internal/comum/eventos"
+	"github.com/odanielbarbosa/modul-api/internal/comum/fila"
 )
 
 const (
@@ -44,6 +46,17 @@ var (
 func (a *ambiente) prepararEmails() {
 	a.caixa = &caixaDeEmails{}
 	email.Registrar(a.fila, a.caixa)
+	a.criadas = &empresasAvisadas{}
+	a.fila.Tratar(eventos.EmpresaCriada, func(_ context.Context, m fila.Mensagem) error {
+		var d eventos.DadosDaEmpresaCriada
+		if err := json.Unmarshal(m.Dados, &d); err != nil {
+			return err
+		}
+		a.criadas.mu.Lock()
+		defer a.criadas.mu.Unlock()
+		a.criadas.ids = append(a.criadas.ids, d.EmpresaID)
+		return nil
+	})
 	geraChaveDoGoogle.Do(func() { chaveDoGoogle, _ = rsa.GenerateKey(rand.Reader, 2048) })
 	a.m.google.clientID = clientIDDoGoogle
 	a.m.google.buscar = func(context.Context) ([]byte, time.Duration, error) {
@@ -51,6 +64,23 @@ func (a *ambiente) prepararEmails() {
 		e := base64.RawURLEncoding.EncodeToString(big.NewInt(int64(chaveDoGoogle.E)).Bytes())
 		return []byte(`{"keys":[{"kid":"k1","kty":"RSA","alg":"RS256","n":"` + n + `","e":"` + e + `"}]}`), time.Hour, nil
 	}
+}
+
+// empresasAvisadas guarda as empresas da mensagem EmpresaCriada (o Financeiro cadastra as categorias por ela).
+type empresasAvisadas struct {
+	mu  sync.Mutex
+	ids []string
+}
+
+// empresasCriadas processa a fila e devolve (e esvazia) as empresas avisadas pela mensagem EmpresaCriada.
+func (a *ambiente) empresasCriadas() []string {
+	a.t.Helper()
+	a.emails()
+	a.criadas.mu.Lock()
+	defer a.criadas.mu.Unlock()
+	ids := a.criadas.ids
+	a.criadas.ids = nil
+	return ids
 }
 
 // emails processa a fila e devolve (e esvazia) o que chegou.

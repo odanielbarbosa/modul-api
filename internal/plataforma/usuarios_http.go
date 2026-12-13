@@ -356,6 +356,9 @@ func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if len(acessos) == 0 && u.DeOutraEmpresa() {
+		return errVinculoSemAcessosNaEdicao
+	}
 	depois := u
 	depois.Nome, depois.Acessos = strings.TrimSpace(pedido.Nome), acessos
 	if pedido.Usuario != nil {

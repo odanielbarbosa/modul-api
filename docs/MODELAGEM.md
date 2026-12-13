@@ -79,7 +79,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`) | — (o funil e os ganhos e perdas somam na leitura da partição) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
-| `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia) | — (o limite de empresas soma as extras vigentes na leitura) |
+| `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia; revogada pelo operador = `revogadaEm`, fica no histórico e para de contar) | — (o limite de empresas soma as extras vigentes na leitura) |
 | `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
 | `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
@@ -91,7 +91,7 @@ cada empresa continuam na partição dela e a empresa vem sempre do token (`POST
 pessoa tem a empresa de ORIGEM no próprio cadastro e, em cada outra empresa da conta, um item `MEMBRO#<usuário>` na
 partição dela (o que não existe = o caso de antes do multiempresa: nada a migrar). O plano e as licenças da
 secundária são os da titular (licencas resolve a titular pela porta da plataforma); o limite de empresas é o do plano
-(`limiteDeEmpresas`, nulo = 1) mais as empresas extras vigentes (`EMPRESA_EXTRA#`, na titular); o de usuários conta
+(`limiteDeEmpresas`, nulo = 1) mais as empresas extras vigentes e não revogadas (`EMPRESA_EXTRA#`, na titular); o de usuários conta
 as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga).
 
 **Quem me deve (financeiro, `devedores.go`).** Lê só o índice das contas em aberto (GSI3, `PENDENTE`, por

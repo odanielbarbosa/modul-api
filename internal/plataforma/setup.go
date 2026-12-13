@@ -137,7 +137,7 @@ func (m *Modulo) gravarSetup(r *http.Request, empresa Empresa, id tenant.Empresa
 	itens := []types.TransactWriteItem{{Put: &types.Put{
 		TableName: aws.String(m.tabela), Item: marca, ConditionExpression: aws.String("attribute_not_exists(PK)"),
 	}}}
-	daEmpresa, posicoes, err := m.empresas.itensParaCriar(empresa, id)
+	daEmpresa, posicoes, err := m.itensParaCriarEmpresa(empresa, id)
 	if err != nil {
 		return err
 	}

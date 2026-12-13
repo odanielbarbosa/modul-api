@@ -354,7 +354,7 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 		return Usuario{}, err
 	}
 	extras = append(append(extras, boasVindas), licencas...)
-	daEmpresa, posicoes, err := m.empresas.itensParaCriar(empresa, id)
+	daEmpresa, posicoes, err := m.itensParaCriarEmpresa(empresa, id)
 	if err != nil {
 		return Usuario{}, err
 	}
