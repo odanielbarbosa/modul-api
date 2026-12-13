@@ -25,6 +25,7 @@ import (
 // (HTML simples) e, se pedido, um CSV de cada um anexo. "Enviar agora" manda para a própria pessoa, para testar.
 // O mês dos relatórios do mês é o corrente; no dia 1, o que acabou de fechar.
 
+// Os modelos de relatório (o que a pessoa escolhe receber) e a frequência semanal.
 const (
 	RelResumoDoMes          = "RESUMO_DO_MES"
 	RelContasAPagarSemana   = "CONTAS_A_PAGAR_DA_SEMANA"
@@ -42,15 +43,8 @@ const (
 )
 
 var (
-	modelosDeRelatorio   = []string{RelResumoDoMes, RelContasAPagarSemana, RelContasAReceberSemana, RelDREDoMes, RelQuemMeDeve}
-	titulosDosRelatorios = map[string]string{
-		RelResumoDoMes:          "Resumo do mês",
-		RelContasAPagarSemana:   "Contas a pagar da semana",
-		RelContasAReceberSemana: "Contas a receber da semana",
-		RelDREDoMes:             "DRE do mês",
-		RelQuemMeDeve:           "Quem me deve",
-	}
-	padraoDoEmail = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+	modelosDeRelatorio = []string{RelResumoDoMes, RelContasAPagarSemana, RelContasAReceberSemana, RelDREDoMes, RelQuemMeDeve}
+	padraoDoEmail      = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 )
 
 // Relatorios é a escolha de uma pessoa (item RELATORIOS#<usuário>).

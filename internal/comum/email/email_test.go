@@ -44,7 +44,7 @@ func TestMontarComAnexo(t *testing.T) {
 	if !ok {
 		t.Fatalf("sem multipart: %s", cabecalho)
 	}
-	fronteira = fronteira[:strings.Index(fronteira, `"`)]
+	fronteira, _, _ = strings.Cut(fronteira, `"`)
 	partes := strings.Split(resto, "--"+fronteira)
 	// "", html, anexo, "--\r\n"
 	if len(partes) != 4 || !strings.HasPrefix(partes[3], "--") {
