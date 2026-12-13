@@ -99,6 +99,9 @@ type DadosDaEmpresa struct {
 	Telefone string
 	// Endereco numa linha (vazio = sem endereço).
 	Endereco string
+	// LogoAtualizadoEm: quando o logo da empresa mudou (nil = sem logo). O front busca a imagem em
+	// GET /minha-empresa/logo?v=<isto>.
+	LogoAtualizadoEm *time.Time
 }
 
 // Empresas dá os dados da empresa (dono: módulo plataforma).
