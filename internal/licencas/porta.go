@@ -198,18 +198,31 @@ func (m *Modulo) PedidosDaLiaPorMes(ctx context.Context, e tenant.EmpresaID) (*i
 	return plano.PedidosDaLiaPorMes, nil
 }
 
-// LimiteDeEmpresas devolve quantas empresas a conta pode ter pelo plano da titular: sem plano (ou plano vencido) e
-// nos planos de antes do multiempresa, 1.
-func (m *Modulo) LimiteDeEmpresas(ctx context.Context, e tenant.EmpresaID) (int, error) {
-	c, err := m.contratacaoQueVale(ctx, e)
+// LimiteDeEmpresas devolve quantas empresas a conta pode ter: as do plano da titular (sem plano, plano vencido ou
+// plano de antes do multiempresa: 1) mais as empresas extras vigentes liberadas para a titular.
+func (m *Modulo) LimiteDeEmpresas(ctx context.Context, e tenant.EmpresaID) (api.LimiteDeEmpresas, error) {
+	titular, err := m.titularDe(ctx, e)
 	if err != nil {
-		return 0, err
+		return api.LimiteDeEmpresas{}, err
+	}
+	limite := api.LimiteDeEmpresas{DoPlano: 1}
+	c, _, err := m.s.lerContratacao(ctx, titular, false)
+	if err != nil {
+		return limite, err
 	}
 	plano, ok, err := m.planoDa(ctx, c)
-	if err != nil || !ok {
-		return 1, err
+	if err != nil {
+		return limite, err
 	}
-	return plano.empresas(), nil
+	if ok {
+		limite.DoPlano = plano.empresas()
+	}
+	extras, err := m.s.empresasExtras(ctx, titular)
+	if err != nil {
+		return limite, err
+	}
+	limite.Extras = extrasVigentes(extras, m.hoje())
+	return limite, nil
 }
 
 // planoDa é o plano da empresa, se houver e estiver no prazo (o pago vence; o sem prazo não).

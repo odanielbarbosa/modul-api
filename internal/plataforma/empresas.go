@@ -51,8 +51,6 @@ type Empresa struct {
 	TitularID string `dynamodbav:"titularId,omitempty"`
 	// Secundarias: as outras empresas da conta (só na titular). Poucas (o limite do plano): ficam no item.
 	Secundarias []string `dynamodbav:"secundarias,stringset,omitempty"`
-	// EmpresasExtras: empresas além das do plano que o operador liberou para a conta (só na titular).
-	EmpresasExtras int `dynamodbav:"empresasExtras,omitempty"`
 }
 
 // empresas guarda as empresas na tabela plataforma:

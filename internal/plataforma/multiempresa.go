@@ -14,6 +14,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
 
 // Multiempresa (a conta do cliente com 1, 2 ou 3 empresas, como no Bom Controle).
@@ -21,7 +22,8 @@ import (
 // Conta: a empresa que assina o plano é a TITULAR (TitularID vazio: titular de si mesma, o caso de toda empresa de
 // antes do multiempresa). As outras empresas da conta são SECUNDÁRIAS: apontam para a titular (TitularID), herdam o
 // plano e os módulos dela (o módulo de licenças resolve a titular) e não têm assinatura própria. A titular guarda a
-// lista das secundárias (poucas: o limite do plano) e as EmpresasExtras que o operador liberou.
+// lista das secundárias (poucas: o limite). O limite de empresas é o do plano da titular mais as empresas extras
+// licenciadas (módulo licencas, como os pacotes extras da Lia).
 //
 // Pessoa em várias empresas: o cadastro (USUARIO#<id>) continua com a empresa de ORIGEM (EmpresaID, onde a pessoa
 // foi criada) e os acessos de lá. Em cada outra empresa da conta, um item de vínculo na partição dela:
@@ -410,24 +412,37 @@ func (m *Modulo) Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.
 	return empresa, nil
 }
 
-// limiteDeEmpresas é quantas empresas a conta pode ter: as do plano da titular mais as extras liberadas pelo
-// operador. nil = sem limite (sem o módulo de licenças, nos testes da plataforma).
-func (m *Modulo) limiteDeEmpresas(ctx context.Context, titular Empresa) (*int, error) {
+// limiteDeEmpresas é quantas empresas a conta pode ter: as do plano da titular mais as empresas extras vigentes
+// (licenças que o operador libera, como os pacotes extras da Lia). nil = sem limite (sem o módulo de licenças, nos
+// testes da plataforma).
+func (m *Modulo) limiteDeEmpresas(ctx context.Context, titular Empresa) (*licencasapi.LimiteDeEmpresas, error) {
 	if m.licencas == nil {
 		return nil, nil
 	}
-	doPlano, err := m.licencas.LimiteDeEmpresas(ctx, idDaEmpresa(titular.ID))
+	limite, err := m.licencas.LimiteDeEmpresas(ctx, idDaEmpresa(titular.ID))
 	if err != nil {
 		return nil, err
 	}
-	total := doPlano + titular.EmpresasExtras
-	return &total, nil
+	return &limite, nil
 }
 
-func errLimiteDeEmpresas(limite int) error {
-	texto := "Seu plano permite 1 empresa. Fale com a gente para liberar mais."
-	if limite != 1 {
-		texto = "Seu plano permite " + strconv.Itoa(limite) + " empresas. Fale com a gente para liberar mais."
+// errLimiteDeEmpresas: 422 EMPRESA.LIMITE_DE_EMPRESAS, no tom do saldo esgotado da Lia (o que acabou e como ter mais).
+func errLimiteDeEmpresas(limite licencasapi.LimiteDeEmpresas) error {
+	quantas := func(n int) string {
+		if n == 1 {
+			return "1 empresa"
+		}
+		return strconv.Itoa(n) + " empresas"
 	}
-	return erros.Novo(erros.RegraDeNegocio, "EMPRESA.LIMITE_DE_EMPRESAS", texto)
+	texto := "Seu plano permite " + quantas(limite.Total())
+	if limite.Extras > 0 {
+		texto = "Sua conta permite " + quantas(limite.Total()) + " (" + strconv.Itoa(limite.DoPlano) + " do plano e " +
+			strconv.Itoa(limite.Extras) + " extra"
+		if limite.Extras > 1 {
+			texto += "s"
+		}
+		texto += ")"
+	}
+	return erros.Novo(erros.RegraDeNegocio, "EMPRESA.LIMITE_DE_EMPRESAS",
+		texto+". Para adicionar outra, contrate uma empresa extra: fale com a gente.")
 }

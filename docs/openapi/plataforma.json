@@ -2157,7 +2157,7 @@
       "post" : {
         "operationId" : "criarEmpresaDaConta",
         "summary" : "Adicionar empresa à conta",
-        "description" : "Só quem administra a titular da conta (403 EMPRESA.CRIAR_EMPRESA_ACESSO_NEGADO). A empresa nova herda o plano e os módulos da titular e quem criou vira administrador dela. Acima do limite (do plano mais as extras): 422 EMPRESA.LIMITE_DE_EMPRESAS. CNPJ opcional (422 EMPRESA.CNPJ_INVALIDO, EMPRESA.CNPJ_JA_CADASTRADO). Para usar a empresa nova, POST /auth/trocar-empresa.",
+        "description" : "Só quem administra a titular da conta (403 EMPRESA.CRIAR_EMPRESA_ACESSO_NEGADO). A empresa nova herda o plano e os módulos da titular e quem criou vira administrador dela. Acima do limite (do plano mais as empresas extras licenciadas): 422 EMPRESA.LIMITE_DE_EMPRESAS, com a frase pronta no detail (\"Seu plano permite N empresas. Para adicionar outra, contrate uma empresa extra: fale com a gente.\"). CNPJ opcional (422 EMPRESA.CNPJ_INVALIDO, EMPRESA.CNPJ_JA_CADASTRADO). Para usar a empresa nova, POST /auth/trocar-empresa.",
         "parameters" : [ {
           "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
           "in" : "header",
@@ -2364,15 +2364,51 @@
         "tags" : [ "identidade-acesso-usuario-controller" ]
       }
     },
-    "/empresas/{id}/empresas-extras" : {
-      "put" : {
-        "operationId" : "alterarEmpresasExtras",
-        "summary" : "Empresas além das do plano liberadas para a conta (operador)",
-        "description" : "Só o operador da plataforma (EMPRESAS_EDITAR), só na titular (422 EMPRESA.NAO_E_TITULAR). Sem cobrança por enquanto.",
+    "/empresas/{empresaId}/empresas-extras" : {
+      "get" : {
+        "operationId" : "consultarEmpresasExtras",
+        "summary" : "Limite de empresas da conta e as empresas extras liberadas (operador)",
+        "description" : "Como o saldo e os pacotes extras da Lia: as empresas do plano da titular, as extras vigentes e o limite (do plano + extras), com as liberações da mais nova à mais antiga. A empresa pode ser a titular ou uma secundária (vale a conta). LICENCAS_VISUALIZAR, só o operador.",
         "parameters" : [ {
           "in" : "path",
-          "name" : "id",
+          "name" : "empresaId",
           "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratoLicencaEmpresasExtrasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
+      },
+      "post" : {
+        "operationId" : "liberarEmpresasExtras",
+        "summary" : "Liberar empresas extras para a conta (operador)",
+        "description" : "Como o pacote extra da Lia: quantidade (1 a 99), validade (sem ela, 12 meses), valor combinado ou cortesia e observação. Fica na titular da conta da empresa e entra na trilha de auditoria dela (entidade empresa_extra). Sem cobrança automática. 422 CONTRATO_LICENCA.EMPRESA_EXTRA_INVALIDA, 422 CONTRATO_LICENCA.EMPRESA_INATIVA. LICENCAS_EDITAR, só o operador.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
           "schema" : {
             "type" : "string",
             "format" : "uuid"
@@ -2382,25 +2418,25 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/EmpresaEmpresasExtrasCommand"
+                "$ref" : "#/components/schemas/ContratoLicencaLiberarEmpresasExtrasCommand"
               }
             }
           },
           "required" : true
         },
         "responses" : {
-          "200" : {
+          "201" : {
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/EmpresaResponse"
+                  "$ref" : "#/components/schemas/ContratoLicencaEmpresaExtraResponse"
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Created"
           }
         },
-        "tags" : [ "empresa-controller" ]
+        "tags" : [ "contrato-licenca-plano-da-empresa-controller" ]
       }
     }
   },
@@ -2917,6 +2953,11 @@
             "minimum" : 1,
             "maximum" : 99,
             "description" : "Empresas no plano (1 a 99); nulo = mantém (na criação, 1)"
+          },
+          "precoDaEmpresaExtra" : {
+            "type" : "number",
+            "minimum" : 0,
+            "description" : "Preço mensal da empresa extra; nulo = mantém (na criação, não vende); zero = não vende."
           }
         },
         "required" : [ "codigo", "modulos", "nome" ]
@@ -3010,6 +3051,11 @@
             "minimum" : 1,
             "maximum" : 99,
             "description" : "Empresas no plano (1 a 99); nulo = mantém (na criação, 1)"
+          },
+          "precoDaEmpresaExtra" : {
+            "type" : "number",
+            "minimum" : 0,
+            "description" : "Preço mensal da empresa extra; nulo = mantém (na criação, não vende); zero = não vende."
           }
         },
         "required" : [ "ativo", "modulos", "nome" ]
@@ -3125,6 +3171,10 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Quantas empresas a conta do plano pode ter (1 nos planos de antes do multiempresa)"
+          },
+          "precoDaEmpresaExtra" : {
+            "type" : "number",
+            "description" : "Preço mensal de cada empresa além das do plano (como o pacote extra da Lia); nulo = o plano não vende empresa extra."
           }
         }
       },
@@ -3352,11 +3402,6 @@
               "format" : "uuid"
             },
             "description" : "As outras empresas da conta (só na titular)"
-          },
-          "empresasExtras" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Empresas além das do plano liberadas pelo operador (só na titular)"
           }
         }
       },
@@ -4213,6 +4258,10 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "Quantas empresas a conta pode ter"
+          },
+          "precoDaEmpresaExtra" : {
+            "type" : "number",
+            "description" : "Preço mensal de cada empresa além das do plano (como o pacote extra da Lia); nulo = o plano não vende empresa extra."
           }
         },
         "required" : [ "destaque", "modulos", "nome", "precoMensal", "itens" ]
@@ -4287,7 +4336,7 @@
           "limiteDeEmpresas" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "As do plano da titular mais as extras; null = sem limite"
+            "description" : "As do plano da titular mais as empresas extras licenciadas; null = sem limite"
           },
           "empresasNaConta" : {
             "type" : "integer",
@@ -4296,6 +4345,16 @@
           "limiteAtingido" : {
             "type" : "boolean",
             "description" : "Criar outra empresa dá 422 EMPRESA.LIMITE_DE_EMPRESAS"
+          },
+          "empresasDoPlano" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Empresas do plano da titular; null = sem limite"
+          },
+          "empresasExtras" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Empresas extras vigentes liberadas para a conta; null = sem limite"
           }
         }
       },
@@ -4365,19 +4424,109 @@
           }
         }
       },
-      "EmpresaEmpresasExtrasCommand" : {
+      "ContratoLicencaLiberarEmpresasExtrasCommand" : {
         "type" : "object",
-        "required" : [ "empresasExtras" ],
+        "required" : [ "quantidade" ],
         "properties" : {
-          "empresasExtras" : {
+          "quantidade" : {
             "type" : "integer",
             "format" : "int32",
-            "minimum" : 0,
+            "minimum" : 1,
             "maximum" : 99
           },
-          "versao" : {
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Inclusive; vazio = 12 meses a partir de hoje"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Valor combinado em reais; nulo = sem valor",
+            "minimum" : 0
+          },
+          "cortesia" : {
+            "type" : "boolean",
+            "description" : "Cortesia não guarda valor"
+          },
+          "observacao" : {
+            "type" : "string",
+            "maxLength" : 300
+          }
+        }
+      },
+      "ContratoLicencaEmpresaExtraResponse" : {
+        "type" : "object",
+        "required" : [ "id", "quantidade", "validoAte", "cortesia", "criadoEm", "vencida" ],
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidade" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int32"
+          },
+          "validoAte" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Nulo = cortesia ou sem valor"
+          },
+          "cortesia" : {
+            "type" : "boolean"
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "vencida" : {
+            "type" : "boolean",
+            "description" : "Passou da validade: não conta mais no limite"
+          }
+        }
+      },
+      "ContratoLicencaEmpresasExtrasResponse" : {
+        "type" : "object",
+        "required" : [ "empresaId", "titularId", "doPlano", "extras", "limite", "liberacoes" ],
+        "properties" : {
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "titularId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A titular da conta, onde as extras ficam"
+          },
+          "doPlano" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Empresas do plano da titular (sem plano: 1)"
+          },
+          "extras" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Empresas extras vigentes"
+          },
+          "limite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "doPlano + extras"
+          },
+          "precoDaEmpresaExtra" : {
+            "type" : "number",
+            "description" : "Preço de referência no plano da titular; nulo = não vende"
+          },
+          "liberacoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratoLicencaEmpresaExtraResponse"
+            }
           }
         }
       }

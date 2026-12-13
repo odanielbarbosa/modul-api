@@ -73,17 +73,26 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 
 | Tabela | Dentro do item | Itens na partição da empresa | Resumos |
 |---|---|---|---|
-| `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
+| `plataforma` | usuário: acessos (os da empresa de origem), `outrasEmpresas` (conjunto) e `ultimaEmpresaId`; empresa: dados, módulos, `titularId` (vazio = titular) e, na titular, `secundarias` (conjunto) | usuários (GSI1), vínculos da pessoa com outra empresa da conta (`MEMBRO#<usuário>`: acessos e situação ali, cópia do nome/login/e-mail, no GSI1 da lista de usuários), vagas da conta (na titular), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências, linhas do extrato (`EXTRATO#<banco>#<id>`), regras do extrato por palavra (`REGRAEXTRATO#<id>`, até 200; o casamento com as linhas é feito na leitura) | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
 | `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material | materiais, locais (com a marca do nome), movimentos, marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`) | — (o funil e os ganhos e perdas somam na leitura da partição) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
+| `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia) | — (o limite de empresas soma as extras vigentes na leitura) |
 | `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
 | `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 | `comunicacao` | as novidades que o usuário já viu (um conjunto de ids por usuário, `NOVIDADES_VISTAS#<usuário>`, `ADD`) | sugestões de melhoria (`SUGESTAO#<id>`, com a cópia do nome da empresa e da pessoa; GSI1 global `SUGESTOES` / `<criadoEm>#<id>` para a lista do operador, que filtra situação e módulo na leitura) | — (novidades são globais: `NOVIDADE#<id>`, GSI1 `NOVIDADES` / `<publicadaEm>#<id>`) |
+
+**Multiempresa (plataforma e licencas).** Uma conta = a empresa titular e as secundárias (`titularId`). Os dados de
+cada empresa continuam na partição dela e a empresa vem sempre do token (`POST /auth/trocar-empresa` emite outro). A
+pessoa tem a empresa de ORIGEM no próprio cadastro e, em cada outra empresa da conta, um item `MEMBRO#<usuário>` na
+partição dela (o que não existe = o caso de antes do multiempresa: nada a migrar). O plano e as licenças da
+secundária são os da titular (licencas resolve a titular pela porta da plataforma); o limite de empresas é o do plano
+(`limiteDeEmpresas`, nulo = 1) mais as empresas extras vigentes (`EMPRESA_EXTRA#`, na titular); o de usuários conta
+as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga).
 
 **Quem me deve (financeiro, `devedores.go`).** Lê só o índice das contas em aberto (GSI3, `PENDENTE`, por
 vencimento), fica com as receitas vencidas antes de hoje e agrupa por cliente na memória; o nome, o telefone e o e-mail

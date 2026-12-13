@@ -17,6 +17,7 @@ import (
 type licencasFalsas struct {
 	limites    map[string]int
 	empresas   map[string]int
+	extras     map[string]int
 	liberados  map[string][]string
 	desligados map[string]bool
 }
@@ -49,11 +50,12 @@ func (l licencasFalsas) LimiteDeUsuarios(_ context.Context, e tenant.EmpresaID) 
 	return nil, nil
 }
 
-func (l licencasFalsas) LimiteDeEmpresas(_ context.Context, e tenant.EmpresaID) (int, error) {
+func (l licencasFalsas) LimiteDeEmpresas(_ context.Context, e tenant.EmpresaID) (licencasapi.LimiteDeEmpresas, error) {
+	limite := licencasapi.LimiteDeEmpresas{DoPlano: 1, Extras: l.extras[e.String()]}
 	if n, ok := l.empresas[e.String()]; ok {
-		return n, nil
+		limite.DoPlano = n
 	}
-	return 1, nil
+	return limite, nil
 }
 
 const mensagemDoLimite = "O plano da empresa permite até 3 usuário(s) ativo(s). Inative alguém ou fale com o suporte para mudar de plano."

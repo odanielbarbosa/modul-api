@@ -89,10 +89,9 @@ type respostaDaEmpresa struct {
 	Versao       int64     `json:"versao"`
 	// LogoAtualizadoEm: quando o logo mudou (null = sem logo); o front põe na URL do logo (?v=) para furar o cache.
 	LogoAtualizadoEm *time.Time `json:"logoAtualizadoEm"`
-	// TitularID: a titular da conta (null = esta é a titular). Secundarias e EmpresasExtras só na titular.
-	TitularID      *string  `json:"titularId"`
-	Secundarias    []string `json:"secundarias"`
-	EmpresasExtras int      `json:"empresasExtras"`
+	// TitularID: a titular da conta (null = esta é a titular). Secundarias só na titular.
+	TitularID   *string  `json:"titularId"`
+	Secundarias []string `json:"secundarias"`
 }
 
 func daEmpresa(e Empresa) respostaDaEmpresa {
@@ -116,7 +115,6 @@ func daEmpresa(e Empresa) respostaDaEmpresa {
 	if r.Secundarias == nil {
 		r.Secundarias = []string{}
 	}
-	r.EmpresasExtras = e.EmpresasExtras
 	return r
 }
 

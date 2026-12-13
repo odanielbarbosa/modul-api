@@ -31,7 +31,6 @@ func (m *Modulo) rotasDeMultiempresa(rt *web.Roteador) {
 	rt.Handle("GET /usuarios/da-conta", editar(web.Handler(m.pessoasDaConta)))
 	rt.Handle("POST /usuarios/{id}/vinculo", editar(web.Handler(m.criarVinculo)))
 	rt.Handle("DELETE /usuarios/{id}/vinculo", editar(web.Handler(m.excluirVinculo)))
-	rt.Handle("PUT /empresas/{id}/empresas-extras", auth.ExigirAcesso(acessoEmpresasEditar)(web.Handler(m.alterarEmpresasExtras)))
 }
 
 // Papéis da pessoa numa empresa, no seletor: quem tem MINHA_EMPRESA_EDITAR administra.
@@ -45,8 +44,6 @@ var (
 		"Você não tem acesso a esta empresa.")
 	errCriarEmpresaNegado = erros.Novo(erros.AcessoNegado, "EMPRESA.CRIAR_EMPRESA_ACESSO_NEGADO",
 		"Só quem administra a empresa titular da conta pode adicionar empresas.")
-	errNaoETitular = erros.Novo(erros.RegraDeNegocio, "EMPRESA.NAO_E_TITULAR",
-		"As empresas extras ficam na empresa titular da conta.")
 	errJaEMembro = erros.Novo(erros.Conflito, "IDENTIDADE_ACESSO.JA_E_MEMBRO",
 		"Esta pessoa já tem acesso a esta empresa.")
 	errVinculoDeOrigem = errDadosInvalidos("VINCULO_DE_ORIGEM",
@@ -81,8 +78,11 @@ type respostaDeMinhasEmpresas struct {
 	Empresas []minhaEmpresa `json:"empresas"`
 	// PodeCriar: a pessoa administra a titular da conta (o "Adicionar empresa" aparece para ela).
 	PodeCriar bool `json:"podeCriar"`
-	// LimiteDeEmpresas: as do plano da titular mais as extras; null = sem limite.
+	// LimiteDeEmpresas: as do plano da titular mais as empresas extras licenciadas; null = sem limite.
 	LimiteDeEmpresas *int `json:"limiteDeEmpresas"`
+	// EmpresasDoPlano e EmpresasExtras: de onde vem o limite (null = sem limite).
+	EmpresasDoPlano *int `json:"empresasDoPlano"`
+	EmpresasExtras  *int `json:"empresasExtras"`
 	// EmpresasNaConta: quantas empresas a conta tem (titular e secundárias).
 	EmpresasNaConta int `json:"empresasNaConta"`
 	// LimiteAtingido: a conta já tem o limite de empresas (criar outra dá 422 EMPRESA.LIMITE_DE_EMPRESAS).
@@ -148,10 +148,15 @@ func (m *Modulo) minhasEmpresas(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		resposta.PodeCriar = membro && administra(naTitular)
-		if resposta.LimiteDeEmpresas, err = m.limiteDeEmpresas(ctx, titular); err != nil {
+		limite, err := m.limiteDeEmpresas(ctx, titular)
+		if err != nil {
 			return err
 		}
-		resposta.LimiteAtingido = resposta.LimiteDeEmpresas != nil && len(todas) >= *resposta.LimiteDeEmpresas
+		if limite != nil {
+			total, doPlano, extras := limite.Total(), limite.DoPlano, limite.Extras
+			resposta.LimiteDeEmpresas, resposta.EmpresasDoPlano, resposta.EmpresasExtras = &total, &doPlano, &extras
+			resposta.LimiteAtingido = len(todas) >= total
+		}
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }
@@ -308,7 +313,7 @@ func (m *Modulo) criarEmpresaDaConta(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	if limite != nil && len(todas) >= *limite {
+	if limite != nil && len(todas) >= limite.Total() {
 		return errLimiteDeEmpresas(*limite)
 	}
 	cnpj := SomenteDigitos(pedido.Cnpj)
@@ -561,41 +566,6 @@ func (m *Modulo) excluirVinculo(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return semConteudo(w)
-}
-
-type pedidoDeEmpresasExtras struct {
-	EmpresasExtras *int   `json:"empresasExtras" validate:"required,gte=0,lte=99" msg:"required:empresasExtras é obrigatório|gte,lte:empresas extras deve ser de 0 a 99"`
-	Versao         *int64 `json:"versao"`
-}
-
-// alterarEmpresasExtras: o operador libera empresas além das do plano para a conta (na titular). Sem cobrança por
-// enquanto; quando a empresa extra for vendida, a cobrança grava este mesmo campo.
-func (m *Modulo) alterarEmpresasExtras(w http.ResponseWriter, r *http.Request) error {
-	var pedido pedidoDeEmpresasExtras
-	if err := web.LerJSON(r, &pedido); err != nil {
-		return err
-	}
-	quem, _ := auth.UsuarioDoContexto(r.Context())
-	if !quem.Operador() {
-		return errEmpresaDeOutro(r.PathValue("id"))
-	}
-	e, err := m.empresaAlvo(r, acessoEmpresasEditar)
-	if err != nil {
-		return err
-	}
-	if !e.Titular() {
-		return errNaoETitular
-	}
-	if pedido.Versao != nil && *pedido.Versao != e.Versao {
-		return erros.VersaoDesatualizada
-	}
-	depois := e
-	depois.EmpresasExtras = *pedido.EmpresasExtras
-	salva, err := m.salvarEmpresa(r.Context(), e, depois)
-	if err != nil {
-		return err
-	}
-	return web.JSON(w, http.StatusOK, daEmpresa(salva))
 }
 
 // comEmpresaDeOrigem é a resposta do usuário com o nome da empresa de origem, quando ele veio de outra empresa.

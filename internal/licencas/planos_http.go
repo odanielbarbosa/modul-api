@@ -47,6 +47,8 @@ type planoResposta struct {
 	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia: o pacote extra da Lia à venda com o plano; nulos = nenhum.
 	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
+	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano; nulo = não vende.
+	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
 }
 
 // itemDoPlanoJSON: o item na API; precoMensal nulo = incluso, com valor = adicional por mês.
@@ -72,7 +74,8 @@ func doPlano(p Plano) planoResposta {
 		LimiteDeUsuarios: p.LimiteDeUsuarios, LimiteDeEmpresas: p.empresas(), Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
 		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
 		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite,
-		PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia)}
+		PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia),
+		PrecoDaEmpresaExtra: deCentavos(p.PrecoDaEmpresaExtra)}
 }
 
 type planoDaEmpresaResposta struct {
@@ -152,6 +155,8 @@ type dadosDoPlano struct {
 	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia: nulos = mantém; pedidos 0 = tira o pacote.
 	PedidosDoPacoteDaLia *int
 	PrecoDoPacoteDaLia   *Centavos
+	// PrecoDaEmpresaExtra: nulo = mantém; zero = o plano deixa de vender empresa extra.
+	PrecoDaEmpresaExtra *Centavos
 }
 
 // maxItensDoPlano: o card da landing não comporta mais que isso.
@@ -186,11 +191,13 @@ type pedidoDeCriarPlano struct {
 	// ("+ 100 pedidos por R$ 10,90"). Nulos = mantém (na criação, nenhum); pedidos 0 = tira o pacote.
 	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da Lia não pode ser negativo|lte:pedidos do pacote da Lia deve ser no máximo 1.000.000"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
+	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano. Nulo = mantém (na criação, não vende); zero = não vende.
+	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.LimiteDeEmpresas, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia}
+		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia, p.PrecoDaEmpresaExtra}
 }
 
 type pedidoDeEditarPlano struct {
@@ -222,11 +229,13 @@ type pedidoDeEditarPlano struct {
 	// ("+ 100 pedidos por R$ 10,90"). Nulos = mantém (na criação, nenhum); pedidos 0 = tira o pacote.
 	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da Lia não pode ser negativo|lte:pedidos do pacote da Lia deve ser no máximo 1.000.000"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
+	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano. Nulo = mantém (na criação, não vende); zero = não vende.
+	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
 	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.LimiteDeEmpresas, p.Padrao, p.PrecoMensal, p.PrecoAnual,
-		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia}
+		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia, p.PrecoDaEmpresaExtra}
 }
 
 var codigoDePlano = regexp.MustCompile(`^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$`)
@@ -284,6 +293,16 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	}
 	if err := pacoteDaLia(p, pedido.PedidosDoPacoteDaLia, pedido.PrecoDoPacoteDaLia); err != nil {
 		return err
+	}
+	if d := pedido.PrecoDaEmpresaExtra; d != nil {
+		switch {
+		case *d < 0:
+			return dadosInvalidos("DADOS_INVALIDOS", "Preço da empresa extra não pode ser negativo (zero = não vende).")
+		case *d == 0:
+			p.PrecoDaEmpresaExtra = nil
+		default:
+			p.PrecoDaEmpresaExtra = paraCentavos(d)
+		}
 	}
 	if pedido.Itens != nil {
 		itens, err := itensDoPedido(*pedido.Itens)
@@ -625,6 +644,8 @@ type planoNoSite struct {
 	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia: o pacote extra da Lia; nulos = nenhum.
 	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
+	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano; nulo = não vende.
+	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
 }
 
 // planosNoSite: público (a landing). Os planos ativos com preço mensal, na ordem do operador (OrdemNoSite) e,
@@ -649,7 +670,8 @@ func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 			LimiteDeUsuarios: p.LimiteDeUsuarios, LimiteDeEmpresas: p.empresas(), PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
 			PrecoMensal: Centavos(*p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
 			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite,
-			PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia)})
+			PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia),
+			PrecoDaEmpresaExtra: deCentavos(p.PrecoDaEmpresaExtra)})
 	}
 	slices.SortStableFunc(lista, func(a, b planoNoSite) int {
 		// a ordem do operador primeiro (os sem ordem depois), e o preço desempata

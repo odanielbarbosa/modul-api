@@ -95,6 +95,9 @@ type Plano struct {
 	// a landing mostra ("+ 100 pedidos por R$ 10,90"); os dois juntos ou nenhum.
 	PedidosDoPacoteDaLia *int   `dynamodbav:"pedidosDoPacoteDaLia,omitempty"`
 	PrecoDoPacoteDaLia   *int64 `dynamodbav:"precoDoPacoteDaLia,omitempty"`
+	// PrecoDaEmpresaExtra (centavos, por mês): o preço de cada empresa além das do plano, como o pacote da Lia; nil =
+	// o plano não vende empresa extra. Quem libera é o operador (EMPRESA#<titular> / EMPRESA_EXTRA#<id>).
+	PrecoDaEmpresaExtra *int64 `dynamodbav:"precoDaEmpresaExtra,omitempty"`
 }
 
 // ItemDoPlano é um benefício do plano; com PrecoMensal, é um adicional cobrado à parte ("+ R$ 99/mês").

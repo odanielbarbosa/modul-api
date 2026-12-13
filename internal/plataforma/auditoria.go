@@ -62,19 +62,11 @@ func camposDaEmpresa(e *Empresa) map[string]any {
 		"situacao":        e.Situacao,
 		"termosVersao":    textoOuNulo(e.TermosVersao),
 		"termosAceitosEm": instanteDoJava(e.TermosAceitosEm),
-		// multiempresa (não existiam no Java): a titular da conta, as secundárias e as empresas extras liberadas.
-		"titularId":      textoOuNulo(e.TitularID),
-		"secundarias":    textoOuNulo(strings.Join(slices.Sorted(slices.Values(e.Secundarias)), ",")),
-		"empresasExtras": numeroOuNulo(e.EmpresasExtras),
+		// multiempresa (não existiam no Java): a titular da conta e as secundárias. As empresas extras são licenças
+		// (módulo licencas, entidade empresa_extra).
+		"titularId":   textoOuNulo(e.TitularID),
+		"secundarias": textoOuNulo(strings.Join(slices.Sorted(slices.Values(e.Secundarias)), ",")),
 	}
-}
-
-// numeroOuNulo: zero é nulo (campo que não existia).
-func numeroOuNulo(n int) any {
-	if n == 0 {
-		return nil
-	}
-	return n
 }
 
 // camposDoUsuario são as propriedades auditadas da UsuarioEntity (nil = o usuário não existe). senhaHash sai
