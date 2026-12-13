@@ -113,6 +113,9 @@ func (c chamador) exigirPodeConceder(concedidos []string) error {
 		return nil
 	}
 	for _, a := range concedidos {
+		if catalogo.Retirado(a) {
+			continue // acessosValidados tira
+		}
 		if !c.tem(strings.ToUpper(strings.TrimSpace(a))) {
 			return errAcessoNegado("ACESSO_NAO_CONCEDIVEL", "Você não pode conceder um acesso que não possui: "+a)
 		}
@@ -133,6 +136,9 @@ func acessosValidados(codigos []string, operador bool) ([]string, error) {
 			continue
 		}
 		normalizado := strings.ToUpper(strings.TrimSpace(codigo))
+		if catalogo.Retirado(normalizado) {
+			continue // gravado no usuário antes de o módulo sair do catálogo: some ao salvar
+		}
 		if !catalogo.AcessoValido(normalizado) {
 			return nil, errDadosInvalidos("ACESSO_INVALIDO", "Acesso inválido: "+codigo)
 		}
