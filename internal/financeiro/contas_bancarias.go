@@ -436,7 +436,19 @@ func (m *Modulo) excluirContaBancaria(w http.ResponseWriter, r *http.Request) er
 		return conflito("CONTA_BANCARIA_EM_USO", "O caixa ou banco tem movimentos e não pode ser excluído. "+
 			"Para tirá-lo das escolhas, desative-o.")
 	}
+	// as linhas pendentes do extrato do caixa ou banco excluído saem do contador "A conciliar"
+	linhas, err := m.linhasDoExtrato(ctx, e, id)
+	if err != nil {
+		return err
+	}
+	var pendentes int64
+	for _, l := range linhas {
+		if l.Situacao == LinhaPendente {
+			pendentes--
+		}
+	}
 	t := m.novaTransacao()
+	m.somarPendentes(t, e, pendentes)
 	t.excluir(m.chave(e, skContaBancaria(id)), "")
 	t.excluir(m.chave(e, skNomeDaContaBancaria(c.Nome)), "")
 	// o resumo só some se continuar sem movimentos (um pagamento pode ter chegado no meio)

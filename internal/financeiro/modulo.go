@@ -250,6 +250,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas-bancarias/{id}", m.buscarContaBancaria)
 	r("PUT", "/contas-bancarias/{id}", m.editarContaBancaria)
 	r("DELETE", "/contas-bancarias/{id}", m.excluirContaBancaria)
+	r("GET", "/extrato/a-conciliar", m.aConciliar)
 	r("POST", "/contas-bancarias/{id}/extrato", m.importarExtrato)
 	r("GET", "/contas-bancarias/{id}/extrato", m.listarExtrato)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/conciliar", m.conciliarLinha)

@@ -2792,6 +2792,25 @@
         "summary" : "Manda agora os relatórios só para o e-mail de quem está logado, para testar (até 10 por dia). Erros: 422 FINANCEIRO.RELATORIOS_INVALIDOS (nenhum relatório), FINANCEIRO.SEM_EMAIL, FINANCEIRO.LIMITE_DE_ENVIOS.",
         "tags" : [ "financeiro-relatorios-por-email-controller" ]
       }
+    },
+    "/financeiro/extrato/a-conciliar" : {
+      "get" : {
+        "operationId" : "aConciliar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroAConciliarResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Contador \"A conciliar\" (faixa do Início): quantas linhas do extrato esperam conciliação em todos os caixas e bancos. Leitura de um item só (mantido em cada importação, conciliação, lançamento, ignorar e desfazer).",
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
     }
   },
   "components" : {
@@ -5100,6 +5119,16 @@
           "para" : {
             "type" : "string",
             "description" : "O e-mail de quem está logado."
+          }
+        }
+      },
+      "FinanceiroAConciliarResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Linhas do extrato pendentes em todos os caixas e bancos."
           }
         }
       }

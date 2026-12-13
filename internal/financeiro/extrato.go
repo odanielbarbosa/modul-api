@@ -315,6 +315,7 @@ func (m *Modulo) importarExtrato(w http.ResponseWriter, r *http.Request) error {
 		}
 		t := m.novaTransacao()
 		t.gravar(item, naoExiste, nil)
+		m.somarPendentes(t, e, 1)
 		if err := m.executar(ctx, t); err != nil {
 			if dynamo.CondicaoFalhou(err) {
 				resposta.Repetidas++
@@ -455,6 +456,12 @@ func (m *Modulo) mudarLinha(t *transacao, e tenant.EmpresaID, l LinhaDoExtrato, 
 		valores[":conta"] = s(contaID)
 	}
 	t.atualizar(m.chave(e, skExtrato(l.ContaBancariaID, l.ID)), expr, "situacao = :de", nil, valores)
+	switch {
+	case de == LinhaPendente && para != LinhaPendente:
+		m.somarPendentes(t, e, -1)
+	case de != LinhaPendente && para == LinhaPendente:
+		m.somarPendentes(t, e, 1)
+	}
 }
 
 type pedidoDeConciliacao struct {

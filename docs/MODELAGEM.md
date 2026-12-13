@@ -103,6 +103,8 @@ passo é um resumo por competência e categoria gravado na transação da conta.
 
 **Relatórios por e-mail (financeiro, `relatorios.go`).** A escolha de cada pessoa é um item `RELATORIOS#<usuário>` (modelos, frequência, até 5 destinatários, CSV); com relatório e destinatário entra no GSI5 (`FINANCEIRO#RELATORIOS`, SK `empresa#usuário`), como o aviso de vencimento. A rotina das 7h20 (segunda: semanais; dia 1: mensais) grava `ultimoEnvio` com condição antes de mandar, para não repetir no dia. O conteúdo sai das consultas que já existem (DRE por competência, pendentes do GSI3, quem me deve). "Enviar agora" conta os envios do dia num item `RELATORIOS_AGORA#<usuário>#<dia>` com `expiraEm` (até 10). O CSV vai anexo na mensagem da fila (até 200 KB).
 
+**Contador "A conciliar" (financeiro, `contadores.go`).** Um item `CONTADOR#EXTRATO` com `pendentes`, somado (`ADD`) na mesma transação de cada mudança de linha do extrato (importar +1; conciliar, lançar ou ignorar -1; desfazer +1; excluir o caixa ou banco, menos as pendentes dele). Só vale depois de uma recontagem (`recontado`): na primeira leitura conta as linhas `EXTRATO#` e grava com condição de que o contador não tenha mudado no meio. `GET /extrato/a-conciliar` lê um item só.
+
 **Cartão de crédito (financeiro, `cartoes.go`).** O cartão é um "caixa e banco" do tipo `CARTAO_CREDITO`, com o dia
 de fechamento e o de vencimento. A compra é uma conta de despesa já paga pelo cartão (`cartaoId`, `fatura` = o mês do
 vencimento da fatura em que caiu; parcelada, uma parcela por fatura). A fatura é UMA conta a pagar por cartão e mês,
