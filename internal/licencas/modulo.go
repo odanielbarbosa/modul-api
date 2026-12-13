@@ -14,6 +14,7 @@ package licencas
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -87,6 +88,10 @@ var _ api.Licencas = (*Modulo)(nil)
 func Novo(d Deps, cfg Config) (*Modulo, error) {
 	ambiente := map[string]bool{}
 	for _, codigo := range cfg.DesligadosPorAmbiente {
+		if catalogo.Retirado(codigo) {
+			slog.Warn("MODUL_MODULOS_DESLIGADOS: módulo retirado do catálogo, ignorado", "modulo", codigo)
+			continue
+		}
 		m, ok := catalogo.Buscar(codigo)
 		if !ok {
 			return nil, fmt.Errorf("MODUL_MODULOS_DESLIGADOS: módulo desconhecido %s", codigo)

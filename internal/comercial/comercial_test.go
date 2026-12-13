@@ -149,7 +149,10 @@ func (a *ambiente) token(usuario, empresa uuid.UUID, acessos []string) string {
 
 func (a *ambiente) chamar(token, metodo, caminho, corpo string) *httptest.ResponseRecorder {
 	a.t.Helper()
-	req := httptest.NewRequest(metodo, raiz+caminho, strings.NewReader(corpo))
+	if !strings.HasPrefix(caminho, raizDoOperador) {
+		caminho = raizAntiga + caminho // as rotas antigas, da empresa
+	}
+	req := httptest.NewRequest(metodo, caminho, strings.NewReader(corpo))
 	if corpo != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -214,7 +217,7 @@ func (a *ambiente) adicionar(token, cnpj string) leadJSON {
 	a.t.Helper()
 	var l leadJSON
 	rec := a.ok(201, token, "POST", "/empresas", `{"cnpj":"`+cnpj+`"}`, &l)
-	if rec.Header().Get("Location") != raiz+"/empresas/"+l.ID {
+	if rec.Header().Get("Location") != raizAntiga+"/empresas/"+l.ID {
 		a.t.Fatalf("Location: %q", rec.Header().Get("Location"))
 	}
 	return l
@@ -340,7 +343,7 @@ func TestInteracoes(t *testing.T) {
 	caminho := "/empresas/" + l.ID + "/interacoes"
 	var i1, i2 interacaoJSON
 	rec := a.ok(201, a.a, "POST", caminho, `{"tipo":"ligacao","texto":" Pediu proposta ","dataHora":"2026-12-06T10:00:00-03:00"}`, &i1)
-	if rec.Header().Get("Location") != raiz+caminho+"/"+i1.ID || i1.Tipo != "LIGACAO" || i1.Texto != "Pediu proposta" ||
+	if rec.Header().Get("Location") != raizAntiga+caminho+"/"+i1.ID || i1.Tipo != "LIGACAO" || i1.Texto != "Pediu proposta" ||
 		i1.DataHora != "2026-12-06T13:00:00Z" || i1.AutorNome != "Ana Souza" || i1.AutorID != a.usuarioA.String() {
 		t.Fatalf("interação: %+v", i1)
 	}

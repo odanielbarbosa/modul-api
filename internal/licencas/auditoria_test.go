@@ -127,7 +127,7 @@ func TestAuditoriaDasLicencas(t *testing.T) {
 		t.Fatalf("registro sem mudança: %+v", regs)
 	}
 	// Recusado: nada na trilha.
-	a.erro(a.chamar("POST", caminho+"/COMERCIAL/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
+	a.erro(a.chamar("POST", caminho+"/ESTOQUE/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
 	if regs := a.trilha.tirar(); len(regs) != 0 {
 		t.Fatalf("registro de pedido recusado: %+v", regs)
 	}
@@ -140,7 +140,7 @@ func TestAuditoriaDasLicencas(t *testing.T) {
 func TestAuditoriaDoPlanoDaEmpresa(t *testing.T) {
 	a := montar(t)
 	basico := a.criarPlano(`{"codigo":"BASICO","nome":"Básico","modulos":["LIA"]}`)
-	avancado := a.criarPlano(`{"codigo":"AVANCADO","nome":"Avançado","modulos":["COMERCIAL"]}`)
+	avancado := a.criarPlano(`{"codigo":"AVANCADO","nome":"Avançado","modulos":["ESTOQUE"]}`)
 	a.trilha.tirar() // plano é da plataforma, sem empresa: a trilha não grava (como no Java)
 	caminho := "/empresas/" + a.empresaA.String() + "/plano"
 	id := a.empresaA.String()
@@ -171,7 +171,7 @@ func TestAuditoriaDoPlanoDaEmpresa(t *testing.T) {
 func TestAuditoriaDaEmpresaNova(t *testing.T) {
 	a := montar(t)
 	ctx := context.Background()
-	padrao := a.criarPlano(`{"codigo":"INICIAL","nome":"Inicial","modulos":["COMERCIAL"],"padrao":true}`)
+	padrao := a.criarPlano(`{"codigo":"INICIAL","nome":"Inicial","modulos":["ESTOQUE"],"padrao":true}`)
 	a.trilha.tirar()
 
 	e := tenant.ParaOperador(uuid.New())
@@ -219,14 +219,14 @@ func TestAuditoriaDaEmpresaNova(t *testing.T) {
 
 	// Setup com os módulos informados: contrato e licenças, sem plano.
 	outra := tenant.ParaOperador(uuid.New())
-	if _, err := a.m.ItensDaEmpresaNova(ctx, outra, []string{"LIA", "COMERCIAL"}); err != nil {
+	if _, err := a.m.ItensDaEmpresaNova(ctx, outra, []string{"LIA", "ESTOQUE"}); err != nil {
 		t.Fatal(err)
 	}
 	var entidades []string
 	for _, r := range a.trilha.tirar() {
 		entidades = append(entidades, r.Entidade+":"+r.EntidadeID)
 	}
-	if len(entidades) != 3 || entidades[1] != "licenca:COMERCIAL" || entidades[2] != "licenca:LIA" {
+	if len(entidades) != 3 || entidades[1] != "licenca:ESTOQUE" || entidades[2] != "licenca:LIA" {
 		t.Fatalf("registros do setup: %v", entidades)
 	}
 }
