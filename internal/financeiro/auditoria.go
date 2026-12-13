@@ -3,6 +3,7 @@ package financeiro
 import (
 	"context"
 	"sort"
+	"strings"
 
 	auditoriaapi "github.com/odanielbarbosa/modul-api/internal/auditoria/api"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -66,7 +67,17 @@ func camposDaConta(l Conta) campos {
 		"parcelas": inteiroOuNulo(l.Parcelas), "contratoId": textoOuNulo(l.ContratoID),
 		"contaBancariaId":    textoOuNulo(l.ContaBancariaID),
 		"quantidadeDeAnexos": inteiroOuNulo(int(l.QuantidadeDeAnexos)),
+		"competencia":        textoOuNulo(l.Competencia), "desconto": dinheiroOuNulo(l.Desconto),
+		"acrescimo": dinheiroOuNulo(l.Acrescimo), "formaDePagamento": textoOuNulo(l.FormaDePagamento),
+		"etiquetas": textoOuNulo(strings.Join(l.Etiquetas, ", ")),
 	}
+}
+
+func dinheiroOuNulo(v Dinheiro) any {
+	if v == 0 {
+		return nil
+	}
+	return v
 }
 
 func camposDaCategoria(c Categoria) campos {
@@ -77,6 +88,7 @@ func camposDoFornecedorOuCliente(c FornecedorOuCliente) campos {
 	return campos{
 		"nome": c.Nome, "tipo": c.Tipo, "documento": textoOuNulo(c.Documento), "telefone": textoOuNulo(c.Telefone),
 		"email": textoOuNulo(c.Email), "observacoes": textoOuNulo(c.Observacoes), "ativa": c.Ativa,
+		"funcao": textoOuNulo(c.Funcao), "chavePix": textoOuNulo(c.ChavePix), "salario": dinheiroOuNulo(c.Salario), "diaria": dinheiroOuNulo(c.Diaria),
 	}
 }
 

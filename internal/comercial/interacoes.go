@@ -211,7 +211,7 @@ func (m *Modulo) registrarInteracao(w http.ResponseWriter, r *http.Request) erro
 		}
 		return err
 	}
-	w.Header().Set("Location", raiz+"/empresas/"+id+"/interacoes/"+i.ID)
+	w.Header().Set("Location", raizDa(r)+"/empresas/"+id+"/interacoes/"+i.ID)
 	return web.JSON(w, http.StatusCreated, deInteracao(i))
 }
 

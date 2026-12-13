@@ -20,6 +20,8 @@ const (
 	Cliente    = "CLIENTE"
 	Fornecedor = "FORNECEDOR"
 	Ambos      = "AMBOS"
+	// Funcionario é quem recebe salário, diária ou adiantamento (funcionarios.go); não é fornecedor nem cliente.
+	Funcionario = "FUNCIONARIO"
 )
 
 // FornecedorOuCliente é um fornecedor ou cliente da empresa: a outra parte de uma conta. Nome único na empresa, sem
@@ -32,9 +34,14 @@ type FornecedorOuCliente struct {
 	Telefone    string `dynamodbav:"telefone,omitempty"`
 	Email       string `dynamodbav:"email,omitempty"`
 	Observacoes string `dynamodbav:"observacoes,omitempty"`
-	Ativa       bool   `dynamodbav:"ativa"`
-	CriadoEm    int64  `dynamodbav:"criadoEm"`
-	Versao      int64  `dynamodbav:"versao"`
+	// Só no funcionário (funcionarios.go): função, chave Pix, salário e diária (0 = não informado).
+	Funcao   string   `dynamodbav:"funcao,omitempty"`
+	ChavePix string   `dynamodbav:"chavePix,omitempty"`
+	Salario  Dinheiro `dynamodbav:"salario,omitempty"`
+	Diaria   Dinheiro `dynamodbav:"diaria,omitempty"`
+	Ativa    bool     `dynamodbav:"ativa"`
+	CriadoEm int64    `dynamodbav:"criadoEm"`
+	Versao   int64    `dynamodbav:"versao"`
 }
 
 func skFornecedorOuCliente(id string) string { return "FORNECEDORCLIENTE#" + id }
@@ -55,24 +62,28 @@ func tipoDeFornecedorOuCliente(texto string) (string, error) {
 		return Ambos, nil
 	}
 	switch t := strings.ToUpper(strings.TrimSpace(texto)); t {
-	case Cliente, Fornecedor, Ambos:
+	case Cliente, Fornecedor, Ambos, Funcionario:
 		return t, nil
 	}
-	return "", dadosInvalidos("Tipo inválido. Use CLIENTE, FORNECEDOR ou AMBOS.")
+	return "", dadosInvalidos("Tipo inválido. Use CLIENTE, FORNECEDOR, AMBOS ou FUNCIONARIO.")
 }
 
 var formatoDeEmail = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // pedidoDeFornecedorOuCliente é o FornecedorOuClienteCommand do Java.
 type pedidoDeFornecedorOuCliente struct {
-	Nome        string  `json:"nome" validate:"naovazio,max=150" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 150 caracteres"`
-	Tipo        string  `json:"tipo"`
-	Documento   *string `json:"documento"`
-	Telefone    *string `json:"telefone" validate:"omitempty,max=30" msg:"max:telefone deve ter no máximo 30 caracteres"`
-	Email       *string `json:"email" validate:"omitempty,max=254" msg:"max:e-mail deve ter no máximo 254 caracteres"`
-	Observacoes *string `json:"observacoes" validate:"omitempty,max=1000" msg:"max:observações devem ter no máximo 1000 caracteres"`
-	Ativa       *bool   `json:"ativa"`
-	Versao      *int64  `json:"versao"`
+	Nome        string         `json:"nome" validate:"naovazio,max=150" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 150 caracteres"`
+	Tipo        string         `json:"tipo"`
+	Documento   *string        `json:"documento"`
+	Telefone    *string        `json:"telefone" validate:"omitempty,max=30" msg:"max:telefone deve ter no máximo 30 caracteres"`
+	Email       *string        `json:"email" validate:"omitempty,max=254" msg:"max:e-mail deve ter no máximo 254 caracteres"`
+	Observacoes *string        `json:"observacoes" validate:"omitempty,max=1000" msg:"max:observações devem ter no máximo 1000 caracteres"`
+	Funcao      *string        `json:"funcao" validate:"omitempty,max=80" msg:"max:função deve ter no máximo 80 caracteres"`
+	ChavePix    *string        `json:"chavePix" validate:"omitempty,max=140" msg:"max:chave Pix deve ter no máximo 140 caracteres"`
+	Salario     valorInformado `json:"salario"`
+	Diaria      valorInformado `json:"diaria"`
+	Ativa       *bool          `json:"ativa"`
+	Versao      *int64         `json:"versao"`
 }
 
 // dados confere e normaliza os campos (o DadosDoFornecedorOuCliente do Java).
@@ -107,7 +118,7 @@ func (p pedidoDeFornecedorOuCliente) dados(c *FornecedorOuCliente) error {
 		}
 		c.Email = normal
 	}
-	return nil
+	return p.dadosDoFuncionario(c)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -129,15 +140,19 @@ func (m *Modulo) fornecedorOuClientePorNome(ctx context.Context, e tenant.Empres
 // HTTP
 
 type respostaDoFornecedorOuCliente struct {
-	ID          string  `json:"id"`
-	Nome        string  `json:"nome"`
-	Tipo        string  `json:"tipo"`
-	Documento   *string `json:"documento"`
-	Telefone    *string `json:"telefone"`
-	Email       *string `json:"email"`
-	Observacoes *string `json:"observacoes"`
-	Ativa       bool    `json:"ativa"`
-	Versao      int64   `json:"versao"`
+	ID          string    `json:"id"`
+	Nome        string    `json:"nome"`
+	Tipo        string    `json:"tipo"`
+	Documento   *string   `json:"documento"`
+	Telefone    *string   `json:"telefone"`
+	Email       *string   `json:"email"`
+	Observacoes *string   `json:"observacoes"`
+	Funcao      *string   `json:"funcao"`
+	ChavePix    *string   `json:"chavePix"`
+	Salario     *Dinheiro `json:"salario"`
+	Diaria      *Dinheiro `json:"diaria"`
+	Ativa       bool      `json:"ativa"`
+	Versao      int64     `json:"versao"`
 }
 
 func nulo(s string) *string {
@@ -151,6 +166,7 @@ func deFornecedorOuCliente(c FornecedorOuCliente) respostaDoFornecedorOuCliente 
 	return respostaDoFornecedorOuCliente{
 		ID: c.ID, Nome: c.Nome, Tipo: c.Tipo, Documento: nulo(c.Documento), Telefone: nulo(c.Telefone),
 		Email: nulo(c.Email), Observacoes: nulo(c.Observacoes), Ativa: c.Ativa, Versao: c.Versao,
+		Funcao: nulo(c.Funcao), ChavePix: nulo(c.ChavePix), Salario: dinheiroNulo(c.Salario), Diaria: dinheiroNulo(c.Diaria),
 	}
 }
 
@@ -159,6 +175,7 @@ func (m *Modulo) listarFornecedoresOuClientes(w http.ResponseWriter, r *http.Req
 	busca := strings.TrimSpace(q.texto("busca"))
 	tipoTexto := q.texto("tipo")
 	ativas := q.booleano("ativas")
+	funcionarios := q.booleano("funcionarios")
 	pag := q.paginacao([]string{"nome", "criadoEm"}, "nome,asc")
 	if q.err != nil {
 		return q.err
@@ -186,6 +203,10 @@ func (m *Modulo) listarFornecedoresOuClientes(w http.ResponseWriter, r *http.Req
 			continue
 		}
 		if tipo != "" && tipo != Ambos && c.Tipo != tipo && c.Tipo != Ambos {
+			continue
+		}
+		// funcionário só aparece sem tipo (as sugestões da conta) ou com tipo=FUNCIONARIO; funcionarios=false o tira
+		if c.Tipo == Funcionario && ((tipo != "" && tipo != Funcionario) || (funcionarios != nil && !*funcionarios)) {
 			continue
 		}
 		if ativas != nil && *ativas && !c.Ativa {

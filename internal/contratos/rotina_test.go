@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -69,7 +70,7 @@ func TestRotinaDiaria(t *testing.T) {
 			t.Errorf("e-mail inesperado: %+v", m)
 		}
 	}
-	if len(doVence) != 2 || doVence[0] != esperados[0] || doVence[1] != esperados[1] {
+	if len(doVence) != 2 || !reflect.DeepEqual(doVence, esperados[:2]) {
 		t.Fatalf("aviso de vencimento:\n%+v\nesperava\n%+v", doVence, esperados)
 	}
 	if len(doReajuste) != 3 || doReajuste[2].Para != "extra@a.com" {

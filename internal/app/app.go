@@ -72,7 +72,7 @@ func Tabelas(modulos ...Modulo) []dynamo.DefinicaoDeTabela {
 }
 
 // Handler monta a API pública. Ordem dos middlewares, de fora para dentro: request id, log de acesso, recuperação
-// de pânico, tempo limite, CORS, autenticação, idempotência e o roteador.
+// de pânico, tempo limite, CORS, autenticação, acesso por tela, idempotência e o roteador.
 func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 	rt := web.NovoRoteador()
 	// As sondas do Java na porta pública (/api/livez e /api/readyz pelo Caddy): o teste do deploy, o vigia externo e o
@@ -110,6 +110,7 @@ func Handler(d Deps, o Opcoes, modulos ...Modulo) http.Handler {
 		web.TempoLimite(tempo),
 		web.CORS(o.OrigensDoCORS),
 		auth.Autenticar(d.Emissor, conferencia, o.RotaComSenhaProvisoria),
+		auth.ExigirTela,
 		idempotencia.Nova(d.Dynamo, d.Relogio).Ignorando(ignorados...).Middleware,
 	)
 }

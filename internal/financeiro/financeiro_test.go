@@ -42,12 +42,20 @@ func (u usuariosFixos) Buscar(_ context.Context, id string) (Destinatario, bool,
 	return d, ok, nil
 }
 
-type email struct{ para, assunto, html string }
+type email struct {
+	para, assunto, html string
+	anexos              []AnexoDoEmail
+}
 
 type correioDeTeste struct{ enviados []email }
 
+func (c *correioDeTeste) EnviarComAnexos(_ context.Context, para, assunto, html string, anexos []AnexoDoEmail) error {
+	c.enviados = append(c.enviados, email{para, assunto, html, anexos})
+	return nil
+}
+
 func (c *correioDeTeste) Enviar(_ context.Context, para, assunto, html string) error {
-	c.enviados = append(c.enviados, email{para, assunto, html})
+	c.enviados = append(c.enviados, email{para: para, assunto: assunto, html: html})
 	return nil
 }
 
@@ -258,7 +266,7 @@ func TestFornecedoresOuClientes(t *testing.T) {
 	rec := a.ok(201, a.a, "POST", "/fornecedores-e-clientes",
 		`{"nome":"Depósito São Jorge","tipo":"FORNECEDOR","documento":"11.222.333/0001-81","email":"Compras@Deposito.com"}`, &c)
 	esperado := `{"id":"` + c.ID + `","nome":"Depósito São Jorge","tipo":"FORNECEDOR","documento":"11222333000181",` +
-		`"telefone":null,"email":"compras@deposito.com","observacoes":null,"ativa":true,"versao":0}`
+		`"telefone":null,"email":"compras@deposito.com","observacoes":null,"funcao":null,"chavePix":null,"salario":null,"diaria":null,"ativa":true,"versao":0}`
 	if corpo(rec) != esperado {
 		t.Fatalf("criar: %s", rec.Body.String())
 	}
@@ -410,7 +418,9 @@ func TestContaAvulso(t *testing.T) {
 		`"valor":1234.57,"descricao":"Aluguel","categoria":"Aluguel","situacao":"PENDENTE",` +
 		`"dataVencimento":"2026-12-15","dataPagamento":null,"criadoEm":"2026-12-07T12:00:00Z","recorrente":false,` +
 		`"versao":0,"centroDeCustoId":null,"centroDeCustoNome":null,"fornecedorOuClienteId":null,"fornecedorOuClienteNome":null,` +
-		`"parcelamentoId":null,"parcela":null,"parcelas":null,"quantidadeDeAnexos":0,"contratoId":null,"contaBancariaId":null}`
+		`"parcelamentoId":null,"parcela":null,"parcelas":null,"quantidadeDeAnexos":0,"contratoId":null,"contaBancariaId":null,` +
+		`"competencia":null,"desconto":0.00,"acrescimo":0.00,"valorLiquido":1234.57,"formaDePagamento":null,"etiquetas":[],` +
+		`"cartaoId":null,"faturaDoCartaoId":null,"fatura":null,"rateio":null,"semReguaDeCobranca":false}`
 	if corpo(rec) != esperado {
 		t.Fatalf("registrar:\n%s\n%s", rec.Body.String(), esperado)
 	}
@@ -631,9 +641,9 @@ func TestExportar(t *testing.T) {
 	a.lancar(a.a, `{"tipo":"RECEITA","valor":10,"descricao":"Venda","categoria":"Venda","dataVencimento":"2026-12-01"}`)
 	rec := a.ok(200, a.a, "GET", "/contas/exportar", "", nil)
 	esperado := bom + "Número;Tipo;Situação;Vencimento;Pagamento;Descrição;Categoria;Fornecedor ou cliente;Centro de custo;" +
-		"Parcela;Valor;Comprovantes\r\n" +
-		"2;Receita;Pendente;01/12/2026;;\"Venda\";\"Venda\";;;;10,00;0\r\n" +
-		"1;Despesa;Pago;10/12/2026;09/12/2026;\"'=SOMA(A1)\";\"Material\";;\"Casa \"\"Azul\"\"\";;1234,50;0\r\n"
+		"Parcela;Valor;Comprovantes;Competência;Desconto;Acréscimo;Valor líquido;Forma de pagamento;Etiquetas\r\n" +
+		"2;Receita;Pendente;01/12/2026;;\"Venda\";\"Venda\";;;;10,00;0;12/2026;0,00;0,00;10,00;;\r\n" +
+		"1;Despesa;Pago;10/12/2026;09/12/2026;\"'=SOMA(A1)\";\"Material\";;\"Casa \"\"Azul\"\"\";;1234,50;0;12/2026;0,00;0,00;1234,50;;\r\n"
 	if rec.Body.String() != esperado {
 		t.Fatalf("csv:\n%q\n%q", rec.Body.String(), esperado)
 	}

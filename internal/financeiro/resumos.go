@@ -21,7 +21,8 @@ import (
 //	RESUMO#FORNECEDORCLIENTE#<id>        o que já foi pago/recebido e o que falta com o fornecedor ou cliente
 //	RESUMO#CONTABANCARIA#<id>            entradas e saídas de um caixa ou banco (contas_bancarias.go)
 //
-// Conta CANCELADO não entra; projeção de recorrente também não (ainda não é conta).
+// Conta CANCELADO não entra; projeção de recorrente também não (ainda não é conta). O valor somado é o líquido
+// (valor − desconto + acréscimo): na conta paga, o que de fato saiu ou entrou.
 
 func skResumoDoCentroDeCusto(centroDeCusto string) string { return "RESUMO#CENTRO#" + centroDeCusto }
 func skResumoDoCentroDeCustoPorCategoria(centroDeCusto, categoria string) string {
@@ -91,7 +92,7 @@ func (d deltas) somar(l Conta, sinal int64) {
 		return
 	}
 	pago := l.Situacao == Pago
-	valor := int64(l.Valor) * sinal
+	valor := int64(l.liquido()) * sinal
 	campo := campoReceitasPendentes
 	switch {
 	case l.Tipo == Receita && pago:
@@ -101,17 +102,23 @@ func (d deltas) somar(l Conta, sinal int64) {
 	case l.Tipo == Despesa:
 		campo = campoDespesasPendentes
 	}
-	if l.CentroDeCustoID != "" {
-		x := d.em(skResumoDoCentroDeCusto(l.CentroDeCustoID))
-		x.campos[campo] += valor
+	// cada centro recebe a parte dele: a conta inteira, ou a parte do rateio (rateio.go)
+	partes := l.partesDoRateio()
+	if len(partes) == 0 && l.CentroDeCustoID != "" {
+		partes = []ParteDoRateio{{CentroDeCustoID: l.CentroDeCustoID, Valor: l.liquido()}}
+	}
+	for _, p := range partes {
+		parte := int64(p.Valor) * sinal
+		x := d.em(skResumoDoCentroDeCusto(p.CentroDeCustoID))
+		x.campos[campo] += parte
 		x.campos[campoQuantidade] += sinal
 		if l.Tipo == Despesa {
-			c := d.em(skResumoDoCentroDeCustoPorCategoria(l.CentroDeCustoID, l.CategoriaID))
+			c := d.em(skResumoDoCentroDeCustoPorCategoria(p.CentroDeCustoID, l.CategoriaID))
 			c.fixos["categoriaId"] = l.CategoriaID
 			if pago {
-				c.campos[campoPago] += valor
+				c.campos[campoPago] += parte
 			} else {
-				c.campos[campoPendente] += valor
+				c.campos[campoPendente] += parte
 			}
 			c.campos[campoQuantidade] += sinal
 		}
@@ -129,6 +136,12 @@ func (d deltas) somar(l Conta, sinal int64) {
 		} else {
 			x.campos[campoSaidas] += valor
 		}
+		x.campos[campoQuantidade] += sinal
+	}
+	// a fatura paga quita o cartão: o que saiu do banco entra no cartão (como uma transferência; cartoes.go)
+	if pago && l.ehFatura() {
+		x := d.em(skResumoDaContaBancaria(l.FaturaDe))
+		x.campos[campoEntradas] += valor
 		x.campos[campoQuantidade] += sinal
 	}
 }
