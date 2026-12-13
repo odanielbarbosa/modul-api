@@ -2048,8 +2048,37 @@
           },
           "rotulo" : {
             "type" : "string"
+          },
+          "telas" : {
+            "type" : "array",
+            "description" : "Telas do módulo para o acesso personalizado (<RECURSO>.<TELA>_VISUALIZAR/_EDITAR). Vazio = só o módulo inteiro. Com algum acesso de tela do recurso, o usuário só usa as telas concedidas; sem nenhum, o módulo inteiro.",
+            "items" : {
+              "$ref" : "#/components/schemas/AcessoCatalogoTela"
+            }
           }
         }
+      },
+      "AcessoCatalogoTela" : {
+        "type" : "object",
+        "properties" : {
+          "caminho" : {
+            "type" : "string",
+            "description" : "Caminho do item de menu do módulo no front (o código é este caminho em maiúsculas, com _ no lugar de -)."
+          },
+          "codigo" : {
+            "type" : "string"
+          },
+          "operacoes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Operacao"
+            }
+          },
+          "rotulo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "caminho", "codigo", "operacoes", "rotulo" ]
       },
       "AlterarDominioEmpresaResultado" : {
         "type" : "object",

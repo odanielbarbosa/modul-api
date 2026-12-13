@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/catalogo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -182,3 +183,20 @@ type RecusaTudo struct{}
 
 // Conferir trata todo token como desatualizado.
 func (RecusaTudo) Conferir(context.Context, Usuario) (Situacao, error) { return Desatualizado, nil }
+
+// ExigirTela aplica o acesso por tela (catalogo.PodeUsarRota) a toda rota de módulo com telas, para quem tem acesso
+// personalizado nele: tela sem acesso = 403 COMUM.ACESSO_NEGADO. Sem usuário, operador ou sem acesso personalizado,
+// segue (a rota confere o acesso do módulo). Vai logo depois do Autenticar.
+func ExigirTela(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, ok := UsuarioDoContexto(r.Context())
+		leitura := r.Method == http.MethodGet || r.Method == http.MethodHead
+		if ok && !u.Operador() && !catalogo.PodeUsarRota(u.Acessos, r.URL.Path, leitura) {
+			slog.InfoContext(r.Context(), "acesso negado à tela", "caminho", r.URL.Path)
+			web.Problema(w, erros.PorStatus(http.StatusForbidden, "Acesso negado",
+				"Seu usuário não tem acesso a esta tela.", r.URL.Path))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
