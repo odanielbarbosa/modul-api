@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Config é a configuração da API.
@@ -82,7 +84,7 @@ type Config struct {
 	// URL pública do front (MODUL_APP_URL), base dos links dos e-mails. Obrigatória em prod; em dev,
 	// http://localhost:4200.
 	URLDoApp string
-	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: COMERCIAL), como no
+	// Módulos desligados neste ambiente (MODUL_MODULOS_DESLIGADOS, códigos separados por vírgula, ex.: ESTOQUE), como no
 	// Java: somem de /modulos e as rotas deles respondem 404. Só muda reiniciando.
 	ModulosDesligados []string
 	// Fonte do acumulado dos índices dos Contratos (MODUL_CONTRATOS_INDICES_FONTE): "banco-central" (padrão) ou
@@ -95,6 +97,10 @@ type Config struct {
 	URLDaFonteDoComercial        string
 	ChamadasPorMinutoDoComercial int
 	CotaDiariaDoComercial        int
+	// EmpresaDoComercial (MODUL_COMERCIAL_EMPRESA_ID): a empresa cujos leads o operador acompanha em
+	// /operacao/comercial (a do dono, onde os leads já estavam). Vazia = área do operador sem dados (404
+	// COMERCIAL.EMPRESA_NAO_CONFIGURADA) e as rotas antigas /comercial como antes.
+	EmpresaDoComercial string
 
 	// Console de Operação (modul.operacao do Java): BACKUP_NOTIFICAR_TOKEN autentica o POST /operacao/backups do
 	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta, as telas do
@@ -188,6 +194,8 @@ func Carregar() (Config, error) {
 	c.ChamadasPorMinutoDoComercial, err = inteiro("MODUL_COMERCIAL_CHAMADAS_POR_MINUTO", 30)
 	erros = append(erros, err)
 	c.CotaDiariaDoComercial, err = inteiro("MODUL_COMERCIAL_COTA_DIARIA", 300)
+	erros = append(erros, err)
+	c.EmpresaDoComercial, err = idDeEmpresa("MODUL_COMERCIAL_EMPRESA_ID")
 	erros = append(erros, err)
 	minutos, err := inteiro("MODUL_JWT_EXPIRACAO_MINUTOS", 15)
 	erros = append(erros, err)
@@ -318,6 +326,19 @@ func inteiro(nome string, padrao int) (int, error) {
 		return padrao, fmt.Errorf("%s deve ser um número inteiro positivo, não %q", nome, v)
 	}
 	return n, nil
+}
+
+// idDeEmpresa lê um UUID opcional (vazio = não configurado), já normalizado (minúsculo).
+func idDeEmpresa(nome string) (string, error) {
+	v := texto(nome, "")
+	if v == "" {
+		return "", nil
+	}
+	id, err := uuid.Parse(v)
+	if err != nil || id == uuid.Nil {
+		return "", fmt.Errorf("%s deve ser o id (UUID) de uma empresa, não %q", nome, v)
+	}
+	return id.String(), nil
 }
 
 // duracao lê "1h", "30m", "90s" (o mesmo formato do Spring para esses valores).

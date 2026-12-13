@@ -88,10 +88,6 @@ var modulos = []Modulo{
 		Recursos: []Recurso{{"FINANCEIRO", "Financeiro", 10, true}}},
 	{Codigo: "IDENTIDADE_ACESSO", Nome: "Identidade e Acesso", Descricao: "Usuários, autenticação e acessos.",
 		Tipo: Plataforma, Recursos: []Recurso{{"USUARIOS", "Usuários", 30, true}}},
-	{Codigo: "COMERCIAL", Nome: "Comercial",
-		Descricao: "Encontre empresas ativas por ramo, cidade e tempo de mercado na base pública do CNPJ e acompanhe cada contato num funil (Kanban) até virar cliente.",
-		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/comercial",
-		Recursos: []Recurso{{"COMERCIAL", "Comercial", 50, true}}},
 	{Codigo: "ORCAMENTOS", Nome: "Orçamentos",
 		Descricao: "Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.",
 		Tipo:      Negocio, Licenciavel: true, PrefixoAPI: "/orcamentos",
@@ -104,6 +100,23 @@ var modulos = []Modulo{
 			{"GESTAO_DO_NEGOCIO", "Gestão do ModulAI", 55, false}}},
 	{Codigo: "PLATAFORMA", Nome: "Plataforma", Descricao: "Fluxos de onboarding e ciclo de vida das empresas.",
 		Tipo: Plataforma},
+}
+
+// retirados são os módulos que saíram do catálogo mas ainda podem estar gravados (licenças, planos, acessos dos
+// usuários, MODUL_MODULOS_DESLIGADOS): quem valida um código os ignora em vez de recusar. COMERCIAL (dez/2026) virou
+// área do operador, em /operacao/comercial (internal/comercial), sem licença nem acesso próprio.
+var retirados = []string{"COMERCIAL"}
+
+// Retirado diz se o código (de módulo, ou de acesso <MODULO>_VISUALIZAR / _EDITAR) é de um módulo retirado do
+// catálogo. Sem diferença de caixa nem espaços nas pontas.
+func Retirado(codigo string) bool {
+	codigo = strings.ToUpper(strings.TrimSpace(codigo))
+	for _, r := range retirados {
+		if codigo == r || codigo == r+"_"+Visualizar || codigo == r+"_"+Editar {
+			return true
+		}
+	}
+	return false
 }
 
 type recursoDoModulo struct {
