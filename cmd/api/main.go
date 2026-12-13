@@ -30,6 +30,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comunicacao"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/estoque"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
@@ -197,6 +198,11 @@ func rodar() error {
 	})
 	modulos = append(modulos, modAuditoria, modAtividade)
 	modPlataforma.RegistrarLimpeza(auditoria.Tabela.Nome, modAuditoria.LimparEmpresa)
+
+	// Novidades do mês e sugestões de melhoria (o operador cadastra e lê no app de gestão).
+	modComunicacao := comunicacao.Novo(comunicacao.Deps{Dynamo: cliente, Relogio: r, Pessoas: pessoasDaComunicacao{modPlataforma}})
+	modulos = append(modulos, modComunicacao)
+	modPlataforma.RegistrarLimpeza(comunicacao.Tabela.Nome, modComunicacao.LimparEmpresa)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -399,6 +405,31 @@ func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.Empresa
 }
 
 // plataformaDoConsole dá ao Console de Operação as empresas, os usuários de cada uma e os operadores.
+// pessoasDaComunicacao: o nome da pessoa e da empresa que a sugestão copia.
+type pessoasDaComunicacao struct{ p *plataforma.Modulo }
+
+func (a pessoasDaComunicacao) Autor(ctx context.Context, e tenant.EmpresaID, usuario string) (comunicacao.Autor, error) {
+	var autor comunicacao.Autor
+	u, ok, err := a.p.BuscarUsuario(ctx, usuario)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.Nome, autor.Login, autor.Email = u.Nome, u.Login, u.Email
+	}
+	emp, ok, err := a.p.Empresa(ctx, e)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.EmpresaNome = emp.NomeFantasia
+		if autor.EmpresaNome == "" {
+			autor.EmpresaNome = emp.RazaoSocial
+		}
+	}
+	return autor, nil
+}
+
 type plataformaDoConsole struct{ p *plataforma.Modulo }
 
 func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, error) {
