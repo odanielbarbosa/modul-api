@@ -308,7 +308,7 @@ func (m *Modulo) novidadesDoCliente(w http.ResponseWriter, r *http.Request) erro
 }
 
 type marcarVistasCommand struct {
-	Ids []string `json:"ids" validate:"required,min=1" msg:"required,min:informe as novidades vistas"`
+	IDs []string `json:"ids" validate:"required,min=1" msg:"required,min:informe as novidades vistas"`
 }
 
 // marcarVistas junta os ids ao conjunto do usuário (ADD: duas abas ao mesmo tempo não perdem nada).
@@ -317,12 +317,12 @@ func (m *Modulo) marcarVistas(w http.ResponseWriter, r *http.Request) error {
 	if err := web.LerJSON(r, &c); err != nil {
 		return err
 	}
-	if len(c.Ids) > maximoDeVistas {
+	if len(c.IDs) > maximoDeVistas {
 		return dadosInvalidos("No máximo 50 novidades por vez.")
 	}
-	ids := make([]string, 0, len(c.Ids))
+	ids := make([]string, 0, len(c.IDs))
 	vistos := map[string]bool{}
-	for _, id := range c.Ids {
+	for _, id := range c.IDs {
 		u, err := uuid.Parse(id)
 		if err != nil {
 			return dadosInvalidos("Novidade inválida: " + id)
