@@ -116,7 +116,7 @@ func rodar() error {
 	modFinanceiro := financeiro.Novo(financeiro.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
-		Correio: correioPelaFila{deps.Fila}, Auditoria: modAuditoria,
+		Correio: correioPelaFila{deps.Fila}, Auditoria: modAuditoria, Empresas: empresaDoRecibo{modPlataforma},
 	}, financeiro.Config{URLDoApp: cfg.URLDoApp})
 	modContratos := contratos.Novo(contratos.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
@@ -333,11 +333,41 @@ func (a usuariosDaPlataforma) Buscar(ctx context.Context, id string) (financeiro
 	}, true, nil
 }
 
+// empresaDoRecibo dá ao financeiro os dados da empresa para o recibo.
+type empresaDoRecibo struct{ p *plataforma.Modulo }
+
+func (a empresaDoRecibo) Dados(ctx context.Context, e tenant.EmpresaID) (financeiro.DadosDaEmpresa, bool, error) {
+	emp, ok, err := a.p.Empresa(ctx, e)
+	if err != nil || !ok {
+		return financeiro.DadosDaEmpresa{}, ok, err
+	}
+	d := financeiro.DadosDaEmpresa{RazaoSocial: emp.RazaoSocial, NomeFantasia: emp.NomeFantasia, Cnpj: emp.Cnpj,
+		Telefone: emp.Telefone}
+	if end := emp.Endereco; end != nil {
+		linha := end.Logradouro + ", " + end.Numero
+		if end.Complemento != "" {
+			linha += ", " + end.Complemento
+		}
+		d.Endereco = linha + " - " + end.Bairro + " - " + end.Cidade + "/" + end.Uf
+		d.Cidade = end.Cidade
+	}
+	return d, true, nil
+}
+
 // correioPelaFila manda os e-mails do financeiro pela fila (com as novas tentativas do envio).
 type correioPelaFila struct{ f *fila.Fila }
 
 func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, html string) error {
 	return c.f.Publicar(ctx, email.Tipo, email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html})
+}
+
+// EnviarComAnexos manda o e-mail com anexos (os CSV dos relatórios por e-mail do Financeiro).
+func (c correioPelaFila) EnviarComAnexos(ctx context.Context, para, assunto, html string, anexos []financeiro.AnexoDoEmail) error {
+	m := email.Mensagem{Para: para, Assunto: assunto, CorpoHTML: html}
+	for _, a := range anexos {
+		m.Anexos = append(m.Anexos, email.Anexo{Nome: a.Nome, Tipo: a.Tipo, Conteudo: a.Conteudo})
+	}
+	return c.f.Publicar(ctx, email.Tipo, m)
 }
 
 // usuariosDosContratos dá aos Contratos o nome do autor de uma alteração e os destinatários dos avisos.

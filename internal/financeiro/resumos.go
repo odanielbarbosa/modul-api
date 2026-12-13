@@ -102,17 +102,23 @@ func (d deltas) somar(l Conta, sinal int64) {
 	case l.Tipo == Despesa:
 		campo = campoDespesasPendentes
 	}
-	if l.CentroDeCustoID != "" {
-		x := d.em(skResumoDoCentroDeCusto(l.CentroDeCustoID))
-		x.campos[campo] += valor
+	// cada centro recebe a parte dele: a conta inteira, ou a parte do rateio (rateio.go)
+	partes := l.partesDoRateio()
+	if len(partes) == 0 && l.CentroDeCustoID != "" {
+		partes = []ParteDoRateio{{CentroDeCustoID: l.CentroDeCustoID, Valor: l.liquido()}}
+	}
+	for _, p := range partes {
+		parte := int64(p.Valor) * sinal
+		x := d.em(skResumoDoCentroDeCusto(p.CentroDeCustoID))
+		x.campos[campo] += parte
 		x.campos[campoQuantidade] += sinal
 		if l.Tipo == Despesa {
-			c := d.em(skResumoDoCentroDeCustoPorCategoria(l.CentroDeCustoID, l.CategoriaID))
+			c := d.em(skResumoDoCentroDeCustoPorCategoria(p.CentroDeCustoID, l.CategoriaID))
 			c.fixos["categoriaId"] = l.CategoriaID
 			if pago {
-				c.campos[campoPago] += valor
+				c.campos[campoPago] += parte
 			} else {
-				c.campos[campoPendente] += valor
+				c.campos[campoPendente] += parte
 			}
 			c.campos[campoQuantidade] += sinal
 		}
@@ -130,6 +136,12 @@ func (d deltas) somar(l Conta, sinal int64) {
 		} else {
 			x.campos[campoSaidas] += valor
 		}
+		x.campos[campoQuantidade] += sinal
+	}
+	// a fatura paga quita o cartão: o que saiu do banco entra no cartão (como uma transferência; cartoes.go)
+	if pago && l.ehFatura() {
+		x := d.em(skResumoDaContaBancaria(l.FaturaDe))
+		x.campos[campoEntradas] += valor
 		x.campos[campoQuantidade] += sinal
 	}
 }

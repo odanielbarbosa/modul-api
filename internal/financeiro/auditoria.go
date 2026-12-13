@@ -88,6 +88,7 @@ func camposDoFornecedorOuCliente(c FornecedorOuCliente) campos {
 	return campos{
 		"nome": c.Nome, "tipo": c.Tipo, "documento": textoOuNulo(c.Documento), "telefone": textoOuNulo(c.Telefone),
 		"email": textoOuNulo(c.Email), "observacoes": textoOuNulo(c.Observacoes), "ativa": c.Ativa,
+		"funcao": textoOuNulo(c.Funcao), "chavePix": textoOuNulo(c.ChavePix), "salario": dinheiroOuNulo(c.Salario), "diaria": dinheiroOuNulo(c.Diaria),
 	}
 }
 

@@ -174,8 +174,12 @@ func AcessosDoAdminDaEmpresa() []string {
 	return acessos
 }
 
-// AcessoValido diz se o código é um acesso conhecido (já normalizado: maiúsculo, sem espaços).
+// AcessoValido diz se o código é um acesso conhecido (já normalizado: maiúsculo, sem espaços), de recurso ou de
+// tela (ver telas.go).
 func AcessoValido(codigo string) bool {
+	if _, _, _, ok := AcessoDeTela(codigo); ok {
+		return true
+	}
 	for _, r := range recursos {
 		if codigo == r.AcessoVisualizar() || codigo == r.AcessoEditar() {
 			return true
