@@ -68,9 +68,11 @@ func (u usuariosFalsos) AtivosComAcesso(_ context.Context, e tenant.EmpresaID, _
 
 type empresasFalsas struct{}
 
+var logoDeTeste = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+
 func (empresasFalsas) Dados(context.Context, tenant.EmpresaID) (DadosDaEmpresa, bool, error) {
 	return DadosDaEmpresa{RazaoSocial: "CONSTRUTORA SOL LTDA", NomeFantasia: "Construtora Sol", Cnpj: "11222333000181",
-		Telefone: "47999990000", Endereco: "Rua A, 10 · Centro · Blumenau/SC"}, true, nil
+		Telefone: "47999990000", Endereco: "Rua A, 10 · Centro · Blumenau/SC", LogoAtualizadoEm: &logoDeTeste}, true, nil
 }
 
 // contratosFalsos guarda os contratos criados (pelo id: repetir não cria outro).
@@ -420,13 +422,14 @@ func TestModeloEProposta(t *testing.T) {
 	o := a.criar(a.a, corpoBasico)
 	var p struct {
 		Orcamento    orcamentoJSON `json:"orcamento"`
-		Empresa      struct{ Nome, Cnpj, Endereco string }
+		Empresa      struct{ Nome, Cnpj, Endereco, LogoAtualizadoEm string }
 		Rodape       string `json:"rodape"`
 		TotalEmReais string `json:"totalEmReais"`
 	}
 	a.ok(200, a.leitor, "GET", "/"+o.ID+"/proposta", "", &p)
 	if p.Orcamento.ID != o.ID || p.Empresa.Nome != "Construtora Sol" || p.Empresa.Cnpj != "11.222.333/0001-81" ||
-		p.Rodape != "Obrigado pela preferência" || p.TotalEmReais != "R$ 2.523,25" {
+		p.Rodape != "Obrigado pela preferência" || p.TotalEmReais != "R$ 2.523,25" ||
+		p.Empresa.LogoAtualizadoEm != "2026-12-12T10:00:00Z" {
 		t.Fatalf("proposta: %+v", p)
 	}
 }

@@ -719,6 +719,11 @@
             "type" : "string",
             "description" : "Numa linha."
           },
+          "logoAtualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Versão do logo da empresa (null = sem logo); a imagem vem de GET /minha-empresa/logo?v=<isto>"
+          },
           "nome" : {
             "type" : "string",
             "description" : "Nome fantasia, ou a razão social."
