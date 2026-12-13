@@ -315,6 +315,7 @@ func (m *Modulo) importarExtrato(w http.ResponseWriter, r *http.Request) error {
 		}
 		t := m.novaTransacao()
 		t.gravar(item, naoExiste, nil)
+		m.somarPendentes(t, e, 1)
 		if err := m.executar(ctx, t); err != nil {
 			if dynamo.CondicaoFalhou(err) {
 				resposta.Repetidas++
@@ -346,6 +347,8 @@ type respostaDaLinha struct {
 	Situacao  string               `json:"situacao"`
 	ContaID   *string              `json:"contaId"`
 	Sugestoes []respostaDaSugestao `json:"sugestoes"`
+	// Regra que bate na linha pendente sem sugestão (regras_do_extrato.go): "Lançar como <categoria>".
+	Regra *respostaDaRegra `json:"regra"`
 }
 
 func deLinha(l LinhaDoExtrato, sugestoes []Conta) respostaDaLinha {
@@ -376,10 +379,11 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, ok, err := m.contaBancaria(ctx, e, conta); err != nil || !ok {
-		if err != nil {
-			return err
-		}
+	banco, ok, err := m.contaBancaria(ctx, e, conta)
+	if err != nil {
+		return err
+	}
+	if !ok {
 		return erroContaBancariaNaoEncontrada(conta)
 	}
 	linhas, err := m.linhasDoExtrato(ctx, e, conta)
@@ -387,8 +391,12 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var abertas []Conta
+	var regras []RegraDoExtrato
 	if situacao == LinhaPendente || situacao == "TODAS" {
 		if abertas, err = m.contasEmAberto(ctx, e); err != nil {
+			return err
+		}
+		if regras, err = m.regrasDoExtrato(ctx, e); err != nil {
 			return err
 		}
 	}
@@ -404,10 +412,17 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 			continue
 		}
 		var sugestoes []Conta
-		if l.Situacao == LinhaPendente {
+		if l.Situacao == LinhaPendente && banco.Tipo != TipoCartao {
 			sugestoes = sugerir(l, abertas)
 		}
-		resposta = append(resposta, deLinha(l, sugestoes))
+		linha := deLinha(l, sugestoes)
+		if l.Situacao == LinhaPendente && len(sugestoes) == 0 && l.Valor != 0 {
+			if regra := regraDaLinha(l, regras); regra != nil {
+				resposta := deRegra(*regra)
+				linha.Regra = &resposta
+			}
+		}
+		resposta = append(resposta, linha)
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }
@@ -441,6 +456,12 @@ func (m *Modulo) mudarLinha(t *transacao, e tenant.EmpresaID, l LinhaDoExtrato, 
 		valores[":conta"] = s(contaID)
 	}
 	t.atualizar(m.chave(e, skExtrato(l.ContaBancariaID, l.ID)), expr, "situacao = :de", nil, valores)
+	switch {
+	case de == LinhaPendente && para != LinhaPendente:
+		m.somarPendentes(t, e, -1)
+	case de != LinhaPendente && para == LinhaPendente:
+		m.somarPendentes(t, e, 1)
+	}
 }
 
 type pedidoDeConciliacao struct {
@@ -467,7 +488,7 @@ func (m *Modulo) conciliarLinha(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID); err != nil {
+	if _, err := m.contaParaPagar(ctx, e, l.ContaBancariaID); err != nil {
 		return err
 	}
 	for tentativa := 1; ; tentativa++ {
@@ -539,8 +560,12 @@ func (m *Modulo) lancarLinha(w http.ResponseWriter, r *http.Request) error {
 	}
 	e := empresa(r)
 	ctx := r.Context()
-	if _, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID); err != nil {
+	banco, err := m.contaParaMovimento(ctx, e, l.ContaBancariaID)
+	if err != nil {
 		return err
+	}
+	if banco.Tipo == TipoCartao {
+		return m.lancarLinhaDoCartao(w, r, banco, l, p)
 	}
 	tipo := tipoDaLinha(l)
 	c, err := m.categoriaDaEmpresa(ctx, e, p.Categoria, tipo)

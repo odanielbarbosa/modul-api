@@ -74,7 +74,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | Tabela | Dentro do item | Itens na partição da empresa | Resumos |
 |---|---|---|---|
 | `plataforma` | usuário: acessos; empresa: dados e módulos | usuários (GSI1), sessões (globais, com TTL) | — |
-| `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
+| `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências, linhas do extrato (`EXTRATO#<banco>#<id>`), regras do extrato por palavra (`REGRAEXTRATO#<id>`, até 200; o casamento com as linhas é feito na leitura) | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
 | `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material | materiais, locais (com a marca do nome), movimentos, marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`) | — (o funil e os ganhos e perdas somam na leitura da partição) |
@@ -84,6 +84,37 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 | `comunicacao` | as novidades que o usuário já viu (um conjunto de ids por usuário, `NOVIDADES_VISTAS#<usuário>`, `ADD`) | sugestões de melhoria (`SUGESTAO#<id>`, com a cópia do nome da empresa e da pessoa; GSI1 global `SUGESTOES` / `<criadoEm>#<id>` para a lista do operador, que filtra situação e módulo na leitura) | — (novidades são globais: `NOVIDADE#<id>`, GSI1 `NOVIDADES` / `<publicadaEm>#<id>`) |
+
+**Quem me deve (financeiro, `devedores.go`).** Lê só o índice das contas em aberto (GSI3, `PENDENTE`, por
+vencimento), fica com as receitas vencidas antes de hoje e agrupa por cliente na memória; o nome, o telefone e o e-mail
+vêm do cadastro do cliente (um `GetItem` por cliente). Nada de varrer as pagas nem de item de resumo novo.
+
+**DRE por competência (financeiro, `dre.go`).** De 1 a 12 meses, calculada na leitura: as contas da empresa com a
+competência no intervalo (a data de vencimento pode estar em qualquer mês, então a consulta não limita a faixa de
+datas, como a lista com "Período pelo: Competência") e as projeções dos recorrentes, somadas por tipo, categoria e
+mês. Fatura do cartão e conta cancelada ficam fora. Sem item de resumo novo: se a partição crescer demais, o próximo
+passo é um resumo por competência e categoria gravado na transação da conta.
+
+**Rateio entre centros de custo (financeiro, `rateio.go`).** A conta avulsa pode se dividir entre 2 e 10 centros, por valor ou por percentual (todas as partes do mesmo jeito; a soma tem de dar o valor final ou 100%, senão 422 `RATEIO_INVALIDO`). As partes ficam DENTRO da conta (`rateio`, em centavos). O centro principal (`centroDeCustoId`) é o da maior parte (empate: a primeira) e segue no GSI1 da própria conta; cada outro centro ganha um item ponteiro `RATEIO#<conta>#<centro>` só com o GSI1 daquele centro (SK = a da conta) e `onde` (a SK da conta), gravado e apagado na mesma transação da conta. A lista por centro lê o GSI1 e troca o ponteiro pela conta (um `GetItem` por ponteiro). Os resumos por centro e por centro e categoria somam a parte de cada centro (o mesmo `somar` da conferência noturna); desconto ou juros na baixa refazem as partes na proporção (maior resto). Fluxo de caixa, por categoria e DRE filtrados por centro contam só a parte do centro. Renomear o centro acerta o nome nas partes. O parcelado e o recorrente não rateiam.
+
+**Funcionários (financeiro, `funcionarios.go`).** O funcionário é um `FORNECEDORCLIENTE#` do tipo `FUNCIONARIO`, com função, chave Pix, salário e diária no próprio item: é o favorecido (`fornecedorOuClienteId`) das contas a pagar de salário, diária e adiantamento, então o GSI2, o resumo por fornecedor e o filtro das contas valem sem item novo. "Quanto paguei a cada funcionário" soma na leitura: os funcionários da partição e, de cada um, as contas do GSI2 pagas no período (pela data do pagamento). A lista sem tipo traz os funcionários (sugestões da conta); `tipo` CLIENTE/FORNECEDOR/AMBOS não; `funcionarios=false` os tira.
+
+**Régua de cobrança (financeiro, `regua.go`).** A configuração da empresa é um item `REGUA` (dias antes, no dia, dias depois, assunto, texto com variáveis e "Como pagar"); ligada, entra no GSI5 (`FINANCEIRO#REGUA`) para a rotina diária das 8h achar as empresas. A rotina lê as pendentes do GSI3 na janela dos passos e, para cada conta a receber com cliente com e-mail e sem `semRegua` (atributo da conta), escolhe o passo devido (o mais recente cujo dia chegou) e grava `COBRANCA#<conta>#<passo>` com `attribute_not_exists` ANTES de mandar o e-mail: o item é o histórico e a trava (cada passo sai uma vez; se o e-mail falhar, não se repete). Até 200 e-mails por empresa por dia. Conta paga ou cancelada sai do GSI3 e não recebe nada.
+
+**Relatórios por e-mail (financeiro, `relatorios.go`).** A escolha de cada pessoa é um item `RELATORIOS#<usuário>` (modelos, frequência, até 5 destinatários, CSV); com relatório e destinatário entra no GSI5 (`FINANCEIRO#RELATORIOS`, SK `empresa#usuário`), como o aviso de vencimento. A rotina das 7h20 (segunda: semanais; dia 1: mensais) grava `ultimoEnvio` com condição antes de mandar, para não repetir no dia. O conteúdo sai das consultas que já existem (DRE por competência, pendentes do GSI3, quem me deve). "Enviar agora" conta os envios do dia num item `RELATORIOS_AGORA#<usuário>#<dia>` com `expiraEm` (até 10). O CSV vai anexo na mensagem da fila (até 200 KB).
+
+**Contador "A conciliar" (financeiro, `contadores.go`).** Um item `CONTADOR#EXTRATO` com `pendentes`, somado (`ADD`) na mesma transação de cada mudança de linha do extrato (importar +1; conciliar, lançar ou ignorar -1; desfazer +1; excluir o caixa ou banco, menos as pendentes dele). Só vale depois de uma recontagem (`recontado`): na primeira leitura conta as linhas `EXTRATO#` e grava com condição de que o contador não tenha mudado no meio. `GET /extrato/a-conciliar` lê um item só.
+
+**Cartão de crédito (financeiro, `cartoes.go`).** O cartão é um "caixa e banco" do tipo `CARTAO_CREDITO`, com o dia
+de fechamento e o de vencimento. A compra é uma conta de despesa já paga pelo cartão (`cartaoId`, `fatura` = o mês do
+vencimento da fatura em que caiu; parcelada, uma parcela por fatura). A fatura é UMA conta a pagar por cartão e mês,
+com id fixo (UUID v5 do cartão com o mês), criada com a primeira compra e somada a cada compra na mesma transação; as
+compras de uma fatura são lidas pela faixa de datas (dois meses antes do vencimento até ele) filtrando `fatura`.
+**Sem contar duas vezes:** a compra é a despesa (entra nos resumos de centro, categoria e fornecedor, no fluxo de caixa
+e no "por categoria", e tira do saldo do cartão); a fatura (`faturaDe`) fica FORA dos totais de resultado (fluxo de
+caixa e "por categoria" a pulam; não tem centro nem fornecedor) e, paga, só mexe nos saldos: sai do banco e entra no
+cartão, como uma transferência. A fatura e a compra não se editam nem se cancelam pelas Contas
+(`CONTA_DO_CARTAO`); o cartão não paga conta nem entra em transferência (`CARTAO_NAO_PAGA_CONTA`).
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e

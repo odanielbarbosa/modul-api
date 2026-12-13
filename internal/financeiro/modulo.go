@@ -15,6 +15,7 @@
 //	SK = ANEXO#<conta>#<id>             metadados do comprovante (o arquivo fica no S3)
 //	SK = AVISO#<usuário>                a escolha do aviso por e-mail
 //	SK = SEQ#CONTA                      o último número de conta da empresa
+//	SK = REGRAEXTRATO#<id>              regra de conciliação por palavra do extrato
 //	SK = FILTROS#<usuário>              os filtros salvos da pessoa na tela Contas ("Meus filtros")
 //	SK = ETIQUETAS                      as etiquetas já usadas nas contas (conjunto, ADD na transação; só sugestão)
 //	SK = CONTABANCARIA#<id>, CONTABANCARIANOME#<nome>, RESUMO#CONTABANCARIA#<id>, TRANSF#<id>   caixa e bancos
@@ -100,6 +101,19 @@ type Correio interface {
 	Enviar(ctx context.Context, para, assunto, html string) error
 }
 
+// CorreioComAnexos é o correio que também manda anexos (o CSV dos relatórios por e-mail). Opcional: sem ele, o
+// relatório vai só no corpo.
+type CorreioComAnexos interface {
+	EnviarComAnexos(ctx context.Context, para, assunto, html string, anexos []AnexoDoEmail) error
+}
+
+// AnexoDoEmail é um arquivo anexo a um e-mail.
+type AnexoDoEmail struct {
+	Nome     string
+	Tipo     string
+	Conteudo []byte
+}
+
 // Deps do módulo.
 type Deps struct {
 	Dynamo   *dynamo.Cliente
@@ -110,6 +124,8 @@ type Deps struct {
 	Licencas Licencas
 	Usuarios Usuarios
 	Correio  Correio
+	// Empresas dá os dados da empresa para o recibo; nil = SemEmpresas.
+	Empresas Empresas
 	// Auditoria grava a trilha de auditoria na transação de cada mudança; nil = auditoriaapi.Desligada.
 	Auditoria auditoriaapi.Trilha
 }
@@ -131,6 +147,7 @@ type Modulo struct {
 	licencas Licencas
 	usuarios Usuarios
 	correio  Correio
+	empresas Empresas
 	trilha   auditoriaapi.Trilha
 	cfg      Config
 }
@@ -146,10 +163,14 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Usuarios == nil {
 		d.Usuarios = SemUsuarios{}
 	}
+	if d.Empresas == nil {
+		d.Empresas = SemEmpresas{}
+	}
 	m := &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
-		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, trilha: d.Auditoria,
-		cfg: cfg,
+		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, correio: d.Correio, empresas: d.Empresas,
+		trilha: d.Auditoria,
+		cfg:    cfg,
 	}
 	if d.Fila != nil {
 		m.registrarTratadores(d.Fila)
@@ -163,7 +184,7 @@ func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.Definica
 const raiz = "/financeiro"
 
 // Rotas do módulo. GET exige FINANCEIRO_VISUALIZAR e o resto _EDITAR (a regra padrão do Java), salvo o
-// PUT /avisos/meu, que é escolha de cada pessoa sobre ela mesma (_VISUALIZAR). Toda rota exige empresa e licença.
+// PUT /avisos/meu e os relatórios por e-mail, que são escolha de cada pessoa sobre ela mesma (_VISUALIZAR). Toda rota exige empresa e licença.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	r := func(metodo, caminho string, h web.Handler) {
 		acesso := AcessoEditar
@@ -179,6 +200,11 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 	r("GET", "/fornecedores-e-clientes", m.listarFornecedoresOuClientes)
 	r("POST", "/fornecedores-e-clientes", m.criarFornecedorOuCliente)
+	r("GET", "/fornecedores-e-clientes/pagamentos-a-funcionarios", m.pagamentosAFuncionarios)
+	r("GET", "/regua-de-cobranca", m.consultarRegua)
+	r("PUT", "/regua-de-cobranca", m.definirRegua)
+	r("GET", "/contas/{id}/cobranca", m.cobrancaDaConta)
+	r("PUT", "/contas/{id}/cobranca", m.definirCobrancaDaConta)
 	r("GET", "/fornecedores-e-clientes/{id}", m.buscarFornecedorOuCliente)
 	r("PUT", "/fornecedores-e-clientes/{id}", m.editarFornecedorOuCliente)
 	r("DELETE", "/fornecedores-e-clientes/{id}", m.excluirFornecedorOuCliente)
@@ -198,6 +224,9 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas/etiquetas", m.listarEtiquetas)
 	r("GET", "/contas/fluxo-de-caixa", m.fluxoDeCaixa)
 	r("GET", "/contas/por-categoria", m.porCategoria)
+	r("GET", "/contas/quem-me-deve", m.quemMeDeve)
+	r("GET", "/contas/dre", m.dre)
+	r("GET", "/contas/{id}/recibo", m.reciboDaConta)
 	r("POST", "/contas/parcelado", m.registrarParcelamento)
 	r("POST", "/contas/lote/pagar", m.pagarEmLote)
 	r("POST", "/contas/lote/cancelar", m.cancelarEmLote)
@@ -221,16 +250,28 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/contas-bancarias/{id}", m.buscarContaBancaria)
 	r("PUT", "/contas-bancarias/{id}", m.editarContaBancaria)
 	r("DELETE", "/contas-bancarias/{id}", m.excluirContaBancaria)
+	r("GET", "/extrato/a-conciliar", m.aConciliar)
 	r("POST", "/contas-bancarias/{id}/extrato", m.importarExtrato)
 	r("GET", "/contas-bancarias/{id}/extrato", m.listarExtrato)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/conciliar", m.conciliarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/lancar", m.lancarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/ignorar", m.ignorarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/desfazer", m.desfazerIgnorar)
+	r("GET", "/extrato/regras", m.listarRegrasDoExtrato)
+	r("POST", "/extrato/regras", m.criarRegraDoExtrato)
+	r("PUT", "/extrato/regras/{regraId}", m.editarRegraDoExtrato)
+	r("DELETE", "/extrato/regras/{regraId}", m.excluirRegraDoExtrato)
+	r("POST", "/cartoes/{id}/compras", m.registrarCompra)
+	r("POST", "/cartoes/{id}/compras/{contaId}/cancelar", m.cancelarCompra)
+	r("GET", "/cartoes/{id}/faturas", m.listarFaturas)
+	r("GET", "/cartoes/{id}/faturas/{mes}", m.buscarFatura)
 	r("GET", "/transferencias", m.listarTransferencias)
 	r("POST", "/transferencias", m.registrarTransferencia)
 	r("DELETE", "/transferencias/{id}", m.excluirTransferencia)
 
+	r("GET", "/relatorios-por-email", m.consultarRelatorios)
+	m.registrar(rt, "PUT "+raiz+"/relatorios-por-email", AcessoVisualizar, m.definirRelatorios)
+	m.registrar(rt, "POST "+raiz+"/relatorios-por-email/enviar-agora", AcessoVisualizar, m.enviarRelatoriosAgora)
 	r("GET", "/avisos/meu", m.consultarMeuAviso)
 	m.registrar(rt, "PUT "+raiz+"/avisos/meu", AcessoVisualizar, m.definirMeuAviso)
 }
