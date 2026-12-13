@@ -29,9 +29,11 @@ type planoResposta struct {
 	Descricao        *string  `json:"descricao"`
 	Modulos          []string `json:"modulos"`
 	LimiteDeUsuarios *int     `json:"limiteDeUsuarios"`
-	Ativo            bool     `json:"ativo"`
-	Padrao           bool     `json:"padrao"`
-	Versao           int64    `json:"versao"`
+	// LimiteDeEmpresas: quantas empresas a conta pode ter (1 nos planos de antes do multiempresa).
+	LimiteDeEmpresas int   `json:"limiteDeEmpresas"`
+	Ativo            bool  `json:"ativo"`
+	Padrao           bool  `json:"padrao"`
+	Versao           int64 `json:"versao"`
 	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes"`
 	// PrecoMensal e PrecoAnual (reais, 2 casas); nulo = não vendido nesse ciclo.
@@ -67,7 +69,7 @@ func doPlano(p Plano) planoResposta {
 		modulos = []string{}
 	}
 	return planoResposta{ID: p.ID, Codigo: p.Codigo, Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
-		LimiteDeUsuarios: p.LimiteDeUsuarios, Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
+		LimiteDeUsuarios: p.LimiteDeUsuarios, LimiteDeEmpresas: p.empresas(), Ativo: p.Ativo, Padrao: p.Padrao, Versao: p.Versao,
 		PedidosDaLiaPorMes: p.PedidosDaLiaPorMes, PrecoMensal: deCentavos(p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
 		PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite,
 		PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia)}
@@ -137,6 +139,8 @@ type dadosDoPlano struct {
 	Nome, Descricao  string
 	Modulos          []string
 	LimiteDeUsuarios *int
+	// LimiteDeEmpresas: nulo = mantém (na criação, 1).
+	LimiteDeEmpresas *int
 	Padrao           *bool
 	PrecoMensal      *Centavos
 	PrecoAnual       *Centavos
@@ -159,8 +163,10 @@ type pedidoDeCriarPlano struct {
 	Descricao        string   `json:"descricao" validate:"max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
 	Modulos          []string `json:"modulos" validate:"required" msg:"required:módulos é obrigatório (pode ser vazio)"`
 	LimiteDeUsuarios *int     `json:"limiteDeUsuarios" validate:"omitempty,gt=0" msg:"gt:limite de usuários deve ser maior que zero"`
-	Padrao           *bool    `json:"padrao"`
-	Ativo            *bool    `json:"ativo"`
+	// LimiteDeEmpresas: quantas empresas a conta pode ter (1 a 99). Nulo = mantém (na criação, 1).
+	LimiteDeEmpresas *int  `json:"limiteDeEmpresas" validate:"omitempty,gte=1,lte=99" msg:"gte,lte:empresas no plano deve ser de 1 a 99"`
+	Padrao           *bool `json:"padrao"`
+	Ativo            *bool `json:"ativo"`
 	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
 	// PrecoMensal e PrecoAnual: nulo = o plano não é vendido nesse ciclo.
@@ -183,7 +189,7 @@ type pedidoDeCriarPlano struct {
 }
 
 func (p pedidoDeCriarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.LimiteDeEmpresas, p.Padrao, p.PrecoMensal, p.PrecoAnual,
 		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia}
 }
 
@@ -192,9 +198,11 @@ type pedidoDeEditarPlano struct {
 	Descricao        string   `json:"descricao" validate:"max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
 	Modulos          []string `json:"modulos" validate:"required" msg:"required:módulos é obrigatório (pode ser vazio)"`
 	LimiteDeUsuarios *int     `json:"limiteDeUsuarios" validate:"omitempty,gt=0" msg:"gt:limite de usuários deve ser maior que zero"`
-	Padrao           *bool    `json:"padrao"`
-	Ativo            *bool    `json:"ativo" validate:"required" msg:"required:ativo é obrigatório"`
-	Versao           *int64   `json:"versao"`
+	// LimiteDeEmpresas: quantas empresas a conta pode ter (1 a 99). Nulo = mantém (na criação, 1).
+	LimiteDeEmpresas *int   `json:"limiteDeEmpresas" validate:"omitempty,gte=1,lte=99" msg:"gte,lte:empresas no plano deve ser de 1 a 99"`
+	Padrao           *bool  `json:"padrao"`
+	Ativo            *bool  `json:"ativo" validate:"required" msg:"required:ativo é obrigatório"`
+	Versao           *int64 `json:"versao"`
 	// PedidosDaLiaPorMes nulo = mantém o do plano (cliente antigo, que não manda o campo, não apaga o saldo).
 	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
 	// PrecoMensal e PrecoAnual: nulo = o plano deixa de ser vendido nesse ciclo.
@@ -217,7 +225,7 @@ type pedidoDeEditarPlano struct {
 }
 
 func (p pedidoDeEditarPlano) dados() dadosDoPlano {
-	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.Padrao, p.PrecoMensal, p.PrecoAnual,
+	return dadosDoPlano{p.Nome, p.Descricao, p.Modulos, p.LimiteDeUsuarios, p.LimiteDeEmpresas, p.Padrao, p.PrecoMensal, p.PrecoAnual,
 		p.PrecoMensalDepois, p.Destaque, p.Itens, p.OrdemNoSite, p.PedidosDoPacoteDaLia, p.PrecoDoPacoteDaLia}
 }
 
@@ -242,6 +250,13 @@ func alterar(p *Plano, pedido dadosDoPlano, modulos []string, ativo bool) error 
 	}
 	p.Nome, p.Descricao = strings.TrimSpace(pedido.Nome), strings.TrimSpace(pedido.Descricao)
 	p.Modulos, p.LimiteDeUsuarios, p.Ativo, p.Padrao = modulos, pedido.LimiteDeUsuarios, ativo, padrao
+	if e := pedido.LimiteDeEmpresas; e != nil {
+		if *e < 1 || *e > 99 {
+			return dadosInvalidos("DADOS_INVALIDOS", "Empresas no plano deve ser de 1 a 99.")
+		}
+		limite := *e
+		p.LimiteDeEmpresas = &limite
+	}
 	p.PrecoMensal, p.PrecoAnual = paraCentavos(pedido.PrecoMensal), paraCentavos(pedido.PrecoAnual)
 	if d := pedido.PrecoMensalDepois; d != nil {
 		switch {
@@ -597,6 +612,8 @@ type planoNoSite struct {
 	Modulos   []string `json:"modulos"`
 	// LimiteDeUsuarios: nulo = sem limite.
 	LimiteDeUsuarios *int `json:"limiteDeUsuarios"`
+	// LimiteDeEmpresas: quantas empresas a conta pode ter.
+	LimiteDeEmpresas int `json:"limiteDeEmpresas"`
 	// PedidosDaLiaPorMes: nulo = o padrão do ambiente.
 	PedidosDaLiaPorMes *int              `json:"pedidosDaLiaPorMes"`
 	PrecoMensal        Centavos          `json:"precoMensal"`
@@ -629,7 +646,7 @@ func (m *Modulo) planosNoSite(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 		lista = append(lista, planoNoSite{Nome: p.Nome, Descricao: opcional(p.Descricao), Modulos: modulos,
-			LimiteDeUsuarios: p.LimiteDeUsuarios, PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
+			LimiteDeUsuarios: p.LimiteDeUsuarios, LimiteDeEmpresas: p.empresas(), PedidosDaLiaPorMes: p.PedidosDaLiaPorMes,
 			PrecoMensal: Centavos(*p.PrecoMensal), PrecoAnual: deCentavos(p.PrecoAnual),
 			PrecoMensalDepois: deCentavos(p.PrecoMensalDepois), Destaque: p.Destaque, Itens: doItens(p.Itens), OrdemNoSite: p.OrdemNoSite,
 			PedidosDoPacoteDaLia: p.PedidosDoPacoteDaLia, PrecoDoPacoteDaLia: deCentavos(p.PrecoDoPacoteDaLia)})

@@ -82,17 +82,18 @@ type Destinatario struct {
 	Acessos   []string
 }
 
-// Usuarios busca o destinatário de um aviso. Até o módulo plataforma expor a busca no pacote api dele, o main liga
-// SemUsuarios (nenhum aviso sai).
+// Usuarios busca o destinatário de um aviso: o usuário visto na empresa (os acessos de lá; quem não é membro dela
+// volta com a empresa de origem). Até o módulo plataforma expor a busca no pacote api dele, o main liga SemUsuarios
+// (nenhum aviso sai).
 type Usuarios interface {
-	Buscar(ctx context.Context, usuarioID string) (Destinatario, bool, error)
+	Buscar(ctx context.Context, e tenant.EmpresaID, usuarioID string) (Destinatario, bool, error)
 }
 
 // SemUsuarios não conhece ninguém.
 type SemUsuarios struct{}
 
 // Buscar nunca acha.
-func (SemUsuarios) Buscar(context.Context, string) (Destinatario, bool, error) {
+func (SemUsuarios) Buscar(context.Context, tenant.EmpresaID, string) (Destinatario, bool, error) {
 	return Destinatario{}, false, nil
 }
 

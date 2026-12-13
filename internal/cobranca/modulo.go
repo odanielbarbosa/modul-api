@@ -49,6 +49,9 @@ func (p Pagador) cliente(referencia string) ClienteNovo {
 type Empresas interface {
 	// Pagador da empresa; usuario é quem está assinando (o e-mail dele vai para o Asaas mandar as faturas).
 	Pagador(ctx context.Context, empresa tenant.EmpresaID, usuario string) (Pagador, bool, error)
+	// Titular é a titular da conta da empresa (ela mesma, se é a titular): só a titular assina; a secundária vê a
+	// assinatura da titular.
+	Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error)
 }
 
 // Deps são as dependências do módulo.
@@ -110,6 +113,29 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 func daEmpresa(acesso string, h web.Handler) http.Handler {
 	return auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(h))
+}
+
+var errSoNaTitular = erros.Novo(erros.RegraDeNegocio, "COBRANCA.SO_NA_TITULAR",
+	"A assinatura é da empresa titular da conta. Troque para ela no seletor de empresas para mudar a assinatura.")
+
+// daConta é a empresa cuja assinatura vale para a do token: a titular da conta.
+func (m *Modulo) daConta(ctx context.Context, e tenant.EmpresaID) (tenant.EmpresaID, error) {
+	if m.empresas == nil {
+		return e, nil
+	}
+	return m.empresas.Titular(ctx, e)
+}
+
+// exigirTitular: assinar e cancelar só na titular (422 COBRANCA.SO_NA_TITULAR na secundária).
+func (m *Modulo) exigirTitular(ctx context.Context, e tenant.EmpresaID) error {
+	titular, err := m.daConta(ctx, e)
+	if err != nil {
+		return err
+	}
+	if titular != e {
+		return errSoNaTitular
+	}
+	return nil
 }
 
 var errSoOperador = erros.Novo(erros.AcessoNegado, "COMUM.ACESSO_NEGADO", "Só o operador da plataforma.")

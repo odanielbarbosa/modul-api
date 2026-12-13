@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -88,6 +89,10 @@ type respostaDaEmpresa struct {
 	Versao       int64     `json:"versao"`
 	// LogoAtualizadoEm: quando o logo mudou (null = sem logo); o front põe na URL do logo (?v=) para furar o cache.
 	LogoAtualizadoEm *time.Time `json:"logoAtualizadoEm"`
+	// TitularID: a titular da conta (null = esta é a titular). Secundarias e EmpresasExtras só na titular.
+	TitularID      *string  `json:"titularId"`
+	Secundarias    []string `json:"secundarias"`
+	EmpresasExtras int      `json:"empresasExtras"`
 }
 
 func daEmpresa(e Empresa) respostaDaEmpresa {
@@ -104,6 +109,14 @@ func daEmpresa(e Empresa) respostaDaEmpresa {
 		t := instante(e.LogoAtualizadoEm)
 		r.LogoAtualizadoEm = &t
 	}
+	if e.TitularID != "" {
+		r.TitularID = &e.TitularID
+	}
+	r.Secundarias = slices.Sorted(slices.Values(e.Secundarias))
+	if r.Secundarias == nil {
+		r.Secundarias = []string{}
+	}
+	r.EmpresasExtras = e.EmpresasExtras
 	return r
 }
 
@@ -347,7 +360,8 @@ func (m *Modulo) chamadorDoBanco(ctx context.Context) (Usuario, error) {
 	if !existe {
 		return Usuario{}, errFluxoNaoEncontrado("USUARIO_NAO_ENCONTRADO", "Usuário não encontrado: "+quem.ID.String())
 	}
-	return u, nil
+	// Os acessos e a empresa são os da empresa do token.
+	return m.naEmpresaOuOrigem(ctx, u, quem.Empresa)
 }
 
 type pedidoDeDominio struct {

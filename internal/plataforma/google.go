@@ -238,14 +238,5 @@ func (m *Modulo) entrarComGoogle(w http.ResponseWriter, r *http.Request) error {
 	if u.EmailConfirmadoEm == 0 {
 		return errEmailNaoConfirmado
 	}
-	if !u.Operador() {
-		ativa, err := m.empresas.ativa(ctx, u.Empresa())
-		if err != nil {
-			return err
-		}
-		if !ativa {
-			return errEmpresaInativa
-		}
-	}
 	return m.abrirSessaoDoLogin(ctx, w, u)
 }

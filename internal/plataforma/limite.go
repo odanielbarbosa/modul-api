@@ -14,12 +14,14 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 )
 
-// Limite de usuários ATIVOS do plano da empresa (o LimiteDeUsuarios do Java): criar, ativar ou aprovar um membro
-// além dele → 422 IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS. Sem plano ou plano sem limite: livre. Operadores não contam.
+// Limite de usuários ATIVOS do plano (o LimiteDeUsuarios do Java): criar, ativar ou aprovar um membro além dele →
+// 422 IDENTIDADE_ACESSO.LIMITE_DE_USUARIOS. Sem plano ou plano sem limite: livre. Operadores não contam. Com
+// multiempresa, o limite é o do plano da titular e conta as pessoas distintas de todas as empresas da conta: cada
+// pessoa conta uma vez, na empresa de origem (o vínculo com outra empresa não ocupa vaga).
 //
-// O Java trava a empresa até o fim da transação. Aqui, o item EMPRESA#<e> / VAGAS guarda uma marca que toda gravação
-// que ocupa uma vaga troca, na mesma transação, condicionada à marca lida antes de contar: duas gravações ao mesmo
-// tempo não passam as duas; a que perdeu conta de novo.
+// O Java trava a empresa até o fim da transação. Aqui, o item EMPRESA#<titular> / VAGAS guarda uma marca que toda
+// gravação que ocupa uma vaga na conta troca, na mesma transação, condicionada à marca lida antes de contar: duas
+// gravações ao mesmo tempo não passam as duas; a que perdeu conta de novo.
 
 const (
 	skDasVagas       = "VAGAS"
@@ -60,7 +62,16 @@ func (m *Modulo) vagaNoPlano(ctx context.Context, empresa string) ([]types.Trans
 	if m.licencas == nil || empresa == "" {
 		return nil, nil
 	}
+	titular, todas, err := m.conta(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
 	e := idDaEmpresa(empresa)
+	if titular.ID != "" {
+		e = idDaEmpresa(titular.ID)
+	} else {
+		todas = []Empresa{{ID: empresa}}
+	}
 	limite, err := m.licencas.LimiteDeUsuarios(ctx, e)
 	if err != nil || limite == nil {
 		return nil, err
@@ -76,14 +87,16 @@ func (m *Modulo) vagaNoPlano(ctx context.Context, empresa string) ([]types.Trans
 	if v, ok := out.Item[atributoDaMarca].(*types.AttributeValueMemberN); ok {
 		marca, _ = strconv.ParseInt(v.Value, 10, 64)
 	}
-	usuarios, err := m.usuarios.daEmpresa(ctx, e)
-	if err != nil {
-		return nil, err
-	}
 	ativos := 0
-	for _, u := range usuarios {
-		if u.Ativo() && !u.Operador() {
-			ativos++
+	for _, da := range todas {
+		usuarios, err := m.usuarios.deOrigem(ctx, idDaEmpresa(da.ID))
+		if err != nil {
+			return nil, err
+		}
+		for _, u := range usuarios {
+			if u.Ativo() && !u.Operador() {
+				ativos++
+			}
 		}
 	}
 	if ativos >= *limite {

@@ -558,6 +558,9 @@ func (m *Modulo) primeiroAcesso(w http.ResponseWriter, r *http.Request) error {
 	if u, err = m.salvarUsuario(ctx, u, depois); err != nil {
 		return err
 	}
+	if u, err = m.naEmpresaOuOrigem(ctx, u, quem.Empresa); err != nil {
+		return err
+	}
 	token, sessao, err := m.iniciarSessao(ctx, u)
 	if err != nil {
 		return err

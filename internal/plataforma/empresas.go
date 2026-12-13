@@ -46,6 +46,13 @@ type Empresa struct {
 	// Logo (opcional): o tipo da imagem guardada no serviço de arquivos e quando ela mudou (ver logo.go).
 	LogoTipo         string `dynamodbav:"logoTipo,omitempty"`
 	LogoAtualizadoEm int64  `dynamodbav:"logoAtualizadoEm,omitempty"`
+	// TitularID: a titular da conta (a empresa que assina o plano); vazio = esta é a titular (de si mesma). Ver
+	// multiempresa.go.
+	TitularID string `dynamodbav:"titularId,omitempty"`
+	// Secundarias: as outras empresas da conta (só na titular). Poucas (o limite do plano): ficam no item.
+	Secundarias []string `dynamodbav:"secundarias,stringset,omitempty"`
+	// EmpresasExtras: empresas além das do plano que o operador liberou para a conta (só na titular).
+	EmpresasExtras int `dynamodbav:"empresasExtras,omitempty"`
 }
 
 // empresas guarda as empresas na tabela plataforma:

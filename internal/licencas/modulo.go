@@ -52,6 +52,8 @@ const tempoDoCache = time.Minute
 // checagem fica de fora (ver o roteiro, fase 2).
 type Empresas interface {
 	EmpresaAtiva(ctx context.Context, empresa tenant.EmpresaID) (bool, error)
+	// Titular é a titular da conta da empresa (ela mesma, se é a titular): a secundária herda o plano e as licenças.
+	Titular(ctx context.Context, empresa tenant.EmpresaID) (tenant.EmpresaID, error)
 }
 
 // Config do módulo.
@@ -253,4 +255,22 @@ func (m *Modulo) negocioLigados(ctx context.Context) ([]catalogo.Modulo, error) 
 
 func dadosInvalidos(codigo, mensagem string) error {
 	return erros.Novo(erros.RegraDeNegocio, "CONTRATO_LICENCA."+codigo, mensagem)
+}
+
+// titularDe é a empresa cujo plano e licenças valem para e: a titular da conta (sem a plataforma, a própria e).
+func (m *Modulo) titularDe(ctx context.Context, e tenant.EmpresaID) (tenant.EmpresaID, error) {
+	if m.empresas == nil || !e.Valida() {
+		return e, nil
+	}
+	return m.empresas.Titular(ctx, e)
+}
+
+// contratacaoQueVale é a contratação que vale para a empresa: a da titular da conta.
+func (m *Modulo) contratacaoQueVale(ctx context.Context, e tenant.EmpresaID) (contratacao, error) {
+	titular, err := m.titularDe(ctx, e)
+	if err != nil {
+		return contratacao{}, err
+	}
+	c, _, err := m.s.lerContratacao(ctx, titular, false)
+	return c, err
 }

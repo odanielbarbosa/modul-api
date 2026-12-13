@@ -64,6 +64,10 @@ func (m *Modulo) excluirEmpresa(w http.ResponseWriter, r *http.Request) error {
 	if e.Situacao == EmpresaExcluindo {
 		return semConteudo(w)
 	}
+	if e.Titular() && len(e.Secundarias) > 0 {
+		return erros.Novo(erros.RegraDeNegocio, "PLATAFORMA.TITULAR_COM_SECUNDARIAS",
+			"Esta empresa é a titular da conta e tem outras empresas ligadas a ela. Exclua as outras empresas antes.")
+	}
 	if e.Situacao != EmpresaInativa {
 		return erros.Novo(erros.RegraDeNegocio, "PLATAFORMA.EMPRESA_NAO_INATIVA",
 			"Só é possível excluir empresas INATIVAS. Inative a empresa antes de excluí-la.")
@@ -127,6 +131,9 @@ func (m *Modulo) excluirDados(ctx context.Context, e Empresa) error {
 			}
 		}
 	}
+	if err := m.desligarDaConta(ctx, e); err != nil {
+		return err
+	}
 	chaves, err := m.chavesDaEmpresa(ctx, e)
 	if err != nil {
 		return err
@@ -171,6 +178,15 @@ func (m *Modulo) chavesDaEmpresa(ctx context.Context, e Empresa) ([]map[string]t
 		return nil, err
 	}
 	for _, u := range usuarios {
+		if u.DeOutraEmpresa() {
+			continue // o vínculo (MEMBRO#) sai com a partição; a pessoa é de outra empresa
+		}
+		// Quem nasceu aqui e entrava noutras empresas da conta sai delas também.
+		for _, outra := range u.OutrasEmpresas {
+			if outra != e.ID {
+				chaves = append(chaves, chaveDoVinculo(idDaEmpresa(outra), u.ID))
+			}
+		}
 		chaves = append(chaves, chaveDoUsuario(u.ID))
 		if u.Email != "" {
 			chaves = append(chaves, chaveDoEmail(u.Email))
@@ -215,4 +231,39 @@ func (m *Modulo) chavesDaEmpresa(ctx context.Context, e Empresa) ([]map[string]t
 		}
 		inicio = out.LastEvaluatedKey
 	}
+}
+
+// desligarDaConta tira a empresa em exclusão da conta: da lista de secundárias da titular e da lista de empresas das
+// pessoas de outras empresas que tinham vínculo com ela. Pode rodar de novo (DELETE de um conjunto é idempotente).
+func (m *Modulo) desligarDaConta(ctx context.Context, e Empresa) error {
+	conjunto := &types.AttributeValueMemberSS{Value: []string{e.ID}}
+	tirar := func(chave map[string]types.AttributeValue, atributo string) error {
+		_, err := m.c.Atualizar(ctx, &dynamodb.UpdateItemInput{
+			TableName: aws.String(m.tabela), Key: chave,
+			UpdateExpression:          aws.String("DELETE " + atributo + " :e ADD versao :um"),
+			ConditionExpression:       aws.String("attribute_exists(PK)"),
+			ExpressionAttributeValues: map[string]types.AttributeValue{":e": conjunto, ":um": numero(1)},
+		})
+		if dynamo.CondicaoFalhou(err) {
+			return nil
+		}
+		return err
+	}
+	if !e.Titular() {
+		if err := tirar(chaveDaEmpresa(idDaEmpresa(e.TitularID)), "secundarias"); err != nil {
+			return err
+		}
+	}
+	usuarios, err := m.usuarios.daEmpresa(ctx, idDaEmpresa(e.ID))
+	if err != nil {
+		return err
+	}
+	for _, u := range usuarios {
+		if u.DeOutraEmpresa() {
+			if err := tirar(chaveDoUsuario(u.ID), "outrasEmpresas"); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

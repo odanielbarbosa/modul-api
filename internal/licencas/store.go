@@ -68,10 +68,12 @@ type Plano struct {
 	Descricao        string   `dynamodbav:"descricao,omitempty"`
 	Modulos          []string `dynamodbav:"modulos"`
 	LimiteDeUsuarios *int     `dynamodbav:"limiteDeUsuarios,omitempty"`
-	Ativo            bool     `dynamodbav:"ativo"`
-	Padrao           bool     `dynamodbav:"padrao"`
-	CriadoEm         int64    `dynamodbav:"criadoEm"`
-	Versao           int64    `dynamodbav:"versao"`
+	// LimiteDeEmpresas: quantas empresas a conta do plano pode ter (multiempresa); nil = 1 (os planos de antes).
+	LimiteDeEmpresas *int  `dynamodbav:"limiteDeEmpresas,omitempty"`
+	Ativo            bool  `dynamodbav:"ativo"`
+	Padrao           bool  `dynamodbav:"padrao"`
+	CriadoEm         int64 `dynamodbav:"criadoEm"`
+	Versao           int64 `dynamodbav:"versao"`
 	// PedidosDaLiaPorMes é o saldo de pedidos da Lia que o plano dá por mês; nil = o padrão do ambiente.
 	PedidosDaLiaPorMes *int `dynamodbav:"pedidosDaLiaPorMes,omitempty"`
 	// PrecoMensal e PrecoAnual em centavos; nil = o plano não é vendido nesse ciclo (a tela Assinatura só mostra plano
@@ -481,4 +483,12 @@ func (s store) limparEmpresa(ctx context.Context, e tenant.EmpresaID, lote int) 
 		return 0, err
 	}
 	return len(itens), nil
+}
+
+// empresas é o limite de empresas da conta do plano (ausente = 1, o caso de antes do multiempresa).
+func (p Plano) empresas() int {
+	if p.LimiteDeEmpresas == nil || *p.LimiteDeEmpresas < 1 {
+		return 1
+	}
+	return *p.LimiteDeEmpresas
 }

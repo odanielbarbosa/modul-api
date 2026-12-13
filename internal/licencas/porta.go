@@ -24,7 +24,7 @@ func (m *Modulo) EmpresaTemAcessoAoModulo(ctx context.Context, e tenant.EmpresaI
 	}
 	codigo := strings.ToUpper(strings.TrimSpace(modulo))
 	return m.acesso.obter(e.String()+"|"+codigo, func() (bool, error) {
-		c, _, err := m.s.lerContratacao(ctx, e, false)
+		c, err := m.contratacaoQueVale(ctx, e)
 		if err != nil {
 			return false, err
 		}
@@ -171,9 +171,9 @@ func (m *Modulo) novoContrato(ctx context.Context, e tenant.EmpresaID, c *contra
 	return k, item, err
 }
 
-// LimiteDeUsuarios devolve o limite do plano da empresa; nil = sem limite.
+// LimiteDeUsuarios devolve o limite do plano da empresa (o da titular da conta); nil = sem limite.
 func (m *Modulo) LimiteDeUsuarios(ctx context.Context, e tenant.EmpresaID) (*int, error) {
-	c, _, err := m.s.lerContratacao(ctx, e, false)
+	c, err := m.contratacaoQueVale(ctx, e)
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (m *Modulo) LimiteDeUsuarios(ctx context.Context, e tenant.EmpresaID) (*int
 // PedidosDaLiaPorMes é o saldo mensal de pedidos da Lia do plano da empresa; nil = sem plano ou plano sem o número
 // (vale o padrão do ambiente).
 func (m *Modulo) PedidosDaLiaPorMes(ctx context.Context, e tenant.EmpresaID) (*int, error) {
-	c, _, err := m.s.lerContratacao(ctx, e, false)
+	c, err := m.contratacaoQueVale(ctx, e)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,20 @@ func (m *Modulo) PedidosDaLiaPorMes(ctx context.Context, e tenant.EmpresaID) (*i
 	return plano.PedidosDaLiaPorMes, nil
 }
 
-// planoDa é o plano da contratação, se ela tem um.
+// LimiteDeEmpresas devolve quantas empresas a conta pode ter pelo plano da titular: sem plano (ou plano vencido) e
+// nos planos de antes do multiempresa, 1.
+func (m *Modulo) LimiteDeEmpresas(ctx context.Context, e tenant.EmpresaID) (int, error) {
+	c, err := m.contratacaoQueVale(ctx, e)
+	if err != nil {
+		return 0, err
+	}
+	plano, ok, err := m.planoDa(ctx, c)
+	if err != nil || !ok {
+		return 1, err
+	}
+	return plano.empresas(), nil
+}
+
 // planoDa é o plano da empresa, se houver e estiver no prazo (o pago vence; o sem prazo não).
 func (m *Modulo) planoDa(ctx context.Context, c contratacao) (Plano, bool, error) {
 	if c.PlanoID == "" || !c.planoNoPrazo(m.hoje()) {

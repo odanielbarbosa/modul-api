@@ -37,7 +37,7 @@ func (l *licencaFixa) Vigente(context.Context, tenant.EmpresaID, string) (bool, 
 
 type usuariosFixos map[string]Destinatario
 
-func (u usuariosFixos) Buscar(_ context.Context, id string) (Destinatario, bool, error) {
+func (u usuariosFixos) Buscar(_ context.Context, _ tenant.EmpresaID, id string) (Destinatario, bool, error) {
 	d, ok := u[id]
 	return d, ok, nil
 }

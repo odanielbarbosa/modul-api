@@ -74,6 +74,10 @@ type respostaDoUsuario struct {
 	Versao                 int64    `json:"versao"`
 	Tipo                   string   `json:"tipo"`
 	EmailConfirmado        bool     `json:"emailConfirmado"`
+	// EmpresaDeOrigemID: a empresa da conta de onde a pessoa veio, quando ela é membro desta por um vínculo (null =
+	// é desta empresa). EmpresaDeOrigemNome: o nome dela, nas telas de usuários.
+	EmpresaDeOrigemID   *string `json:"empresaDeOrigemId"`
+	EmpresaDeOrigemNome *string `json:"empresaDeOrigemNome"`
 }
 
 func doUsuario(u Usuario) respostaDoUsuario {
@@ -87,6 +91,10 @@ func doUsuario(u Usuario) respostaDoUsuario {
 	}
 	if u.EmpresaID != "" {
 		r.EmpresaID = &u.EmpresaID
+	}
+	if u.DeOutraEmpresa() {
+		origem := u.OrigemID()
+		r.EmpresaDeOrigemID = &origem
 	}
 	return r
 }
@@ -176,6 +184,11 @@ func (m *Modulo) abrirSessaoDoLogin(ctx context.Context, w http.ResponseWriter, 
 	if u.Operador() {
 		return m.desafiarMFA(ctx, u)
 	}
+	// A pessoa entra na última empresa que usou (ou na de origem, ou noutra ativa da conta).
+	u, err := m.empresaDoLogin(ctx, u)
+	if err != nil {
+		return err
+	}
 	if err := m.usuarios.registrarAcesso(ctx, u.ID, m.relogio.Agora()); err != nil {
 		return err
 	}
@@ -202,15 +215,7 @@ func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario,
 		// o usuário (se existe) volta só para o login saber a empresa da conta atingida
 		return Usuario{ID: u.ID, EmpresaID: u.EmpresaID}, errCredenciaisInvalidas
 	}
-	if !u.Operador() {
-		ativa, err := m.empresas.ativa(ctx, u.Empresa())
-		if err != nil {
-			return Usuario{}, err
-		}
-		if !ativa {
-			return Usuario{}, errEmpresaInativa
-		}
-	}
+	// A empresa (ativa) em que a pessoa entra é escolhida na abertura da sessão (empresaDoLogin).
 	return u, nil
 }
 
@@ -327,6 +332,17 @@ func (m *Modulo) renovar(ctx context.Context, cookie string) (auth.TokenEmitido,
 	if !existe || !u.Ativo() {
 		return encerrar(errSessaoUsuarioInativo)
 	}
+	if !u.Operador() && sessao.EmpresaID != "" {
+		// A sessão é de uma empresa: a pessoa precisa continuar membro dela, com o vínculo ativo.
+		visao, membro, err := m.usuarios.naEmpresa(ctx, u, sessao.EmpresaID)
+		if err != nil {
+			return nada, nil, err
+		}
+		if !membro || !visao.Ativo() {
+			return encerrar(errSessaoUsuarioInativo)
+		}
+		u = visao
+	}
 	if !u.Operador() {
 		ativa, err := m.empresas.ativa(ctx, u.Empresa())
 		if err != nil {
@@ -404,6 +420,10 @@ func (m *Modulo) me(w http.ResponseWriter, r *http.Request) error {
 		return erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.USUARIO_NAO_ENCONTRADO",
 			"Usuário não encontrado: "+quem.ID.String())
 	}
+	// Os acessos e a empresa são os da empresa do token (a pessoa pode ser membro de várias da conta).
+	if u, err = m.naEmpresaOuOrigem(r.Context(), u, quem.Empresa); err != nil {
+		return err
+	}
 	return web.JSON(w, http.StatusOK, doUsuario(u))
 }
 
@@ -447,6 +467,9 @@ func (m *Modulo) trocarSenha(w http.ResponseWriter, r *http.Request) error {
 	depois.GeracaoDeSessoes++
 	u, err = m.salvarUsuario(ctx, u, depois)
 	if err != nil {
+		return err
+	}
+	if u, err = m.naEmpresaOuOrigem(ctx, u, quem.Empresa); err != nil {
 		return err
 	}
 	_, sessao, err := m.iniciarSessao(ctx, u)

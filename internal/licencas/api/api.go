@@ -37,6 +37,9 @@ type Licencas interface {
 	ItensDoCadastro(ctx context.Context, empresa tenant.EmpresaID, modulos []string, fim string) (EmpresaNova, error)
 	// LimiteDeUsuarios é o teto de usuários ATIVOS da empresa, do plano dela; nil = sem limite.
 	LimiteDeUsuarios(ctx context.Context, empresa tenant.EmpresaID) (*int, error)
+	// LimiteDeEmpresas é quantas empresas a conta pode ter pelo plano da titular (sem plano: 1). As extras que o
+	// operador libera somam-se na plataforma.
+	LimiteDeEmpresas(ctx context.Context, empresa tenant.EmpresaID) (int, error)
 }
 
 // EmpresaNova é o resultado de ItensDaEmpresaNova.
