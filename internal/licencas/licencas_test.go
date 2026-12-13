@@ -173,7 +173,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 		codigos = append(codigos, m.Codigo)
 	}
 	ordem := "AUDITORIA CONTRATO_LICENCA EMPRESA IDENTIDADE_ACESSO OPERACAO PLATAFORMA " +
-		"ATIVIDADE CONTRATOS ESTOQUE FINANCEIRO LIA"
+		"ATIVIDADE CONTRATOS ESTOQUE FINANCEIRO LIA ORCAMENTOS"
 	if strings.Join(codigos, " ") != ordem {
 		t.Fatalf("ordem do catálogo: %v", codigos)
 	}
@@ -196,7 +196,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 	a.erro(a.chamar("GET", "/estoque/materiais", a.membroA, ""), 404, "COMUM.NAO_ENCONTRADO")
 	invalido := a.erro(a.chamar("POST", a.licencas(a.empresaA), a.operador, `{"modulo":"ESTOQUE"}`), 422,
 		"CONTRATO_LICENCA.MODULO_INVALIDO")
-	if invalido.Detail != "Módulo inválido: ESTOQUE. Valores aceitos: ATIVIDADE, CONTRATOS, FINANCEIRO, LIA." {
+	if invalido.Detail != "Módulo inválido: ESTOQUE. Valores aceitos: ATIVIDADE, CONTRATOS, FINANCEIRO, LIA, ORCAMENTOS." {
 		t.Fatalf("mensagem: %s", invalido.Detail)
 	}
 
@@ -255,6 +255,8 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
 		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
+		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
+		{"codigo":"ORCAMENTOS","nome":"Orçamentos","descricao":"Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false}]`)
 
 	// Passou da validade (no fuso de São Paulo): a licença continua ATIVA, mas não está mais disponível.
@@ -275,7 +277,8 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
 		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
-		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true}]`)
+		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
+		{"codigo":"ORCAMENTOS","nome":"Orçamentos","descricao":"Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")
 }
 

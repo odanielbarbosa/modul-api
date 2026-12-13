@@ -206,7 +206,7 @@ func TestLoginMeECatalogo(t *testing.T) {
 	cat := a.chamar(pedido{metodo: "GET", caminho: "/acessos/catalogo", token: tok.Token})
 	var lista []recursoDoCatalogo
 	_ = json.Unmarshal(cat.Body.Bytes(), &lista)
-	if cat.Code != 200 || len(lista) != 11 || lista[0].Recurso != "EMPRESAS" || lista[5].Recurso != "GESTAO_DO_NEGOCIO" || lista[6].Recurso != "FINANCEIRO" ||
+	if cat.Code != 200 || len(lista) != 12 || lista[0].Recurso != "EMPRESAS" || lista[5].Recurso != "GESTAO_DO_NEGOCIO" || lista[6].Recurso != "FINANCEIRO" ||
 		lista[0].Operacoes[1].Codigo != "EMPRESAS_EDITAR" {
 		t.Fatalf("catálogo: %d %s", cat.Code, cat.Body.String())
 	}

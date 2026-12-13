@@ -1,0 +1,1254 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title" : "Modul API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "bearer" : [ ]
+  } ],
+  "paths" : {
+    "/orcamentos" : {
+      "get" : {
+        "operationId" : "listar",
+        "parameters" : [ {
+          "description" : "No título, no cliente, no concorrente, no número e no CPF/CNPJ.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "etapa",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "responsavelId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "temperatura",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNO", "FRIO" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "origem",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "motivoDaPerda",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ]
+          }
+        }, {
+          "description" : "Criados a partir do dia.",
+          "in" : "query",
+          "name" : "de",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Criados até o dia.",
+          "in" : "query",
+          "name" : "ate",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Fechados (ganho ou perdido) a partir do dia.",
+          "in" : "query",
+          "name" : "fechadoDe",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Fechados até o dia.",
+          "in" : "query",
+          "name" : "fechadoAte",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        }, {
+          "description" : "campo,asc|desc. Campos: numero, data, total, clienteNome, fechadoEm, validade.",
+          "in" : "query",
+          "name" : "ordenar",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "numero,desc"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PaginaOrcamentosResumoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      },
+      "post" : {
+        "description" : "Cria em RASCUNHO, com o próximo número da empresa.",
+        "operationId" : "criar",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosSalvarOrcamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/concorrentes" : {
+      "get" : {
+        "description" : "Nomes de concorrente já usados nas perdas (sugestão).",
+        "operationId" : "concorrentes",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/funil" : {
+      "get" : {
+        "description" : "As colunas do Kanban com a soma de cada etapa (mesmos filtros da lista).",
+        "operationId" : "funil",
+        "parameters" : [ {
+          "description" : "No título, no cliente, no concorrente, no número e no CPF/CNPJ.",
+          "in" : "query",
+          "name" : "busca",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "etapa",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "responsavelId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "temperatura",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNO", "FRIO" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "origem",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "motivoDaPerda",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ]
+          }
+        }, {
+          "description" : "Criados a partir do dia.",
+          "in" : "query",
+          "name" : "de",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Criados até o dia.",
+          "in" : "query",
+          "name" : "ate",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Fechados (ganho ou perdido) a partir do dia.",
+          "in" : "query",
+          "name" : "fechadoDe",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Fechados até o dia.",
+          "in" : "query",
+          "name" : "fechadoAte",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosFunilResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/modelo" : {
+      "get" : {
+        "description" : "Textos padrão que pré-preenchem o orçamento novo e o rodapé da proposta.",
+        "operationId" : "lerModelo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosModeloResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      },
+      "put" : {
+        "operationId" : "salvarModelo",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosModeloCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosModeloResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/responsaveis" : {
+      "get" : {
+        "description" : "Pessoas ativas da empresa com ORCAMENTOS_EDITAR.",
+        "operationId" : "responsaveis",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/OrcamentosPessoaResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/resultados" : {
+      "get" : {
+        "description" : "Ganhos e perdas fechados no período (pela data do fechamento), com os motivos das perdas.",
+        "operationId" : "resultados",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "de",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "ate",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "responsavelId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosResultadosResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/{id}" : {
+      "delete" : {
+        "operationId" : "excluir",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      },
+      "get" : {
+        "operationId" : "buscar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      },
+      "put" : {
+        "operationId" : "editar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosSalvarOrcamentoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/{id}/contrato" : {
+      "post" : {
+        "description" : "Cria o contrato do orçamento GANHO no módulo Contratos. 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.CONTRATOS_INDISPONIVEL (sem a licença CONTRATOS); 403 ORCAMENTOS.SEM_ACESSO_A_CONTRATOS (sem CONTRATOS_EDITAR); 409 ORCAMENTOS.CONTRATO_JA_CRIADO.",
+        "operationId" : "criarContrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosCriarContratoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/{id}/etapa" : {
+      "post" : {
+        "description" : "Muda a etapa do funil e anota no histórico. 422 ORCAMENTOS.ORCAMENTO_COM_CONTRATO.",
+        "operationId" : "mudarEtapa",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosMudarEtapaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/{id}/proposta" : {
+      "get" : {
+        "description" : "O orçamento com os dados da empresa, para a página de impressão (PDF).",
+        "operationId" : "proposta",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosPropostaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "OrcamentosClienteCommand" : {
+        "type" : "object",
+        "properties" : {
+          "documento" : {
+            "type" : "string",
+            "description" : "CPF ou CNPJ (opcional; com ou sem pontuação)."
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "nome" ]
+      },
+      "OrcamentosClienteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "documento" : {
+            "type" : "string",
+            "description" : "Só os dígitos."
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OrcamentosColunaDoFunilResponse" : {
+        "type" : "object",
+        "properties" : {
+          "etapa" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "orcamentos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosResumoResponse"
+            }
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Soma dos totais da coluna."
+          }
+        }
+      },
+      "OrcamentosConcorrenteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "OrcamentosCriarContratoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "versao" ]
+      },
+      "OrcamentosEmpresaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cnpj" : {
+            "type" : "string",
+            "description" : "Formatado (00.000.000/0000-00)."
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Numa linha."
+          },
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome fantasia, ou a razão social."
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "telefone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OrcamentosFunilResponse" : {
+        "type" : "object",
+        "properties" : {
+          "etapas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosColunaDoFunilResponse"
+            },
+            "description" : "Todas as etapas, na ordem."
+          }
+        }
+      },
+      "OrcamentosItemCommand" : {
+        "type" : "object",
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "number",
+            "description" : "Maior que zero, até 3 casas."
+          },
+          "unidade" : {
+            "type" : "string",
+            "description" : "Texto curto (m², m³, h, vb...); vazio = un."
+          },
+          "valorUnitario" : {
+            "type" : "number",
+            "description" : "Em reais, até 2 casas."
+          }
+        },
+        "required" : [ "descricao", "quantidade", "valorUnitario" ]
+      },
+      "OrcamentosItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "descricao" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "unidade" : {
+            "type" : "string"
+          },
+          "valorUnitario" : {
+            "type" : "number"
+          }
+        }
+      },
+      "OrcamentosModeloCommand" : {
+        "type" : "object",
+        "properties" : {
+          "condicoesDePagamento" : {
+            "type" : "string"
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "rodape" : {
+            "type" : "string"
+          },
+          "validadeEmDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "De 1 a 365."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "validadeEmDias", "versao" ]
+      },
+      "OrcamentosModeloResponse" : {
+        "type" : "object",
+        "properties" : {
+          "condicoesDePagamento" : {
+            "type" : "string"
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "rodape" : {
+            "type" : "string"
+          },
+          "validadeEmDias" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "0 = ainda não salvo (valores padrão)."
+          }
+        }
+      },
+      "OrcamentosMotivoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "motivo" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ]
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        }
+      },
+      "OrcamentosMudancaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "de" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "em" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "para" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "usuarioNome" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OrcamentosMudarEtapaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "concorrente" : {
+            "type" : "string",
+            "description" : "Obrigatório com o motivo CONCORRENTE."
+          },
+          "detalheDaPerda" : {
+            "type" : "string",
+            "description" : "Obrigatório com o motivo OUTRO."
+          },
+          "etapa" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "motivoDaPerda" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ],
+            "description" : "Obrigatório em PERDIDO."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "etapa", "versao" ]
+      },
+      "OrcamentosOrcamentoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "atualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "cliente" : {
+            "$ref" : "#/components/schemas/OrcamentosClienteResponse"
+          },
+          "concorrente" : {
+            "type" : "string"
+          },
+          "condicoesDePagamento" : {
+            "type" : "string"
+          },
+          "contratoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Contrato criado a partir do orçamento ganho."
+          },
+          "contratoNumero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Dia em que o orçamento foi criado."
+          },
+          "desconto" : {
+            "type" : "number"
+          },
+          "detalheDaPerda" : {
+            "type" : "string"
+          },
+          "etapa" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "fechadoEm" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Dia em que foi para GANHO ou PERDIDO."
+          },
+          "historico" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosMudancaResponse"
+            },
+            "description" : "O mais recente primeiro."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosItemResponse"
+            }
+          },
+          "motivoDaPerda" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ]
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          },
+          "responsavelId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "responsavelNome" : {
+            "type" : "string"
+          },
+          "subtotal" : {
+            "type" : "number"
+          },
+          "temperatura" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNO", "FRIO" ]
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vencido" : {
+            "type" : "boolean",
+            "description" : "A validade passou e o orçamento segue aberto."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OrcamentosPessoaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          }
+        }
+      },
+      "OrcamentosPropostaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresa" : {
+            "$ref" : "#/components/schemas/OrcamentosEmpresaResponse"
+          },
+          "orcamento" : {
+            "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+          },
+          "rodape" : {
+            "type" : "string"
+          },
+          "totalEmReais" : {
+            "type" : "string",
+            "description" : "Ex.: R$ 1.500,00."
+          }
+        }
+      },
+      "OrcamentosResultadosResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "concorrentes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosConcorrenteResponse"
+            },
+            "description" : "Os que mais levaram primeiro."
+          },
+          "de" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ganhos" : {
+            "$ref" : "#/components/schemas/OrcamentosTotalResponse"
+          },
+          "motivos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosMotivoResponse"
+            },
+            "description" : "Todos os motivos, na ordem."
+          },
+          "perdidos" : {
+            "$ref" : "#/components/schemas/OrcamentosTotalResponse"
+          },
+          "taxaDeConversao" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Ganhos ÷ fechados, em %; nulo sem nenhum fechado."
+          }
+        }
+      },
+      "OrcamentosResumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "clienteNome" : {
+            "type" : "string"
+          },
+          "concorrente" : {
+            "type" : "string"
+          },
+          "contratoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "etapa" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "ENVIADO", "EM_NEGOCIACAO", "GANHO", "PERDIDO" ]
+          },
+          "fechadoEm" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "motivoDaPerda" : {
+            "type" : "string",
+            "enum" : [ "PRECO", "PRAZO", "CONCORRENTE", "DESISTIU", "OUTRO" ]
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          },
+          "responsavelId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "responsavelNome" : {
+            "type" : "string"
+          },
+          "temperatura" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNO", "FRIO" ]
+          },
+          "titulo" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "number"
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "vencido" : {
+            "type" : "boolean"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OrcamentosSalvarOrcamentoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "cliente" : {
+            "$ref" : "#/components/schemas/OrcamentosClienteCommand"
+          },
+          "condicoesDePagamento" : {
+            "type" : "string"
+          },
+          "desconto" : {
+            "type" : "number",
+            "description" : "Em reais; até o valor dos itens."
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosItemCommand"
+            }
+          },
+          "observacoes" : {
+            "type" : "string"
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          },
+          "responsavelId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Usuário ativo da empresa; vazio = quem salva."
+          },
+          "temperatura" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNO", "FRIO" ],
+            "description" : "Vazio = MORNO."
+          },
+          "titulo" : {
+            "type" : "string",
+            "description" : "Título ou obra."
+          },
+          "validade" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "A versão lida (obrigatória no PUT)."
+          }
+        },
+        "required" : [ "titulo", "cliente" ]
+      },
+      "OrcamentosTotalResponse" : {
+        "type" : "object",
+        "properties" : {
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PaginaOrcamentosResumoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrcamentosResumoResponse"
+            }
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes" : {
+      "bearer" : {
+        "bearerFormat" : "JWT",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  }
+}
