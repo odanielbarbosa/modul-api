@@ -187,6 +187,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 	r("GET", "/fornecedores-e-clientes", m.listarFornecedoresOuClientes)
 	r("POST", "/fornecedores-e-clientes", m.criarFornecedorOuCliente)
+	r("GET", "/fornecedores-e-clientes/pagamentos-a-funcionarios", m.pagamentosAFuncionarios)
 	r("GET", "/fornecedores-e-clientes/{id}", m.buscarFornecedorOuCliente)
 	r("PUT", "/fornecedores-e-clientes/{id}", m.editarFornecedorOuCliente)
 	r("DELETE", "/fornecedores-e-clientes/{id}", m.excluirFornecedorOuCliente)

@@ -258,7 +258,7 @@ func TestFornecedoresOuClientes(t *testing.T) {
 	rec := a.ok(201, a.a, "POST", "/fornecedores-e-clientes",
 		`{"nome":"Depósito São Jorge","tipo":"FORNECEDOR","documento":"11.222.333/0001-81","email":"Compras@Deposito.com"}`, &c)
 	esperado := `{"id":"` + c.ID + `","nome":"Depósito São Jorge","tipo":"FORNECEDOR","documento":"11222333000181",` +
-		`"telefone":null,"email":"compras@deposito.com","observacoes":null,"ativa":true,"versao":0}`
+		`"telefone":null,"email":"compras@deposito.com","observacoes":null,"funcao":null,"chavePix":null,"salario":null,"diaria":null,"ativa":true,"versao":0}`
 	if corpo(rec) != esperado {
 		t.Fatalf("criar: %s", rec.Body.String())
 	}

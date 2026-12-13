@@ -328,7 +328,7 @@
             "type" : "string"
           }
         }, {
-          "description" : "CLIENTE ou FORNECEDOR (os AMBOS entram nos dois).",
+          "description" : "CLIENTE, FORNECEDOR (os AMBOS entram nos dois) ou FUNCIONARIO. Sem tipo, vêm todos, os funcionários também.",
           "in" : "query",
           "name" : "tipo",
           "required" : false,
@@ -339,6 +339,14 @@
           "description" : "true = só os ativos; false = só os inativos.",
           "in" : "query",
           "name" : "ativas",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "false = sem os funcionários (a tela Fornecedores e clientes).",
+          "in" : "query",
+          "name" : "funcionarios",
           "required" : false,
           "schema" : {
             "type" : "boolean"
@@ -424,6 +432,47 @@
             "description" : "OK"
           }
         },
+        "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
+      }
+    },
+    "/financeiro/fornecedores-e-clientes/pagamentos-a-funcionarios" : {
+      "get" : {
+        "operationId" : "pagamentosAFuncionarios",
+        "parameters" : [ {
+          "description" : "Primeiro dia (pela data do pagamento).",
+          "in" : "query",
+          "name" : "inicio",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Último dia (pela data do pagamento).",
+          "in" : "query",
+          "name" : "fim",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/FinanceiroPagamentoAFuncionarioResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Quanto foi pago a cada funcionário no período: as contas a pagar dele pagas entre início e fim (valor final). Os ativos todos e os inativos com pagamento, do maior total para o menor. Erros: 400 COMUM.REQUISICAO_INVALIDA (datas ausentes ou inválidas); 422 FINANCEIRO.DADOS_INVALIDOS (início depois do fim).",
         "tags" : [ "financeiro-fornecedor-ou-cliente-controller" ]
       }
     },
@@ -2803,13 +2852,30 @@
           },
           "tipo" : {
             "type" : "string",
-            "description" : "CLIENTE, FORNECEDOR ou AMBOS (padrão).",
+            "description" : "CLIENTE, FORNECEDOR, AMBOS (padrão) ou FUNCIONARIO. Fora do funcionário, função, chave Pix, salário e diária são ignorados.",
             "example" : "FORNECEDOR"
           },
           "versao" : {
             "type" : "integer",
             "format" : "int64",
             "description" : "Versão lida (só na edição)."
+          },
+          "funcao" : {
+            "type" : "string",
+            "description" : "Só no funcionário: a função ou cargo (até 80).",
+            "example" : "Pedreiro"
+          },
+          "chavePix" : {
+            "type" : "string",
+            "description" : "Só no funcionário: a chave Pix para pagar (até 140)."
+          },
+          "salario" : {
+            "type" : "number",
+            "description" : "Só no funcionário: o salário mensal (opcional, não negativo; 422 FINANCEIRO.VALOR_INVALIDO)."
+          },
+          "diaria" : {
+            "type" : "number",
+            "description" : "Só no funcionário: o valor da diária (opcional, não negativo)."
           }
         },
         "required" : [ "nome" ]
@@ -2843,11 +2909,27 @@
           },
           "tipo" : {
             "type" : "string",
-            "description" : "CLIENTE, FORNECEDOR ou AMBOS."
+            "description" : "CLIENTE, FORNECEDOR, AMBOS ou FUNCIONARIO."
           },
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "funcao" : {
+            "type" : "string",
+            "description" : "Só no funcionário; nulo se não informada."
+          },
+          "chavePix" : {
+            "type" : "string",
+            "description" : "Só no funcionário; nulo se não informada."
+          },
+          "salario" : {
+            "type" : "number",
+            "description" : "Só no funcionário; nulo se não informado."
+          },
+          "diaria" : {
+            "type" : "number",
+            "description" : "Só no funcionário; nulo se não informada."
           }
         }
       },
@@ -4547,6 +4629,38 @@
           }
         },
         "required" : [ "centroDeCustoId", "centroDeCustoNome", "percentual", "valor" ]
+      },
+      "FinanceiroPagamentoAFuncionarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativa" : {
+            "type" : "boolean"
+          },
+          "funcao" : {
+            "type" : "string"
+          },
+          "funcionarioId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Contas pagas no período."
+          },
+          "total" : {
+            "type" : "number",
+            "description" : "Soma do valor final das contas a pagar do funcionário pagas no período."
+          },
+          "ultimoPagamento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "O pagamento mais recente no período; nulo = nenhum."
+          }
+        }
       }
     },
     "securitySchemes" : {
