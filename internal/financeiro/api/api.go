@@ -27,6 +27,32 @@ type Financeiro interface {
 	CancelarContasDoContratoDepoisDe(ctx context.Context, empresa tenant.EmpresaID, contratoID, data string) (int, error)
 }
 
+// ContasDoEstoque é o que o Estoque usa do Financeiro: a entrada de material com custo vira conta a pagar.
+type ContasDoEstoque interface {
+	// NomeDoCentroDeCusto é o nome atual do centro de custo da empresa; falso = não existe na empresa.
+	NomeDoCentroDeCusto(ctx context.Context, empresa tenant.EmpresaID, centroDeCustoID string) (string, bool, error)
+	// LancarContasDaEntrada lança as parcelas da entrada como contas a pagar PENDENTES (o fornecedor achado pelo nome
+	// ou cadastrado; a categoria do cadastro; o centro de custo informado), cada uma com a referência da entrada.
+	// Chamar de novo com a mesma entrada não lança outra vez: devolve as contas já lançadas. Devolve os ids.
+	LancarContasDaEntrada(ctx context.Context, empresa tenant.EmpresaID, p ContasDaEntrada) ([]string, error)
+	// CancelarContasDaEntrada cancela as contas PENDENTES da entrada (as pagas não mudam); devolve quantas.
+	CancelarContasDaEntrada(ctx context.Context, empresa tenant.EmpresaID, entradaID string) (int, error)
+}
+
+// ContasDaEntrada são as contas a pagar de uma entrada de material no estoque.
+type ContasDaEntrada struct {
+	EntradaID string
+	// Descricao, ex.: "Nota 123 — Casa do Construtor"; com mais de uma parcela, cada uma ganha " (k/N)".
+	Descricao       string
+	Categoria       string
+	CentroDeCustoID string
+	// FornecedorNome vira o fornecedor da conta (achado pelo nome ou cadastrado); vazio = sem fornecedor.
+	FornecedorNome string
+	// FornecedorDocumento é o CNPJ ou CPF (opcional), só para o cadastro novo.
+	FornecedorDocumento string
+	Parcelas            []Parcela
+}
+
 // ParcelasDoContrato são as parcelas de um contrato a lançar no financeiro.
 type ParcelasDoContrato struct {
 	ContratoID string

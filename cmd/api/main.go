@@ -30,6 +30,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/logs"
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comunicacao"
 	"github.com/odanielbarbosa/modul-api/internal/contratos"
 	"github.com/odanielbarbosa/modul-api/internal/estoque"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro"
@@ -95,16 +96,6 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
-	modPlataforma := plataforma.Novo(plataforma.Deps{
-		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria,
-	}, plataforma.Config{
-		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
-		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
-		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
-		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
-	})
-	empresasAtivas.p = modPlataforma
 	arqs, err := arquivos.NovoS3(ctx, arquivos.Opcoes{
 		Endereco: cfg.EnderecoDoS3, Regiao: cfg.RegiaoDoS3, Bucket: cfg.BucketDoS3,
 		ChaveDeAcesso: cfg.ChaveDoS3, Segredo: cfg.SegredoDoS3,
@@ -112,6 +103,16 @@ func rodar() error {
 	if err != nil {
 		return err
 	}
+	modPlataforma := plataforma.Novo(plataforma.Deps{
+		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
+		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria, Arquivos: arqs,
+	}, plataforma.Config{
+		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
+		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
+		TokenDeSetup: cfg.TokenDeSetup, GoogleClientID: cfg.GoogleClientID, SegredoDoTurnstile: cfg.SegredoDoTurnstile,
+		URLDoApp: cfg.URLDoApp, ChaveDoMFA: plataforma.ChaveDoMFA(cfg.SegredoDoJWT),
+	})
+	empresasAtivas.p = modPlataforma
 	modFinanceiro := financeiro.Novo(financeiro.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDaPlataforma{modPlataforma},
@@ -125,6 +126,7 @@ func rodar() error {
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
 	modPlataforma.RegistrarLimpeza("contratos", modContratos.LimparEmpresa)
+	modPlataforma.RegistrarLimpeza("logo", modPlataforma.LimparLogo)
 	modPlataforma.RegistrarLimpeza(financeiro.Tabela.Nome, modFinanceiro.LimparEmpresa)
 	modPlataforma.RegistrarLimpeza(licencas.Tabela.Nome, modLicencas.LimparEmpresa)
 	modComercial := comercial.Novo(comercial.Deps{
@@ -143,7 +145,10 @@ func rodar() error {
 	})
 	modulos = append(modulos, modOrcamentos)
 	modPlataforma.RegistrarLimpeza(orcamentos.Tabela.Nome, modOrcamentos.LimparEmpresa)
-	modEstoque := estoque.Novo(estoque.Deps{Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}})
+	modEstoque := estoque.Novo(estoque.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas}, Financeiro: modFinanceiro,
+		Usuarios: usuariosDosContratos{modPlataforma},
+	})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
 	cc := cfg.Lia
@@ -197,6 +202,11 @@ func rodar() error {
 	})
 	modulos = append(modulos, modAuditoria, modAtividade)
 	modPlataforma.RegistrarLimpeza(auditoria.Tabela.Nome, modAuditoria.LimparEmpresa)
+
+	// Novidades do mês e sugestões de melhoria (o operador cadastra e lê no app de gestão).
+	modComunicacao := comunicacao.Novo(comunicacao.Deps{Dynamo: cliente, Relogio: r, Pessoas: pessoasDaComunicacao{modPlataforma}})
+	modulos = append(modulos, modComunicacao)
+	modPlataforma.RegistrarLimpeza(comunicacao.Tabela.Nome, modComunicacao.LimparEmpresa)
 
 	if cfg.CriarTabelas {
 		if err := garantirTabelas(ctx, cliente, app.Tabelas(modulos...)); err != nil {
@@ -399,6 +409,31 @@ func (a pagadorDaPlataforma) Pagador(ctx context.Context, empresa tenant.Empresa
 }
 
 // plataformaDoConsole dá ao Console de Operação as empresas, os usuários de cada uma e os operadores.
+// pessoasDaComunicacao: o nome da pessoa e da empresa que a sugestão copia.
+type pessoasDaComunicacao struct{ p *plataforma.Modulo }
+
+func (a pessoasDaComunicacao) Autor(ctx context.Context, e tenant.EmpresaID, usuario string) (comunicacao.Autor, error) {
+	var autor comunicacao.Autor
+	u, ok, err := a.p.BuscarUsuario(ctx, usuario)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.Nome, autor.Login, autor.Email = u.Nome, u.Login, u.Email
+	}
+	emp, ok, err := a.p.Empresa(ctx, e)
+	if err != nil {
+		return autor, err
+	}
+	if ok {
+		autor.EmpresaNome = emp.NomeFantasia
+		if autor.EmpresaNome == "" {
+			autor.EmpresaNome = emp.RazaoSocial
+		}
+	}
+	return autor, nil
+}
+
 type plataformaDoConsole struct{ p *plataforma.Modulo }
 
 func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, error) {

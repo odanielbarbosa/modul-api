@@ -1176,6 +1176,71 @@
         "tags" : [ "empresa-controller" ]
       }
     },
+    "/empresas/{id}/logo" : {
+      "put" : {
+        "operationId" : "enviarLogo",
+        "summary" : "Envia ou troca o logo da empresa (PNG, JPG ou WebP, até 500 KB)",
+        "description" : "Exige MINHA_EMPRESA_EDITAR (ou EMPRESAS_EDITAR do operador). O tipo é reconhecido pelo conteúdo. 422 EMPRESA.LOGO_INVALIDO = não é PNG/JPG/WebP; 422 EMPRESA.LOGO_GRANDE_DEMAIS = passou de 500 KB; 403 EMPRESA.ACESSO_NEGADO = empresa de outro; 503 EMPRESA.ARQUIVOS_INDISPONIVEIS = serviço de arquivos fora.",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "arquivo" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "a imagem (PNG, JPG ou WebP, até 500 KB)"
+                  }
+                }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmpresaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-logo-controller" ]
+      },
+      "delete" : {
+        "operationId" : "removerLogo",
+        "summary" : "Remove o logo da empresa (sem logo, não faz nada)",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "empresa-logo-controller" ]
+      }
+    },
     "/erros-front" : {
       "post" : {
         "operationId" : "registrar",
@@ -1216,6 +1281,48 @@
           }
         },
         "tags" : [ "esqueci-senha-controller" ]
+      }
+    },
+    "/minha-empresa/logo" : {
+      "get" : {
+        "operationId" : "lerLogo",
+        "summary" : "Imagem do logo da empresa de quem está logado",
+        "description" : "Qualquer membro da empresa (vai nos documentos: proposta, recibo). Use ?v=<logoAtualizadoEm> para não pegar o logo velho do cache. 404 EMPRESA.LOGO_NAO_ENCONTRADO = a empresa não tem logo.",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "v",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          },
+          "description" : "versão do logo (logoAtualizadoEm), só para o cache"
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              },
+              "image/webp" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "binary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "empresa-logo-controller" ]
       }
     },
     "/modulos" : {
@@ -2895,6 +3002,11 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "logoAtualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando o logo mudou; null = sem logo"
           },
           "nomeFantasia" : {
             "type" : "string"
