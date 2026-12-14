@@ -75,7 +75,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 |---|---|---|---|
 | `plataforma` | usuário: acessos (os da empresa de origem), `outrasEmpresas` (conjunto) e `ultimaEmpresaId`; empresa: dados, módulos, `titularId` (vazio = titular) e, na titular, `secundarias` (conjunto) | usuários (GSI1), vínculos da pessoa com outra empresa da conta (`MEMBRO#<usuário>`: acessos e situação ali, cópia do nome/login/e-mail, no GSI1 da lista de usuários), vagas da conta (na titular), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências, linhas do extrato (`EXTRATO#<banco>#<id>`), regras do extrato por palavra (`REGRAEXTRATO#<id>`, até 200; o casamento com as linhas é feito na leitura) | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
-| `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material | materiais, locais (com a marca do nome), movimentos, marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada |
+| `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material; a obra do local (cópia do id e do nome do centro de custo); as contagens do inventário | materiais, locais (com a marca do nome), movimentos (a saída com a obra: cópia do nome e o valor congelado), marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`), saídas de cada obra (`SAIDA_DA_OBRA#<centro>#<data>#<movimento>`), inventários (`INVENTARIO#<data>#<criadoEm>#<id>`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada; o consumo de cada obra por material (`CONSUMO#<centro>#<material>`, na transação da saída e do cancelamento) |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
 | `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o próximo contato e a nota; a obra (`centroDeCustoId`) e o contrato ligados; o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`), a marca de retorno do orçamento aberto com próximo contato (`RETORNO#<data>#<id>`, na transação do orçamento) | — (o funil e os ganhos e perdas somam na leitura da partição; o contador "para retornar" conta as marcas até hoje) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
@@ -135,6 +135,25 @@ filtram `contato=RETORNAR` na memória. Ganhou: "Criar contrato" com `abrirObra`
 obra no Financeiro pela porta `ObrasDoOrcamento` com um id fixo (UUID v5 do orçamento: repetir devolve a mesma obra,
 nunca duas) e cria o contrato já com o `centroDeCustoId`; o orçamento guarda o id da obra. "Abrir a obra" depois do
 contrato liga o contrato pela porta dos Contratos (`LigarCentroDeCusto`, só se ele ainda não tem centro).
+
+**Material na obra (estoque, `obra.go`).** A saída pode levar a obra (um centro de custo do Financeiro, conferido
+pela porta `NomeDoCentroDeCusto`; cópia do nome) e grava o valor congelado: quantidade × custo médio do material
+naquele momento (o médio muda depois; a saída já gravada não). Com a obra, a mesma transação grava a cópia da saída
+em `SAIDA_DA_OBRA#<centro>#<data>#<movimento>` (o consumo de um período é uma `Query` pela faixa de datas) e soma
+(`ADD`) quantidade, valor e saídas em `CONSUMO#<centro>#<material>`; cancelar apaga a cópia e subtrai do resumo.
+`GET /estoque/consumo` lê o resumo (sem período) ou as saídas do período, e as 50 mais recentes. **Sem contar duas
+vezes:** esse consumo é só informativo; o Financeiro não o soma em nada (DRE, Resumo, resumos do centro), porque a
+compra já é a despesa pela conta a pagar da entrada com nota. O local pode ser a obra (`centroDeCustoId` no local);
+a saída de lá já vem com ela (o front escolhe; o servidor grava o que vier). Renomear o centro não atualiza as
+cópias por enquanto (sem evento do Financeiro para isso).
+
+**Ficha do material e inventário (estoque, `ficha.go` e `inventario.go`).** A ficha (kardex) lê os movimentos da
+partição (como a lista de movimentações), fica com os do material e soma em ordem (data, `criadoEm`) o saldo depois
+de cada um, por local ou no total; paginada só em ordem cronológica, com o saldo de abertura da página. O inventário
+grava um AJUSTE por material com diferença, em transações de até 20 materiais (4 itens cada, mais o local), e o
+registro `INVENTARIO#` (com as contagens dentro do item, até 1000) na última; o id do inventário e dos ajustes é
+derivado da `Idempotency-Key`, então um pedido que roda de novo depois de falhar no meio não repete o que já gravou.
+A lista dos inventários é a `Query` do prefixo ao contrário (as 20 mais recentes), sem trazer as contagens.
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e
