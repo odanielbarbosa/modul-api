@@ -100,6 +100,15 @@
             "format" : "date"
           }
         }, {
+          "description" : "RETORNAR = só os abertos (nem ganhos nem perdidos) com o próximo contato para hoje ou atrasado.",
+          "in" : "query",
+          "name" : "contato",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RETORNAR" ]
+          }
+        }, {
           "description" : "Página, começando em 0.",
           "in" : "query",
           "name" : "pagina",
@@ -123,7 +132,7 @@
             "minimum" : 1
           }
         }, {
-          "description" : "campo,asc|desc. Campos: numero, data, total, clienteNome, fechadoEm, validade.",
+          "description" : "campo,asc|desc. Campos: numero, data, total, clienteNome, fechadoEm, validade, proximoContato (sem contato por último).",
           "in" : "query",
           "name" : "ordenar",
           "required" : false,
@@ -294,6 +303,15 @@
             "type" : "string",
             "format" : "date"
           }
+        }, {
+          "description" : "RETORNAR = só os abertos (nem ganhos nem perdidos) com o próximo contato para hoje ou atrasado.",
+          "in" : "query",
+          "name" : "contato",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "RETORNAR" ]
+          }
         } ],
         "responses" : {
           "200" : {
@@ -346,6 +364,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OrcamentosModeloResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/para-retornar" : {
+      "get" : {
+        "description" : "O contador do Início: quantos orçamentos abertos (nem ganhos nem perdidos) têm o próximo contato para hoje ou atrasado.",
+        "operationId" : "paraRetornar",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosParaRetornarResponse"
                 }
               }
             },
@@ -503,7 +540,7 @@
     },
     "/orcamentos/{id}/contrato" : {
       "post" : {
-        "description" : "Cria o contrato do orçamento GANHO no módulo Contratos. 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.CONTRATOS_INDISPONIVEL (sem a licença CONTRATOS); 403 ORCAMENTOS.SEM_ACESSO_A_CONTRATOS (sem CONTRATOS_EDITAR); 409 ORCAMENTOS.CONTRATO_JA_CRIADO.",
+        "description" : "Cria o contrato do orçamento GANHO no módulo Contratos (com abrirObra e o Financeiro, abre também a obra e liga o contrato a ela; nunca duas obras para o mesmo orçamento). 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.CONTRATOS_INDISPONIVEL (sem a licença CONTRATOS); 403 ORCAMENTOS.SEM_ACESSO_A_CONTRATOS (sem CONTRATOS_EDITAR); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (abrirObra sem FINANCEIRO_VISUALIZAR); 409 ORCAMENTOS.CONTRATO_JA_CRIADO; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
         "operationId" : "criarContrato",
         "parameters" : [ {
           "in" : "path",
@@ -543,6 +580,43 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
+    "/orcamentos/{id}/duplicar" : {
+      "post" : {
+        "description" : "Cria um RASCUNHO novo com o cliente, os itens e as condições do orçamento (título + \" (cópia)\", validade de hoje + os dias do modelo, quem duplica como responsável); sem próximo contato, obra, contrato nem perda.",
+        "operationId" : "duplicar",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "Created"
           }
         },
         "tags" : [ "orcamentos-orcamento-controller" ]
@@ -595,6 +669,53 @@
         "tags" : [ "orcamentos-orcamento-controller" ]
       }
     },
+    "/orcamentos/{id}/obra" : {
+      "post" : {
+        "description" : "Abre a obra (centro de custo OBRA, em andamento) do orçamento GANHO no Financeiro; com contrato, liga o contrato a ela. Nunca abre duas obras para o mesmo orçamento. 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.FINANCEIRO_INDISPONIVEL (sem a licença FINANCEIRO); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (sem FINANCEIRO_VISUALIZAR); 409 ORCAMENTOS.OBRA_JA_ABERTA; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
+        "operationId" : "abrirObra",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosAbrirObraCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
+    },
     "/orcamentos/{id}/proposta" : {
       "get" : {
         "description" : "O orçamento com os dados da empresa, para a página de impressão (PDF).",
@@ -622,10 +743,67 @@
         },
         "tags" : [ "orcamentos-orcamento-controller" ]
       }
+    },
+    "/orcamentos/{id}/proximo-contato" : {
+      "post" : {
+        "description" : "Marca o próximo contato (data e o que combinar) ou, sem data, dá como feito (tira o contato). Anota no histórico.",
+        "operationId" : "marcarProximoContato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OrcamentosProximoContatoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OrcamentosOrcamentoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "orcamentos-orcamento-controller" ]
+      }
     }
   },
   "components" : {
     "schemas" : {
+      "OrcamentosAbrirObraCommand" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "versao" ]
+      },
       "OrcamentosClienteCommand" : {
         "type" : "object",
         "properties" : {
@@ -701,6 +879,10 @@
       "OrcamentosCriarContratoCommand" : {
         "type" : "object",
         "properties" : {
+          "abrirObra" : {
+            "type" : "boolean",
+            "description" : "Com o Financeiro na empresa, abre também a obra (centro de custo OBRA, em andamento) e liga o contrato a ela. Sem o Financeiro, é ignorado."
+          },
           "versao" : {
             "type" : "integer",
             "format" : "int64"
@@ -909,6 +1091,11 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra aberta no Financeiro (null = sem obra)."
+          },
           "cliente" : {
             "$ref" : "#/components/schemas/OrcamentosClienteResponse"
           },
@@ -983,12 +1170,24 @@
             "type" : "string",
             "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
           },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "proximoContatoNota" : {
+            "type" : "string"
+          },
           "responsavelId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "responsavelNome" : {
             "type" : "string"
+          },
+          "situacaoDoContato" : {
+            "type" : "string",
+            "enum" : [ "ATRASADO", "HOJE" ],
+            "description" : "Só no orçamento aberto com o próximo contato até hoje; null nos outros."
           },
           "subtotal" : {
             "type" : "number"
@@ -1014,6 +1213,15 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "OrcamentosParaRetornarResponse" : {
+        "type" : "object",
+        "properties" : {
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -1046,6 +1254,26 @@
             "description" : "Ex.: R$ 1.500,00."
           }
         }
+      },
+      "OrcamentosProximoContatoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "nota" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "description" : "O que combinar."
+          },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vazio ou null = \"Feito\": tira o contato marcado."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "versao" ]
       },
       "OrcamentosResultadosResponse" : {
         "type" : "object",
@@ -1088,6 +1316,11 @@
       "OrcamentosResumoResponse" : {
         "type" : "object",
         "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra aberta no Financeiro (null = sem obra)."
+          },
           "clienteNome" : {
             "type" : "string"
           },
@@ -1126,12 +1359,24 @@
             "type" : "string",
             "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
           },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "proximoContatoNota" : {
+            "type" : "string"
+          },
           "responsavelId" : {
             "type" : "string",
             "format" : "uuid"
           },
           "responsavelNome" : {
             "type" : "string"
+          },
+          "situacaoDoContato" : {
+            "type" : "string",
+            "enum" : [ "ATRASADO", "HOJE" ],
+            "description" : "Só no orçamento aberto com o próximo contato até hoje; null nos outros."
           },
           "temperatura" : {
             "type" : "string",
@@ -1181,6 +1426,16 @@
           "origem" : {
             "type" : "string",
             "enum" : [ "INDICACAO", "INSTAGRAM", "SITE", "PLACA_DA_OBRA", "CLIENTE_ANTIGO", "OUTRA" ]
+          },
+          "proximoContato" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Ausente = mantém; vazio ou null = sem próximo contato (a nota sai junto)."
+          },
+          "proximoContatoNota" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "description" : "O que combinar no próximo contato. Ausente = mantém."
           },
           "responsavelId" : {
             "type" : "string",
