@@ -10,6 +10,8 @@
 //	SK = ANEXO#<contrato>#<id>                        metadados do PDF (o arquivo fica no S3, pasta "contratos")
 //	SK = ANEXOS#<contrato>                            quantos anexos o contrato tem (o limite de 20 sem ler a lista)
 //	SK = SEQ#CONTRATO                                 o último número de contrato da empresa
+//	SK = MEDICAO#<contrato>#<id>                      medição (boletim) do contrato que cobra por medição
+//	SK = MEDICOES#<contrato>                          resumo das medições do contrato (número, rascunhos, aprovado)
 //
 // Índice GSI1 (esparso, chave global): os contratos abertos que a rotina diária olha (com data de fim, ou com valor
 // e índice de reajuste), GSI1PK = CONTRATOS#ROTINA e GSI1SK = <empresa>#<contrato>.
@@ -100,6 +102,8 @@ type Deps struct {
 	Usuarios Usuarios
 	// Financeiro é a porta do Financeiro (internal/financeiro/api).
 	Financeiro financeiroapi.Financeiro
+	// Medicoes é a porta das contas das medições; nil = a do Financeiro, se ele a implementa.
+	Medicoes financeiroapi.ContasDasMedicoes
 	// Indices é a série dos índices de reajuste; nil = a do Banco Central da Config.
 	Indices SerieDeIndices
 	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
@@ -128,6 +132,7 @@ type Modulo struct {
 	licencas   Licencas
 	usuarios   Usuarios
 	financeiro financeiroapi.Financeiro
+	medicoes   financeiroapi.ContasDasMedicoes
 	indices    SerieDeIndices
 	trilha     auditoriaapi.Trilha
 	cfg        Config
@@ -150,10 +155,13 @@ func Novo(d Deps, cfg Config) *Modulo {
 	if d.Auditoria == nil {
 		d.Auditoria = auditoriaapi.Desligada{}
 	}
+	if d.Medicoes == nil {
+		d.Medicoes, _ = d.Financeiro.(financeiroapi.ContasDasMedicoes)
+	}
 	return &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
 		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, financeiro: d.Financeiro,
-		indices: d.Indices, trilha: d.Auditoria, cfg: cfg,
+		medicoes: d.Medicoes, indices: d.Indices, trilha: d.Auditoria, cfg: cfg,
 	}
 }
 
@@ -173,6 +181,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 		rt.Handle(metodo+" "+raiz+caminho, auth.ExigirAcesso(acesso)(auth.ExigirEmpresa(m.licenciado(h))))
 	}
 	r("GET", "", m.listar)
+	r("GET", "/visao-geral", m.visaoGeral)
 	r("POST", "", m.criar)
 	r("GET", "/{id}", m.buscar)
 	r("PUT", "/{id}", m.editar)
@@ -192,6 +201,14 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 	r("GET", "/{contratoId}/contas", m.contas)
 	r("POST", "/{contratoId}/contas", m.lancar)
+
+	r("GET", "/{contratoId}/medicoes", m.listarMedicoes)
+	r("POST", "/{contratoId}/medicoes", m.criarMedicao)
+	r("GET", "/{contratoId}/medicoes/{medicaoId}", m.buscarMedicao)
+	r("PUT", "/{contratoId}/medicoes/{medicaoId}", m.editarMedicao)
+	r("DELETE", "/{contratoId}/medicoes/{medicaoId}", m.excluirMedicao)
+	r("POST", "/{contratoId}/medicoes/{medicaoId}/aprovar", m.aprovarMedicao)
+	r("POST", "/{contratoId}/medicoes/{medicaoId}/cancelar", m.cancelarMedicao)
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO, como o interceptor do Java.

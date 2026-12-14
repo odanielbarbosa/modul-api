@@ -54,7 +54,18 @@ var (
 	periodicidades = []string{Unico, Mensal, Trimestral, Semestral, Anual}
 	indices        = []string{Nenhum, IPCA, IGPM, INPC, Outro}
 	situacoes      = []string{AIniciar, Vigente, AVencer, Vencido, Encerrado}
+	formasDeCobrar = []string{CobraEmParcelas, CobraPorMedicao}
 )
+
+// Como o contrato cobra: em parcelas (o valor por período, lançado de uma vez no Financeiro) ou por medição (o
+// boletim de medição do que foi executado, cada medição aprovada vira uma conta).
+const (
+	CobraEmParcelas = "PARCELAS"
+	CobraPorMedicao = "MEDICAO"
+)
+
+// retencaoMaxima da caução das medições: 30% (em décimos de milésimo).
+const retencaoMaxima = Percentual(300_000)
 
 const (
 	tamanhoMaximoDoTitulo     = 200
@@ -120,8 +131,12 @@ type Contrato struct {
 	// AvisoDeReajusteEnviadoPara é a data-base para a qual o aviso de reajuste já saiu.
 	AvisoDeReajusteEnviadoPara string `dynamodbav:"avisoDeReajusteEnviadoPara,omitempty"`
 	CentroDeCustoID            string `dynamodbav:"centroDeCustoId,omitempty"`
-	CriadoEm                   int64  `dynamodbav:"criadoEm"`
-	Versao                     int64  `dynamodbav:"versao"`
+	// ComoCobra é PARCELAS (vazio, o de sempre) ou MEDICAO.
+	ComoCobra string `dynamodbav:"comoCobra,omitempty"`
+	// Retencao é a caução retida de cada medição (0 a 30%); zero = sem retenção.
+	Retencao Percentual `dynamodbav:"retencao,omitempty"`
+	CriadoEm int64      `dynamodbav:"criadoEm"`
+	Versao   int64      `dynamodbav:"versao"`
 }
 
 func skContrato(id string) string { return "CONTRATO#" + id }
@@ -132,6 +147,17 @@ func (c Contrato) inicio() Data   { return dataGravada(c.DataInicio) }
 func (c Contrato) fim() Data      { return dataGravada(c.DataFim) }
 func (c Contrato) aberto() bool   { return c.EncerradoEm == "" }
 func (c Contrato) temValor() bool { return c.Valor != nil }
+
+// porMedicao diz se o contrato cobra por medição.
+func (c Contrato) porMedicao() bool { return c.ComoCobra == CobraPorMedicao }
+
+// comoCobra é a forma de cobrar (vazio no item = PARCELAS).
+func (c Contrato) comoCobra() string {
+	if c.ComoCobra == "" {
+		return CobraEmParcelas
+	}
+	return c.ComoCobra
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Dados editáveis (DadosDoContrato + CamposDoContrato.paraDados do Java)
@@ -148,11 +174,14 @@ type dados struct {
 	indice                               string
 	dias                                 int
 	emailDeAviso, observacoes            string
+	comoCobra                            string
+	retencao                             Percentual
 }
 
 // paraDados confere os campos na ordem do Java (DataAceita, documento e e-mail da parte, nome, enums, valor,
-// e-mail de aviso e as regras entre os campos).
-func (c *corpoDoContrato) paraDados() (dados, error) {
+// e-mail de aviso e as regras entre os campos). Na edição (base), "como cobra" e a retenção que não vieram (front
+// de antes da medição) ficam como estão.
+func (c *corpoDoContrato) paraDados(base *Contrato) (dados, error) {
 	if err := dataAceita(c.DataInicio, c.DataFim); err != nil {
 		return dados{}, err
 	}
@@ -216,6 +245,26 @@ func (c *corpoDoContrato) paraDados() (dados, error) {
 	if c.Observacoes != nil {
 		d.observacoes = *c.Observacoes
 	}
+	if !vazio(c.ComoCobra) {
+		if d.comoCobra, err = enum(*c.ComoCobra, "como cobra", formasDeCobrar); err != nil {
+			return dados{}, err
+		}
+	} else if base != nil {
+		d.comoCobra = base.comoCobra()
+	}
+	if !c.RetencaoPercentual.presente && base != nil {
+		d.retencao = base.Retencao
+	}
+	if c.RetencaoPercentual.presente {
+		if c.RetencaoPercentual.casas() > 4 {
+			return dados{}, dadosInvalidos("Retenção deve ter no máximo 4 casas decimais.")
+		}
+		v, _ := c.RetencaoPercentual.escalado(4)
+		if !v.IsInt64() || v.Int64() < 0 || Percentual(v.Int64()) > retencaoMaxima {
+			return dados{}, dadosInvalidos("Retenção (caução) deve ficar entre 0% e 30%.")
+		}
+		d.retencao = Percentual(v.Int64())
+	}
 	return d, d.validar()
 }
 
@@ -264,6 +313,15 @@ func (d *dados) validar() error {
 	if tamanho(d.observacoes) > tamanhoMaximoObservacoes {
 		return dadosInvalidos("Observações devem ter no máximo " + strconv.Itoa(tamanhoMaximoObservacoes) + " caracteres.")
 	}
+	if d.comoCobra == "" {
+		d.comoCobra = CobraEmParcelas
+	}
+	if d.comoCobra == CobraPorMedicao && d.valor == nil {
+		return dadosInvalidos("Contrato por medição precisa do valor total do contrato.")
+	}
+	if d.comoCobra != CobraPorMedicao {
+		d.retencao = 0
+	}
 	return nil
 }
 
@@ -276,6 +334,10 @@ func (d dados) aplicar(c *Contrato) {
 	c.RenovacaoAutomatica, c.MesesDeRenovacao = d.renovacao, d.meses
 	c.IndiceDeReajuste, c.DiasDeAviso = d.indice, d.dias
 	c.EmailDeAviso, c.Observacoes = d.emailDeAviso, d.observacoes
+	c.ComoCobra, c.Retencao = d.comoCobra, d.retencao
+	if c.ComoCobra == CobraEmParcelas {
+		c.ComoCobra = "" // o de sempre não se grava
+	}
 }
 
 // dadosDe são os dados atuais do contrato (para revalidar uma mudança de vigência ou valor).
@@ -284,7 +346,7 @@ func dadosDe(c Contrato) dados {
 		tipo: c.Tipo, titulo: c.Titulo, parteNome: c.ParteNome, parteDocumento: c.ParteDocumento,
 		parteMail: c.ParteEmail, valor: c.Valor, periodicidade: c.Periodicidade, inicio: c.inicio(), fim: c.fim(),
 		renovacao: c.RenovacaoAutomatica, meses: c.MesesDeRenovacao, indice: c.IndiceDeReajuste, dias: c.DiasDeAviso,
-		emailDeAviso: c.EmailDeAviso, observacoes: c.Observacoes,
+		emailDeAviso: c.EmailDeAviso, observacoes: c.Observacoes, comoCobra: c.comoCobra(), retencao: c.Retencao,
 	}
 }
 
@@ -642,6 +704,8 @@ type respostaDoContrato struct {
 	UltimoReajusteEm     Data            `json:"ultimoReajusteEm"`
 	CentroDeCustoID      *string         `json:"centroDeCustoId"`
 	ReajusteDisponivelEm Data            `json:"reajusteDisponivelEm"`
+	ComoCobra            string          `json:"comoCobra"`
+	RetencaoPercentual   *Percentual     `json:"retencaoPercentual"`
 }
 
 func nulo(s string) *string {
@@ -661,7 +725,11 @@ func deContrato(c Contrato, hoje Data) respostaDoContrato {
 		EncerradoEm: dataGravada(c.EncerradoEm), MotivoDoEncerramento: nulo(c.MotivoEncerramento),
 		CriadoEm: Instante(c.CriadoEm), Versao: c.Versao, ProximoReajusteEm: c.proximoReajusteEm(hoje),
 		UltimoReajusteEm: dataGravada(c.UltimoReajusteEm), CentroDeCustoID: nulo(c.CentroDeCustoID),
-		ReajusteDisponivelEm: c.reajusteDisponivelEm(hoje),
+		ReajusteDisponivelEm: c.reajusteDisponivelEm(hoje), ComoCobra: c.comoCobra(),
+	}
+	if c.Retencao != 0 {
+		ret := c.Retencao
+		r.RetencaoPercentual = &ret
 	}
 	if c.RenovacaoAutomatica {
 		meses := c.MesesDeRenovacao

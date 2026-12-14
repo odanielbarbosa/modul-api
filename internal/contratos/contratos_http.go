@@ -124,6 +124,8 @@ type corpoDoContrato struct {
 	Observacoes         *string       `json:"observacoes" validate:"omitempty,max=2000" msg:"max:observações devem ter no máximo 2000 caracteres"`
 	Versao              *int64        `json:"versao"`
 	CentroDeCustoID     idJSON        `json:"centroDeCustoId"`
+	ComoCobra           *string       `json:"comoCobra"`
+	RetencaoPercentual  decimal       `json:"retencaoPercentual"`
 }
 
 func (c *corpoDoContrato) manuais() []erros.CampoInvalido {
@@ -153,7 +155,7 @@ func (m *Modulo) criar(w http.ResponseWriter, r *http.Request) error {
 	if err := lerCorpo(r, &corpo, false, corpo.manuais); err != nil {
 		return err
 	}
-	d, err := corpo.paraDados()
+	d, err := corpo.paraDados(nil)
 	if err != nil {
 		return err
 	}
@@ -226,12 +228,17 @@ func (m *Modulo) editar(w http.ResponseWriter, r *http.Request) error {
 	if err := exigirVersao(corpo.Versao, antes.Versao); err != nil {
 		return err
 	}
-	d, err := corpo.paraDados()
+	d, err := corpo.paraDados(&antes)
 	if err != nil {
 		return err
 	}
 	if err := antes.exigirAberto(); err != nil {
 		return err
+	}
+	if d.comoCobra != antes.comoCobra() {
+		if err := m.exigirSemMedicoes(ctx, e, antes); err != nil {
+			return err
+		}
 	}
 	depois := antes
 	d.aplicar(&depois)
@@ -399,7 +406,7 @@ func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id str
 		return err
 	}
 	var sks []string
-	for _, prefixo := range []string{"ALTERACAO#" + id + "#", "ANEXO#" + id + "#"} {
+	for _, prefixo := range []string{"ALTERACAO#" + id + "#", "ANEXO#" + id + "#", "MEDICAO#" + id + "#"} {
 		itens, err := m.doTipo(ctx, e, prefixo, false)
 		if err != nil {
 			return err
@@ -410,7 +417,7 @@ func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id str
 			}
 		}
 	}
-	sks = append(sks, "ANEXOS#"+id)
+	sks = append(sks, "ANEXOS#"+id, skResumoDasMedicoes(id))
 	for de := 0; de < len(sks); de += 99 {
 		t := m.novaTransacao()
 		for _, sk := range sks[de:min(de+99, len(sks))] {
@@ -439,17 +446,32 @@ func (m *Modulo) excluirContrato(ctx context.Context, e tenant.EmpresaID, id str
 
 var ordenaveis = []string{"numero", "titulo", "parteNome", "dataFim", "criadoEm"}
 
-// listar filtra (busca no objeto e na parte, tipo, situação de hoje, centro de custo), ordena e pagina. Lê a partição
-// da empresa toda: os contratos de uma empresa são poucos (centenas).
+// listar filtra (busca no objeto e na parte, tipo, situação de hoje, centro de custo e os filtros da visão geral:
+// ativos, vence em até N dias, reajuste para aplicar, com medição em rascunho, como cobra), ordena e pagina. Lê a
+// partição da empresa toda: os contratos de uma empresa são poucos (centenas).
 func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 	q := lerConsulta(r)
 	busca, tipo, situacao := q.texto("busca"), q.texto("tipo"), q.texto("situacao")
 	centroDeCusto := q.uuid("centroDeCustoId")
+	ativos, reajuste, comRascunho := q.sim("ativos"), q.sim("reajusteParaAplicar"), q.sim("medicoesEmRascunho")
+	venceEm := q.inteiro("venceEmDias", 1, maximoDiasDeAviso)
+	comoCobra := q.texto("comoCobra")
 	pag := q.paginacao(ordenaveis, "numero,desc")
 	if q.err != nil {
 		return q.err
 	}
 	var err error
+	if strings.TrimSpace(comoCobra) != "" {
+		if comoCobra, err = enum(comoCobra, "como cobra", formasDeCobrar); err != nil {
+			return err
+		}
+	}
+	var rascunhos map[string]int64
+	if comRascunho {
+		if rascunhos, err = m.rascunhosPorContrato(r.Context(), empresa(r)); err != nil {
+			return err
+		}
+	}
 	if strings.TrimSpace(tipo) != "" {
 		if tipo, err = enum(tipo, "tipo", tipos); err != nil {
 			return err
@@ -471,7 +493,9 @@ func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 		if (busca == "" || strings.Contains(strings.ToLower(c.Titulo), busca) ||
 			strings.Contains(strings.ToLower(c.ParteNome), busca)) &&
 			(centroDeCusto == "" || c.CentroDeCustoID == centroDeCusto) && (tipo == "" || c.Tipo == tipo) &&
-			(situacao == "" || c.situacaoEm(hoje) == situacao) {
+			(situacao == "" || c.situacaoEm(hoje) == situacao) && (!ativos || c.ativo(hoje)) &&
+			(venceEm == 0 || c.venceEm(hoje, venceEm)) && (!reajuste || c.reajusteParaAplicar(hoje)) &&
+			(!comRascunho || rascunhos[c.ID] > 0) && (comoCobra == "" || c.comoCobra() == comoCobra) {
 			filtrados = append(filtrados, c)
 		}
 	}

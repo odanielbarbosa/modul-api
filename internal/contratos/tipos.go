@@ -479,6 +479,33 @@ func (c *consulta) falhar(err error) {
 
 func (c *consulta) texto(nome string) string { return c.valores.Get(nome) }
 
+// sim lê um booleano (true/false; vazio = falso).
+func (c *consulta) sim(nome string) bool {
+	switch strings.ToLower(strings.TrimSpace(c.valores.Get(nome))) {
+	case "", "false":
+		return false
+	case "true":
+		return true
+	}
+	c.falhar(parametroInvalido(nome + " deve ser true ou false."))
+	return false
+}
+
+// inteiro lê um número inteiro de minimo a maximo (vazio = 0).
+func (c *consulta) inteiro(nome string, minimo, maximo int) int {
+	v := strings.TrimSpace(c.valores.Get(nome))
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < minimo || n > maximo {
+		c.falhar(parametroInvalido(nome + " deve ser um número inteiro de " + strconv.Itoa(minimo) + " a " +
+			strconv.Itoa(maximo) + "."))
+		return 0
+	}
+	return n
+}
+
 func (c *consulta) uuid(nome string) string {
 	v := c.valores.Get(nome)
 	if v == "" {

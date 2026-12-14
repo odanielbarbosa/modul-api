@@ -63,6 +63,7 @@ func (c Contrato) naTrilha() map[string]any {
 		"encerradoEm": opcional(c.EncerradoEm), "motivoDoEncerramento": opcional(c.MotivoEncerramento),
 		"avisoEnviadoParaFim": opcional(c.AvisoEnviadoParaFim), "ultimoReajusteEm": opcional(c.UltimoReajusteEm),
 		"avisoReajusteEnviadoPara": opcional(c.AvisoDeReajusteEnviadoPara), "centroDeCustoId": opcional(c.CentroDeCustoID),
+		"comoCobra": opcional(c.ComoCobra), "retencao": percentualOuNulo(c.Retencao),
 	}
 }
 
@@ -91,4 +92,12 @@ func (a Anexo) naTrilha() map[string]any {
 	return map[string]any{
 		"contratoId": a.ContratoID, "nomeArquivo": a.NomeArquivo, "tamanho": a.Tamanho, "sha256": a.Sha256,
 	}
+}
+
+// percentualOuNulo: zero é nulo (a coluna que não foi informada).
+func percentualOuNulo(p Percentual) any {
+	if p == 0 {
+		return nil
+	}
+	return p
 }

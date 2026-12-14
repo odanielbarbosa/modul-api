@@ -78,6 +78,9 @@ type financeiroFalso struct {
 	centrosDeCusto map[string]string // empresa|centro de custo → nome
 	contas         map[string][]*contaFalsa
 	lancados       []financeiroapi.ParcelasDoContrato
+	// medições: a conta de cada uma por id (empresa|conta) e os pedidos recebidos
+	porID            map[string]*contaFalsa
+	medicoesLancadas []financeiroapi.ContaDaMedicao
 }
 
 type contaFalsa struct {
@@ -338,7 +341,8 @@ func TestCriarEBuscar(t *testing.T) {
 		`"renovacaoAutomatica":true,"mesesDeRenovacao":12,"indiceDeReajuste":"IPCA","diasDeAviso":45,` +
 		`"emailDeAviso":"financeiro@empresa.com","observacoes":null,"situacao":"A_VENCER","encerradoEm":null,` +
 		`"motivoDoEncerramento":null,"criadoEm":"2026-12-07T12:00:00Z","versao":0,"proximoReajusteEm":"2027-01-10",` +
-		`"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":"2026-11-11"}`
+		`"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":"2026-11-11",` +
+		`"comoCobra":"PARCELAS","retencaoPercentual":null}`
 	if corpo(rec) != esperado {
 		t.Fatalf("criar:\n%s\nesperava\n%s", corpo(rec), esperado)
 	}
@@ -356,7 +360,8 @@ func TestCriarEBuscar(t *testing.T) {
 		`"dataInicio":"2027-01-01","dataFim":null,"renovacaoAutomatica":false,"mesesDeRenovacao":null,` +
 		`"indiceDeReajuste":"NENHUM","diasDeAviso":30,"emailDeAviso":null,"observacoes":null,"situacao":"A_INICIAR",` +
 		`"encerradoEm":null,"motivoDoEncerramento":null,"criadoEm":"2026-12-07T12:00:00Z","versao":0,` +
-		`"proximoReajusteEm":null,"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":null}`
+		`"proximoReajusteEm":null,"ultimoReajusteEm":null,"centroDeCustoId":null,"reajusteDisponivelEm":null,` +
+		`"comoCobra":"PARCELAS","retencaoPercentual":null}`
 	if corpo(rec) != esperado2 {
 		t.Fatalf("criar mínimo:\n%s", corpo(rec))
 	}
