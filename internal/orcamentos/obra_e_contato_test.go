@@ -85,8 +85,8 @@ func TestAbrirAObraDepoisDoContratoEIdempotencia(t *testing.T) {
 	if len(a.obras.abertas) != 1 {
 		t.Fatalf("obras: %d", len(a.obras.abertas))
 	}
-	// o id da obra é sempre o mesmo para o orçamento
-	if idDaObra(o.ID) != idDaObra(o.ID) || idDaObra(o.ID) == idDoContrato(o.ID) {
+	// o id da obra sai do orçamento (determinístico) e não colide com o do contrato
+	if idDaObra(o.ID) != *d.CentroDeCustoID || idDaObra(o.ID) == idDoContrato(o.ID) {
 		t.Fatal("id da obra")
 	}
 }
