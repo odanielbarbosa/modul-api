@@ -23,6 +23,11 @@ func (m *Modulo) CriarContratoComCliente(ctx context.Context, e tenant.EmpresaID
 	if atual, ok, err := m.contrato(ctx, e, id.String()); err != nil {
 		return contratosapi.ContratoCriado{}, err
 	} else if ok {
+		if novo.CentroDeCustoID != "" {
+			if err := m.LigarCentroDeCusto(ctx, e, atual.ID, novo.CentroDeCustoID); err != nil {
+				return contratosapi.ContratoCriado{}, err
+			}
+		}
 		return contratosapi.ContratoCriado{ID: atual.ID, Numero: atual.Numero}, nil
 	}
 	inicio, ok := lerData(novo.DataInicio)
@@ -55,10 +60,21 @@ func (m *Modulo) CriarContratoComCliente(ctx context.Context, e tenant.EmpresaID
 	if err := d.validar(); err != nil {
 		return contratosapi.ContratoCriado{}, err
 	}
-	c := Contrato{ID: id.String(), CriadoEm: m.agora().UnixMilli()}
+	c := Contrato{ID: id.String(), CriadoEm: m.agora().UnixMilli(), CentroDeCustoID: novo.CentroDeCustoID}
 	d.aplicar(&c)
 	if err := m.gravarNovo(ctx, e, &c); err != nil {
 		return contratosapi.ContratoCriado{}, err
 	}
 	return contratosapi.ContratoCriado{ID: c.ID, Numero: c.Numero}, nil
+}
+
+// LigarCentroDeCusto implementa api.Contratos: a obra aberta no Financeiro a partir do orçamento ganho.
+func (m *Modulo) LigarCentroDeCusto(ctx context.Context, e tenant.EmpresaID, contratoID, centroDeCusto string) error {
+	antes, ok, err := m.contrato(ctx, e, contratoID)
+	if err != nil || !ok || antes.CentroDeCustoID != "" || !antes.aberto() || centroDeCusto == "" {
+		return err
+	}
+	depois := antes
+	depois.CentroDeCustoID = centroDeCusto
+	return m.salvar(ctx, e, antes, &depois, nil)
 }

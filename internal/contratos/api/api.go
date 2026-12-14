@@ -18,6 +18,9 @@ type Contratos interface {
 	// existe, sem criar outro (repetir depois de uma falha no meio não duplica). Dado inválido devolve o erro de
 	// negócio dos Contratos (CONTRATOS.DADOS_INVALIDOS, COMUM.CPF_OU_CNPJ_INVALIDO...).
 	CriarContratoComCliente(ctx context.Context, empresa tenant.EmpresaID, c NovoContrato) (ContratoCriado, error)
+	// LigarCentroDeCusto liga o contrato ao centro de custo (a obra aberta no Financeiro) se ele ainda não tem um. O
+	// contrato que já tem centro de custo, está encerrado ou não existe mais não muda (sem erro).
+	LigarCentroDeCusto(ctx context.Context, empresa tenant.EmpresaID, contratoID, centroDeCustoID string) error
 }
 
 // NovoContrato são os dados do contrato a criar.
@@ -34,6 +37,8 @@ type NovoContrato struct {
 	// DataInicio em AAAA-MM-DD.
 	DataInicio  string
 	Observacoes string
+	// CentroDeCustoID é a obra do Financeiro já conferida por quem chama (vazio = sem centro de custo).
+	CentroDeCustoID string
 }
 
 // ContratoCriado é o contrato que ficou gravado.

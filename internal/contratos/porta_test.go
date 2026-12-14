@@ -44,3 +44,44 @@ func TestCriarContratoComClientePelaPorta(t *testing.T) {
 		t.Fatalf("documento inválido: %v", err)
 	}
 }
+
+func TestLigarCentroDeCustoPelaPorta(t *testing.T) {
+	a := montar(t, nil)
+	ctx := context.Background()
+	e := tenant.DaRotina(a.empresaA)
+	centavos := int64(100_000)
+	novo := contratosapi.NovoContrato{ID: uuid.NewString(), Titulo: "Reforma", ParteNome: "Maria Lima",
+		Centavos: &centavos, DataInicio: "2026-12-07"}
+	if _, err := a.m.CriarContratoComCliente(ctx, e, novo); err != nil {
+		t.Fatal(err)
+	}
+	obra, outra := uuid.NewString(), uuid.NewString()
+	// repetir a criação com a obra liga o contrato que já existia
+	novo.CentroDeCustoID = obra
+	if _, err := a.m.CriarContratoComCliente(ctx, e, novo); err != nil {
+		t.Fatal(err)
+	}
+	c, _, _ := a.m.contrato(ctx, e, novo.ID)
+	if c.CentroDeCustoID != obra || c.Versao != 1 {
+		t.Fatalf("ligado: %+v", c)
+	}
+	// já ligado: não troca; contrato que não existe: nada a fazer
+	if err := a.m.LigarCentroDeCusto(ctx, e, novo.ID, outra); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.m.LigarCentroDeCusto(ctx, e, uuid.NewString(), outra); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, _ = a.m.contrato(ctx, e, novo.ID); c.CentroDeCustoID != obra || c.Versao != 1 {
+		t.Fatalf("não devia trocar: %+v", c)
+	}
+	// criado já com a obra
+	comObra := contratosapi.NovoContrato{ID: uuid.NewString(), Titulo: "Muro", ParteNome: "João",
+		DataInicio: "2026-12-07", CentroDeCustoID: obra}
+	if _, err := a.m.CriarContratoComCliente(ctx, e, comObra); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, _ = a.m.contrato(ctx, e, comObra.ID); c.CentroDeCustoID != obra {
+		t.Fatalf("criado com a obra: %+v", c)
+	}
+}

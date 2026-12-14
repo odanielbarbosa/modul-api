@@ -87,3 +87,34 @@ type ContasDoContrato struct {
 	// ProximoVencimento é o vencimento (AAAA-MM-DD) da próxima conta pendente; vazio = nenhuma pendente.
 	ProximoVencimento string
 }
+
+// ObrasDoOrcamento é o que os Orçamentos usam do Financeiro: o orçamento ganho abre a obra (o centro de custo do tipo
+// OBRA) no Financeiro.
+type ObrasDoOrcamento interface {
+	// AbrirObraDoOrcamento cria o centro de custo do tipo OBRA, em andamento, com o ID de quem chama: chamar de novo
+	// com o mesmo ID devolve a obra que já existe, sem criar outra. O nome é o Nome; se outro centro de custo já usa
+	// esse nome, vira "Nome (Referencia)". Os dois em uso devolvem o 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.
+	AbrirObraDoOrcamento(ctx context.Context, empresa tenant.EmpresaID, o NovaObra) (ObraAberta, error)
+}
+
+// NovaObra são os dados da obra a abrir a partir de um orçamento ganho.
+type NovaObra struct {
+	// ID do centro de custo (UUID), escolhido por quem chama.
+	ID string
+	// Nome é o título ou a obra do orçamento (cortado em 150 caracteres).
+	Nome string
+	// Referencia desempata o nome em uso, ex.: "orçamento nº 12".
+	Referencia string
+	// Cliente é o nome do cliente (cortado em 150 caracteres).
+	Cliente string
+	// Centavos do valor contratado.
+	Centavos int64
+	// DataInicio em AAAA-MM-DD.
+	DataInicio string
+}
+
+// ObraAberta é o centro de custo que ficou gravado.
+type ObraAberta struct {
+	ID   string
+	Nome string
+}
