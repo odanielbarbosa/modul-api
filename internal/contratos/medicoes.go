@@ -434,6 +434,8 @@ type respostaDaMedicaoNoBoletim struct {
 	// MedidoAcumulado é o de antes mais esta (se não está cancelada).
 	MedidoAcumulado Dinheiro `json:"medidoAcumulado"`
 	ValorDoContrato Dinheiro `json:"valorDoContrato"`
+	// Empresa é o cabeçalho do boletim (Minha empresa).
+	Empresa respostaDaEmpresa `json:"empresa"`
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -510,6 +512,9 @@ func (m *Modulo) buscarMedicao(w http.ResponseWriter, r *http.Request) error {
 	}
 	if c.Valor != nil {
 		resposta.ValorDoContrato = *c.Valor
+	}
+	if resposta.Empresa, err = m.empresaDoBoletim(ctx, e); err != nil {
+		return err
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }

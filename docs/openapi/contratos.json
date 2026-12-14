@@ -1433,6 +1433,35 @@
         },
         "required" : [ "dataInicio", "parte", "tipo", "titulo" ]
       },
+      "ContratosEmpresaDoBoletimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome fantasia (ou a razão social)."
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "cnpj" : {
+            "type" : "string",
+            "description" : "Formatado; nulo = ainda não informado."
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Numa linha; nulo = sem endereço."
+          },
+          "logoAtualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Versão do logo (nulo = sem logo); a imagem vem de GET /minha-empresa/logo?v=<isto>."
+          }
+        },
+        "required" : [ "nome", "razaoSocial" ]
+      },
       "ContratosEncerrarContratoCommand" : {
         "type" : "object",
         "properties" : {
@@ -1631,9 +1660,12 @@
           "valorDoContrato" : {
             "type" : "number",
             "description" : "Valor atual do contrato."
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/ContratosEmpresaDoBoletimResponse"
           }
         },
-        "required" : [ "id", "numero", "periodoInicio", "periodoFim", "data", "informadaPor", "percentual", "valorBruto", "retencaoPercentual", "retencao", "valorLiquido", "situacao", "prazoDias", "criadoEm", "versao", "medidoAntes", "medidoAcumulado", "valorDoContrato" ]
+        "required" : [ "id", "numero", "periodoInicio", "periodoFim", "data", "informadaPor", "percentual", "valorBruto", "retencaoPercentual", "retencao", "valorLiquido", "situacao", "prazoDias", "criadoEm", "versao", "medidoAntes", "medidoAcumulado", "valorDoContrato", "empresa" ]
       },
       "ContratosMedicaoResponse" : {
         "type" : "object",

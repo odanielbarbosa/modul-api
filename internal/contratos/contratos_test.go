@@ -208,7 +208,8 @@ func montar(t *testing.T, arqs arquivos.Arquivos) *ambiente {
 		emails: map[string][]string{}}
 	email.Registrar(d.Fila, a.carteiro)
 	a.m = Novo(Deps{Dynamo: c, Relogio: r, Fila: d.Fila, Travas: d.Travas, Arquivos: arqs, Licencas: a.licencas,
-		Usuarios: a.usuarios, Financeiro: a.financeiro, Indices: SerieDeExemplo{Relogio: r}, Auditoria: a.trilha},
+		Usuarios: a.usuarios, Financeiro: a.financeiro, Indices: SerieDeExemplo{Relogio: r}, Auditoria: a.trilha,
+		Empresas: empresaFalsa{}},
 		Config{URLDoApp: "https://app.modul.com.br/"})
 	a.trilha.tabela = a.m.tabela
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, a.m)

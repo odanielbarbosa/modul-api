@@ -62,3 +62,10 @@ func (f *financeiroFalso) pagar(e uuid.UUID, id string) {
 	defer f.mu.Unlock()
 	f.porID[e.String()+"|"+id].situacao = "PAGO"
 }
+
+// empresaFalsa é a Minha empresa do boletim.
+type empresaFalsa struct{}
+
+func (empresaFalsa) Dados(context.Context, tenant.EmpresaID) (DadosDaEmpresa, bool, error) {
+	return DadosDaEmpresa{RazaoSocial: "CONSTRUTORA SOL LTDA", NomeFantasia: "Construtora Sol", Cnpj: "11222333000181"}, true, nil
+}

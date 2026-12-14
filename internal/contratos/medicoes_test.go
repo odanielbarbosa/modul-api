@@ -28,6 +28,10 @@ type medicaoJSON struct {
 	MedidoAcumulado    float64 `json:"medidoAcumulado"`
 	ValorDoContrato    float64 `json:"valorDoContrato"`
 	RetencaoPercentual float64 `json:"retencaoPercentual"`
+	Empresa            struct {
+		Nome string  `json:"nome"`
+		Cnpj *string `json:"cnpj"`
+	} `json:"empresa"`
 }
 
 type medicoesJSON struct {
@@ -161,7 +165,8 @@ func TestMedicoes(t *testing.T) {
 	// o boletim traz o acumulado
 	var boletim medicaoJSON
 	a.ok(200, a.leitor, "GET", caminho+"/"+m2.ID, "", &boletim)
-	if boletim.MedidoAntes != 30000 || boletim.MedidoAcumulado != 80000 || boletim.ValorDoContrato != 100000 {
+	if boletim.MedidoAntes != 30000 || boletim.MedidoAcumulado != 80000 || boletim.ValorDoContrato != 100000 ||
+		boletim.Empresa.Nome != "Construtora Sol" || boletim.Empresa.Cnpj == nil || *boletim.Empresa.Cnpj != "11.222.333/0001-81" {
 		t.Fatalf("boletim: %+v", boletim)
 	}
 	a.ok(204, a.a, "DELETE", caminho+"/"+m3.ID, "", nil)

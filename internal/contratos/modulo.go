@@ -104,6 +104,8 @@ type Deps struct {
 	Financeiro financeiroapi.Financeiro
 	// Medicoes é a porta das contas das medições; nil = a do Financeiro, se ele a implementa.
 	Medicoes financeiroapi.ContasDasMedicoes
+	// Empresas dá os dados da empresa do boletim de medição; nil = o boletim sai sem eles.
+	Empresas Empresas
 	// Indices é a série dos índices de reajuste; nil = a do Banco Central da Config.
 	Indices SerieDeIndices
 	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
@@ -133,6 +135,7 @@ type Modulo struct {
 	usuarios   Usuarios
 	financeiro financeiroapi.Financeiro
 	medicoes   financeiroapi.ContasDasMedicoes
+	empresas   Empresas
 	indices    SerieDeIndices
 	trilha     auditoriaapi.Trilha
 	cfg        Config
@@ -161,7 +164,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 	return &Modulo{
 		c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila, travas: d.Travas,
 		arquivos: d.Arquivos, licencas: d.Licencas, usuarios: d.Usuarios, financeiro: d.Financeiro,
-		medicoes: d.Medicoes, indices: d.Indices, trilha: d.Auditoria, cfg: cfg,
+		medicoes: d.Medicoes, empresas: d.Empresas, indices: d.Indices, trilha: d.Auditoria, cfg: cfg,
 	}
 }
 
