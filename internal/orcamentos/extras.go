@@ -2,6 +2,7 @@ package orcamentos
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"slices"
 	"strconv"
@@ -14,8 +15,10 @@ import (
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 	contratosapi "github.com/odanielbarbosa/modul-api/internal/contratos/api"
+	financeiroapi "github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -295,7 +298,45 @@ func (m *Modulo) proposta(w http.ResponseWriter, r *http.Request) error {
 // Ganhou → vira contrato
 
 type corpoDoContrato struct {
-	Versao *int64 `json:"versao"`
+	// AbrirObra: com o Financeiro na empresa, abre também a obra (centro de custo) e liga o contrato a ela. Sem o
+	// Financeiro, é ignorado (o contrato sai como antes).
+	AbrirObra bool   `json:"abrirObra"`
+	Versao    *int64 `json:"versao"`
+}
+
+// idDaObra é o id da obra (centro de custo) do orçamento, sempre o mesmo: repetir nunca abre duas obras.
+func idDaObra(orcamentoID string) string {
+	return uuid.NewSHA1(uuid.MustParse("0b8e2f4a-7d3c-4e59-8a1f-3c6d9e2b7a40"), []byte(orcamentoID)).String()
+}
+
+// obrasDisponiveis é a porta do Financeiro se a empresa tem o módulo (nil = sem Financeiro).
+func (m *Modulo) obrasDisponiveis(ctx context.Context, e tenant.EmpresaID) (financeiroapi.ObrasDoOrcamento, error) {
+	if m.obras == nil {
+		return nil, nil
+	}
+	ok, err := m.licencas.Vigente(ctx, e, ModuloFinanceiro)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return m.obras, nil
+}
+
+func exigirAcessoAoFinanceiro(r *http.Request) error {
+	if u := usuario(r); u.Tem(AcessoVisualizarFinanceiro) || u.Tem(AcessoEditarFinanceiro) {
+		return nil
+	}
+	return erros.Novo(erros.AcessoNegado, prefixoDosCodigos+"SEM_ACESSO_AO_FINANCEIRO",
+		"Você não tem acesso ao Financeiro para abrir a obra. Peça ao gestor da empresa.")
+}
+
+// abrirObraNoFinanceiro abre (ou acha, se já foi aberta) a obra do orçamento no Financeiro.
+func (m *Modulo) abrirObraNoFinanceiro(ctx context.Context, e tenant.EmpresaID, obras financeiroapi.ObrasDoOrcamento,
+	o Orcamento) (string, error) {
+	obra, err := obras.AbrirObraDoOrcamento(ctx, e, financeiroapi.NovaObra{
+		ID: idDaObra(o.ID), Nome: o.Titulo, Referencia: "orçamento nº " + strconv.FormatInt(o.Numero, 10),
+		Cliente: o.ClienteNome, Centavos: o.Total, DataInicio: m.hoje(),
+	})
+	return obra.ID, err
 }
 
 // idDoContrato é o id do contrato do orçamento, sempre o mesmo: repetir depois de uma falha no meio não cria outro.
@@ -343,18 +384,99 @@ func (m *Modulo) criarContrato(w http.ResponseWriter, r *http.Request) error {
 		return erros.Novo(erros.AcessoNegado, prefixoDosCodigos+"SEM_ACESSO_A_CONTRATOS",
 			"Você não tem acesso para criar contratos. Peça ao gestor da empresa.")
 	}
+	abriuObra := false
+	if corpo.AbrirObra && o.CentroDeCustoID == "" {
+		obras, err := m.obrasDisponiveis(ctx, e)
+		if err != nil {
+			return err
+		}
+		if obras != nil {
+			if err := exigirAcessoAoFinanceiro(r); err != nil {
+				return err
+			}
+			if o.CentroDeCustoID, err = m.abrirObraNoFinanceiro(ctx, e, obras, o); err != nil {
+				return err
+			}
+			abriuObra = true
+		}
+	}
 	total := o.Total
 	criado, err := contratos.CriarContratoComCliente(ctx, e, contratosapi.NovoContrato{
 		ID: idDoContrato(o.ID), Titulo: o.Titulo, ParteNome: o.ClienteNome, ParteDocumento: o.ClienteDocumento,
 		ParteEmail: o.ClienteEmail, Centavos: &total, DataInicio: m.hoje(), Observacoes: observacoesDoContrato(o),
+		CentroDeCustoID: o.CentroDeCustoID,
 	})
 	if err != nil {
 		return err
 	}
 	quem := m.quem(r)
 	o.ContratoID, o.ContratoNumero = criado.ID, criado.Numero
-	o.anotar(Mudanca{Em: m.agora().UnixMilli(), UsuarioID: quem.ID, UsuarioNome: quem.Nome,
+	agora := m.agora().UnixMilli()
+	if abriuObra {
+		o.anotar(Mudanca{Em: agora, UsuarioID: quem.ID, UsuarioNome: quem.Nome, Descricao: "Abriu a obra no Financeiro"})
+	}
+	o.anotar(Mudanca{Em: agora, UsuarioID: quem.ID, UsuarioNome: quem.Nome,
 		Descricao: "Criou o contrato nº " + strconv.FormatInt(criado.Numero, 10)})
+	if err := m.salvar(ctx, e, &o); err != nil {
+		return err
+	}
+	return web.JSON(w, http.StatusOK, deOrcamento(o, m.hoje()))
+}
+
+type corpoDaObra struct {
+	Versao *int64 `json:"versao"`
+}
+
+// abrirObra abre a obra no Financeiro para o orçamento ganho que ainda não tem (com ou sem contrato; com contrato,
+// liga o contrato a ela). Repetir nunca abre outra: o id da obra é sempre o mesmo para o orçamento.
+func (m *Modulo) abrirObra(w http.ResponseWriter, r *http.Request) error {
+	id, err := idDoCaminho(r, "id")
+	if err != nil {
+		return err
+	}
+	var corpo corpoDaObra
+	if err := lerCorpo(r, &corpo); err != nil {
+		return err
+	}
+	ctx, e := r.Context(), empresa(r)
+	o, err := m.orcamento(ctx, e, id)
+	if err != nil {
+		return err
+	}
+	if err := exigirVersao(corpo.Versao, o.Versao); err != nil {
+		return err
+	}
+	if o.CentroDeCustoID != "" {
+		return erros.Novo(erros.Conflito, prefixoDosCodigos+"OBRA_JA_ABERTA", "A obra deste orçamento já foi aberta.")
+	}
+	if o.Etapa != Ganho {
+		return regra("ORCAMENTO_NAO_GANHO", "Só o orçamento ganho abre a obra. Marque como ganho primeiro.")
+	}
+	obras, err := m.obrasDisponiveis(ctx, e)
+	if err != nil {
+		return err
+	}
+	if obras == nil {
+		return regra("FINANCEIRO_INDISPONIVEL", "Para abrir a obra, a empresa precisa do módulo Financeiro.")
+	}
+	if err := exigirAcessoAoFinanceiro(r); err != nil {
+		return err
+	}
+	if o.CentroDeCustoID, err = m.abrirObraNoFinanceiro(ctx, e, obras, o); err != nil {
+		return err
+	}
+	if o.ContratoID != "" && m.contratos != nil {
+		if ok, err := m.licencas.Vigente(ctx, e, ModuloContratos); err != nil {
+			return err
+		} else if ok {
+			if err := m.contratos.LigarCentroDeCusto(ctx, e, o.ContratoID, o.CentroDeCustoID); err != nil {
+				return err
+			}
+		}
+	}
+	quem := m.quem(r)
+	o.anotar(Mudanca{Em: m.agora().UnixMilli(), UsuarioID: quem.ID, UsuarioNome: quem.Nome,
+		Descricao: "Abriu a obra no Financeiro"})
 	if err := m.salvar(ctx, e, &o); err != nil {
 		return err
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/relogio"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	contratosapi "github.com/odanielbarbosa/modul-api/internal/contratos/api"
+	financeiroapi "github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
 type conferenciaVigente struct{}
@@ -80,6 +81,35 @@ type contratosFalsos struct {
 	mu      sync.Mutex
 	criados map[string]contratosapi.NovoContrato
 	ordem   []string
+	// centros: contrato → centro de custo ligado depois.
+	centros map[string]string
+}
+
+func (c *contratosFalsos) LigarCentroDeCusto(_ context.Context, _ tenant.EmpresaID, contrato, centro string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if n, ok := c.criados[contrato]; ok && n.CentroDeCustoID == "" && c.centros[contrato] == "" {
+		c.centros[contrato] = centro
+	}
+	return nil
+}
+
+// obrasFalsas guarda as obras abertas (pelo id: repetir não abre outra).
+type obrasFalsas struct {
+	mu      sync.Mutex
+	abertas map[string]financeiroapi.NovaObra
+	pedidos int
+}
+
+func (f *obrasFalsas) AbrirObraDoOrcamento(_ context.Context, _ tenant.EmpresaID, n financeiroapi.NovaObra) (
+	financeiroapi.ObraAberta, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pedidos++
+	if _, ok := f.abertas[n.ID]; !ok {
+		f.abertas[n.ID] = n
+	}
+	return financeiroapi.ObraAberta{ID: n.ID, Nome: f.abertas[n.ID].Nome}, nil
 }
 
 func (c *contratosFalsos) CriarContratoComCliente(_ context.Context, _ tenant.EmpresaID, n contratosapi.NovoContrato) (
@@ -104,6 +134,7 @@ type ambiente struct {
 	relogio   *relogio.Fixo
 	licencas  *licencas
 	contratos *contratosFalsos
+	obras     *obrasFalsas
 	emissor   *auth.Emissor
 	// a: empresa A com tudo (e CONTRATOS_EDITAR); semContrato: A sem acesso a contratos; b: outra empresa; leitor: A
 	// só visualiza.
@@ -123,17 +154,18 @@ func montar(t *testing.T) *ambiente {
 	d := app.NovasDeps(c, r, emissor)
 	a := &ambiente{t: t, relogio: r, emissor: emissor, empresaA: uuid.New(), empresaB: uuid.New(), ana: uuid.New(),
 		beto: uuid.New(), licencas: &licencas{sem: map[string]bool{}},
-		contratos: &contratosFalsos{criados: map[string]contratosapi.NovoContrato{}}}
+		contratos: &contratosFalsos{criados: map[string]contratosapi.NovoContrato{}, centros: map[string]string{}},
+		obras:     &obrasFalsas{abertas: map[string]financeiroapi.NovaObra{}}}
 	usuarios := usuariosFalsos{
 		pessoas: map[string]Pessoa{a.ana.String(): {ID: a.ana.String(), Nome: "Ana Souza"},
 			a.beto.String(): {ID: a.beto.String(), Nome: "Beto Lima"}},
 		empresa: map[string]string{a.ana.String(): a.empresaA.String(), a.beto.String(): a.empresaA.String()},
 	}
 	m := Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Usuarios: usuarios, Empresas: empresasFalsas{},
-		Contratos: a.contratos})
+		Contratos: a.contratos, Financeiro: a.obras})
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
-	a.a = a.token(a.ana, a.empresaA, append(todos, AcessoEditarContratos))
+	a.a = a.token(a.ana, a.empresaA, append(todos, AcessoEditarContratos, AcessoVisualizarFinanceiro))
 	a.semContrato = a.token(a.beto, a.empresaA, todos)
 	a.b = a.token(uuid.New(), a.empresaB, todos)
 	a.leitor = a.token(uuid.New(), a.empresaA, []string{AcessoVisualizar})
@@ -222,6 +254,12 @@ type orcamentoJSON struct {
 	FechadoEm       *string `json:"fechadoEm"`
 	ContratoID      *string `json:"contratoId"`
 	ContratoNumero  *int64  `json:"contratoNumero"`
+	CentroDeCustoID *string `json:"centroDeCustoId"`
+	Titulo          string  `json:"titulo"`
+	Validade        *string `json:"validade"`
+	ProximoContato  *string `json:"proximoContato"`
+	ContatoNota     *string `json:"proximoContatoNota"`
+	SituacaoContato *string `json:"situacaoDoContato"`
 	Vencido         bool    `json:"vencido"`
 	Data            string  `json:"data"`
 	Historico       []struct {
