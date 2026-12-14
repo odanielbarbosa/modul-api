@@ -165,7 +165,7 @@ func montar(t *testing.T) *ambiente {
 		Contratos: a.contratos, Financeiro: a.obras})
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, m)
 	todos := []string{AcessoVisualizar, AcessoEditar}
-	a.a = a.token(a.ana, a.empresaA, append(todos, AcessoEditarContratos, AcessoVisualizarFinanceiro))
+	a.a = a.token(a.ana, a.empresaA, append(todos, AcessoEditarContratos, AcessoEditarFinanceiro))
 	a.semContrato = a.token(a.beto, a.empresaA, todos)
 	a.b = a.token(uuid.New(), a.empresaB, todos)
 	a.leitor = a.token(uuid.New(), a.empresaA, []string{AcessoVisualizar})

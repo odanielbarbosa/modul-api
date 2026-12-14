@@ -540,7 +540,7 @@
     },
     "/orcamentos/{id}/contrato" : {
       "post" : {
-        "description" : "Cria o contrato do orçamento GANHO no módulo Contratos (com abrirObra e o Financeiro, abre também a obra e liga o contrato a ela; nunca duas obras para o mesmo orçamento). 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.CONTRATOS_INDISPONIVEL (sem a licença CONTRATOS); 403 ORCAMENTOS.SEM_ACESSO_A_CONTRATOS (sem CONTRATOS_EDITAR); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (abrirObra sem FINANCEIRO_VISUALIZAR); 409 ORCAMENTOS.CONTRATO_JA_CRIADO; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
+        "description" : "Cria o contrato do orçamento GANHO no módulo Contratos (com abrirObra e o Financeiro, abre também a obra e liga o contrato a ela; nunca duas obras para o mesmo orçamento). 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.CONTRATOS_INDISPONIVEL (sem a licença CONTRATOS); 403 ORCAMENTOS.SEM_ACESSO_A_CONTRATOS (sem CONTRATOS_EDITAR); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (abrirObra sem FINANCEIRO_EDITAR); 409 ORCAMENTOS.CONTRATO_JA_CRIADO; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
         "operationId" : "criarContrato",
         "parameters" : [ {
           "in" : "path",
@@ -671,7 +671,7 @@
     },
     "/orcamentos/{id}/obra" : {
       "post" : {
-        "description" : "Abre a obra (centro de custo OBRA, em andamento) do orçamento GANHO no Financeiro; com contrato, liga o contrato a ela. Nunca abre duas obras para o mesmo orçamento. 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.FINANCEIRO_INDISPONIVEL (sem a licença FINANCEIRO); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (sem FINANCEIRO_VISUALIZAR); 409 ORCAMENTOS.OBRA_JA_ABERTA; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
+        "description" : "Abre a obra (centro de custo OBRA, em andamento) do orçamento GANHO no Financeiro; com contrato, liga o contrato a ela. Nunca abre duas obras para o mesmo orçamento. 422 ORCAMENTOS.ORCAMENTO_NAO_GANHO; 422 ORCAMENTOS.FINANCEIRO_INDISPONIVEL (sem a licença FINANCEIRO); 403 ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO (sem FINANCEIRO_EDITAR); 409 ORCAMENTOS.OBRA_JA_ABERTA; 409 FINANCEIRO.CENTRO_DE_CUSTO_JA_EXISTE.",
         "operationId" : "abrirObra",
         "parameters" : [ {
           "in" : "path",

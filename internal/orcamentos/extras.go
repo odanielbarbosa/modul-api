@@ -322,11 +322,11 @@ func (m *Modulo) obrasDisponiveis(ctx context.Context, e tenant.EmpresaID) (fina
 }
 
 func exigirAcessoAoFinanceiro(r *http.Request) error {
-	if u := usuario(r); u.Tem(AcessoVisualizarFinanceiro) || u.Tem(AcessoEditarFinanceiro) {
+	if usuario(r).Tem(AcessoEditarFinanceiro) {
 		return nil
 	}
 	return erros.Novo(erros.AcessoNegado, prefixoDosCodigos+"SEM_ACESSO_AO_FINANCEIRO",
-		"Você não tem acesso ao Financeiro para abrir a obra. Peça ao gestor da empresa.")
+		"Para abrir a obra, você precisa poder editar o Financeiro. Peça ao gestor da empresa.")
 }
 
 // abrirObraNoFinanceiro abre (ou acha, se já foi aberta) a obra do orçamento no Financeiro.

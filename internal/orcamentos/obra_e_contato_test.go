@@ -16,8 +16,9 @@ func TestGanhouAbreAObraJuntoComOContrato(t *testing.T) {
 	o := a.criar(a.a, corpoBasico)
 	a.ok(200, a.a, "POST", "/"+o.ID+"/etapa", etapa(Ganho, 0, ""), nil)
 
-	// quem não vê o Financeiro não abre a obra (e nada é criado)
-	semFinanceiro := a.token(a.ana, a.empresaA, []string{AcessoVisualizar, AcessoEditar, AcessoEditarContratos})
+	// quem só vê o Financeiro não abre a obra (abrir grava um centro de custo; nada é criado)
+	semFinanceiro := a.token(a.ana, a.empresaA,
+		[]string{AcessoVisualizar, AcessoEditar, AcessoEditarContratos, AcessoVisualizarFinanceiro})
 	a.erro(403, "ORCAMENTOS.SEM_ACESSO_AO_FINANCEIRO", semFinanceiro, "POST", "/"+o.ID+"/contrato",
 		`{"versao":1,"abrirObra":true}`)
 	if len(a.contratos.criados) != 0 || len(a.obras.abertas) != 0 {
