@@ -12,6 +12,50 @@
     "bearer" : [ ]
   } ],
   "paths" : {
+    "/estoque/consumo" : {
+      "get" : {
+        "description" : "Material do estoque consumido por uma obra (as saídas não canceladas com centroDeCustoId): total, por material e as saídas mais recentes. 422 ESTOQUE.DADOS_INVALIDOS sem centroDeCustoId; ESTOQUE.PERIODO_INVALIDO.",
+        "operationId" : "consumo",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueConsumoDaObraResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-movimento-controller" ]
+      }
+    },
     "/estoque/entradas" : {
       "post" : {
         "description" : "Entrada com nota (201): vários materiais num local, com custo, frete e desconto rateados, e a conta a pagar opcional. 422 ESTOQUE.PARCELAS_NAO_FECHAM, ESTOQUE.FINANCEIRO_INDISPONIVEL, ESTOQUE.DESCONTO_MAIOR_QUE_O_TOTAL; 404 ESTOQUE.CENTRO_DE_CUSTO_NAO_ENCONTRADO.",
@@ -115,6 +159,74 @@
           }
         },
         "tags" : [ "estoque-entrada-controller" ]
+      }
+    },
+    "/estoque/inventarios" : {
+      "get" : {
+        "description" : "Os 20 inventários mais recentes (do local, com localId), sem as contagens.",
+        "operationId" : "listarInventarios",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "localId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/EstoqueInventarioResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-inventario-controller" ]
+      },
+      "post" : {
+        "description" : "Inventário (201): a contagem de vários materiais num local; cada um com diferença vira um AJUSTE (observação \"Inventário de dd/mm/aaaa\"). Grava em grupos de até 20 materiais por transação; o id do inventário e dos ajustes deriva da Idempotency-Key. 422 ESTOQUE.DADOS_INVALIDOS, QUANTIDADE_INVALIDA, MATERIAL_INATIVO, LOCAL_INATIVO, DATA_FUTURA; 409 ESTOQUE.INVENTARIO_CONCORRENTE.",
+        "operationId" : "registrarInventario",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstoqueRegistrarInventarioCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueInventarioResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-inventario-controller" ]
       }
     },
     "/estoque/locais" : {
@@ -486,6 +598,81 @@
         "tags" : [ "estoque-material-controller" ]
       }
     },
+    "/estoque/materiais/{id}/ficha" : {
+      "get" : {
+        "description" : "Ficha do material (kardex): os movimentos em ordem cronológica com entrada, saída e o saldo depois de cada um (por local com localId; senão, o total). Cancelado aparece e não conta. Só ordena da mais antiga para a mais recente.",
+        "operationId" : "ficha",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "localId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "inicio",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fim",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }, {
+          "description" : "Página, começando em 0.",
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "description" : "Itens por página (máximo 100).",
+          "in" : "query",
+          "name" : "tamanho",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueFichaDoMaterialResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-material-controller" ]
+      }
+    },
     "/estoque/movimentos" : {
       "get" : {
         "operationId" : "listar_3",
@@ -527,6 +714,15 @@
           "schema" : {
             "type" : "string",
             "format" : "date"
+          }
+        }, {
+          "description" : "Só as saídas desta obra.",
+          "in" : "query",
+          "name" : "centroDeCustoId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }, {
           "description" : "Página, começando em 0.",
@@ -654,6 +850,7 @@
     },
     "/estoque/movimentos/saida" : {
       "post" : {
+        "description" : "Saída do material de um local. 422 ESTOQUE.SALDO_INSUFICIENTE; com centroDeCustoId, 422 ESTOQUE.FINANCEIRO_INDISPONIVEL e 404 ESTOQUE.CENTRO_DE_CUSTO_NAO_ENCONTRADO.",
         "operationId" : "saida",
         "parameters" : [ {
           "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
@@ -1157,6 +1354,53 @@
           }
         }
       },
+      "EstoqueConsumoDaObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "maisSaidas" : {
+            "type" : "boolean",
+            "description" : "Há mais saídas que as da lista."
+          },
+          "materiais" : {
+            "type" : "array",
+            "description" : "Do maior valor para o menor.",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueMaterialNaObraResponse"
+            }
+          },
+          "quantidadeDeSaidas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saidas" : {
+            "type" : "array",
+            "description" : "As mais recentes (até 50).",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueSaidaDaObraResponse"
+            }
+          },
+          "saidasSemCusto" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "valorTotal" : {
+            "type" : "number",
+            "description" : "Soma do valor das saídas (informativo: o Financeiro não soma; a compra já é a despesa)."
+          }
+        }
+      },
       "EstoqueContaDaEntradaCommand" : {
         "type" : "object",
         "description" : "Gerar conta a pagar no Financeiro (exige a licença dele e o custo de todos os itens); as parcelas somam o total da nota.",
@@ -1185,6 +1429,11 @@
       "EstoqueCriarLocalCommand" : {
         "type" : "object",
         "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Este local é a obra (centro de custo do Financeiro): a saída daqui já vem com ela. No PUT, ausente ou null = deixa de ser. 422 ESTOQUE.FINANCEIRO_INDISPONIVEL, 404 ESTOQUE.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
+          },
           "descricao" : {
             "type" : "string",
             "description" : "Endereço ou referência (opcional).",
@@ -1266,6 +1515,11 @@
           "ativo" : {
             "type" : "boolean",
             "description" : "Desativado não aparece nas escolhas nem recebe movimento novo; ausente = mantém."
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Este local é a obra (centro de custo do Financeiro): a saída daqui já vem com ela. No PUT, ausente ou null = deixa de ser. 422 ESTOQUE.FINANCEIRO_INDISPONIVEL, 404 ESTOQUE.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
           },
           "descricao" : {
             "type" : "string",
@@ -1387,6 +1641,113 @@
           "valorTotal" : {
             "type" : "number",
             "description" : "Itens + frete + outras despesas − desconto."
+          }
+        }
+      },
+      "EstoqueFichaDoMaterialResponse" : {
+        "type" : "object",
+        "properties" : {
+          "entradasNoPeriodo" : {
+            "type" : "number"
+          },
+          "fim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "inicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueLinhaDaFichaResponse"
+            }
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localNome" : {
+            "type" : "string"
+          },
+          "material" : {
+            "$ref" : "#/components/schemas/EstoqueMaterialResponse"
+          },
+          "pagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "saidasNoPeriodo" : {
+            "type" : "number"
+          },
+          "saldoAnterior" : {
+            "type" : "number",
+            "description" : "Saldo antes do início do período."
+          },
+          "saldoFinal" : {
+            "type" : "number",
+            "description" : "Saldo no fim do período."
+          },
+          "saldoInicialDaPagina" : {
+            "type" : "number",
+            "description" : "Saldo antes da 1ª linha da página."
+          },
+          "tamanho" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalItens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPaginas" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "EstoqueInventarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ajustes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "contados" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itens" : {
+            "type" : "array",
+            "description" : "As contagens (só na resposta do POST).",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDoInventarioResponse"
+            }
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localNome" : {
+            "type" : "string",
+            "description" : "Cópia do nome do local."
+          },
+          "usuarioNome" : {
+            "type" : "string",
+            "description" : "Quem aplicou."
           }
         }
       },
@@ -1514,6 +1875,52 @@
           }
         }
       },
+      "EstoqueItemDoInventarioCommand" : {
+        "type" : "object",
+        "properties" : {
+          "contado" : {
+            "type" : "number",
+            "description" : "O que foi contado (não negativo, até 3 casas).",
+            "example" : 12
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "contado", "materialId" ]
+      },
+      "EstoqueItemDoInventarioResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contado" : {
+            "type" : "number"
+          },
+          "diferenca" : {
+            "type" : "number",
+            "description" : "contado − saldoNoSistema."
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "movimentoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "O ajuste gravado; nulo = sem diferença."
+          },
+          "saldoNoSistema" : {
+            "type" : "number",
+            "description" : "Saldo no local na hora da gravação."
+          },
+          "unidade" : {
+            "type" : "string"
+          }
+        }
+      },
       "EstoqueLerXmlCommand" : {
         "type" : "object",
         "properties" : {
@@ -1524,11 +1931,134 @@
         },
         "required" : [ "xml" ]
       },
+      "EstoqueLinhaDaFichaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "cancelado" : {
+            "type" : "boolean"
+          },
+          "canceladoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra (centro de custo) da saída."
+          },
+          "centroDeCustoNome" : {
+            "type" : "string",
+            "description" : "Nome da obra (cópia)."
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "custoUnitario" : {
+            "type" : "number",
+            "description" : "Só na entrada (opcional)."
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "entrada" : {
+            "type" : "number",
+            "description" : "O que entrou no escopo (o local pedido ou o total); nulo = nada."
+          },
+          "entradaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A entrada com nota que gerou o movimento."
+          },
+          "fornecedorNome" : {
+            "type" : "string",
+            "description" : "Fornecedor da entrada (cópia)."
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "inventarioId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "O inventário que gerou este ajuste."
+          },
+          "localDestinoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localDestinoNome" : {
+            "type" : "string"
+          },
+          "localOrigemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localOrigemNome" : {
+            "type" : "string"
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "numeroNota" : {
+            "type" : "string",
+            "description" : "Nº da nota da entrada (cópia)."
+          },
+          "observacao" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "requisicaoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A requisição da obra atendida por esta transferência."
+          },
+          "saida" : {
+            "type" : "number",
+            "description" : "O que saiu do escopo; nulo = nada. A transferência no total não entra nem sai."
+          },
+          "saldoApos" : {
+            "type" : "number",
+            "description" : "Saldo depois deste movimento (o cancelado não conta)."
+          },
+          "saldoContado" : {
+            "type" : "number",
+            "description" : "Só no ajuste: o que foi contado no local."
+          },
+          "tipo" : {
+            "type" : "string",
+            "description" : "ENTRADA, SAIDA, TRANSFERENCIA ou AJUSTE."
+          },
+          "unidade" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Só na saída: quantidade × custo médio na hora da gravação (congelado); nulo sem custo médio."
+          }
+        }
+      },
       "EstoqueLocalResponse" : {
         "type" : "object",
         "properties" : {
           "ativo" : {
             "type" : "boolean"
+          },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra que este local é."
+          },
+          "centroDeCustoNome" : {
+            "type" : "string",
+            "description" : "Nome da obra (cópia)."
           },
           "criadoEm" : {
             "type" : "string",
@@ -1547,6 +2077,36 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "EstoqueMaterialNaObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "saidas" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "saidasSemCusto" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Saídas sem custo médio (sem valor)."
+          },
+          "unidade" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number"
           }
         }
       },
@@ -1616,6 +2176,15 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra (centro de custo) da saída."
+          },
+          "centroDeCustoNome" : {
+            "type" : "string",
+            "description" : "Nome da obra (cópia)."
+          },
           "criadoEm" : {
             "type" : "string",
             "format" : "date-time"
@@ -1640,6 +2209,11 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "inventarioId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "O inventário que gerou este ajuste."
           },
           "localDestinoId" : {
             "type" : "string",
@@ -1687,6 +2261,10 @@
           },
           "unidade" : {
             "type" : "string"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Só na saída: quantidade × custo médio na hora da gravação (congelado); nulo sem custo médio."
           }
         }
       },
@@ -1887,9 +2465,36 @@
         },
         "required" : [ "localId", "materialId", "quantidade" ]
       },
+      "EstoqueRegistrarInventarioCommand" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Data da contagem; ausente = hoje. Não pode ser depois de hoje."
+          },
+          "itens" : {
+            "type" : "array",
+            "description" : "Os materiais contados (1 a 1000, sem repetir).",
+            "items" : {
+              "$ref" : "#/components/schemas/EstoqueItemDoInventarioCommand"
+            }
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "itens", "localId" ]
+      },
       "EstoqueRegistrarSaidaCommand" : {
         "type" : "object",
         "properties" : {
+          "centroDeCustoId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "A obra (centro de custo do Financeiro) que consome o material (opcional; exige o Financeiro). O valor da saída fica congelado: quantidade × custo médio de agora."
+          },
           "data" : {
             "type" : "string",
             "format" : "date",
@@ -2023,6 +2628,43 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "EstoqueSaidaDaObraResponse" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "localId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "localNome" : {
+            "type" : "string"
+          },
+          "materialId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialNome" : {
+            "type" : "string"
+          },
+          "movimentoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantidade" : {
+            "type" : "number"
+          },
+          "unidade" : {
+            "type" : "string"
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Nulo sem custo médio."
           }
         }
       },
