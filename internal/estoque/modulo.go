@@ -6,7 +6,9 @@
 // A entrada com nota (entradas.go) registra vários materiais de uma vez, com o custo de cada um (que muda o custo médio
 // do material, custo.go) e, se pedido, gera a conta a pagar no Financeiro pela porta internal/financeiro/api. A
 // requisição da obra (requisicoes.go) é o pedido de material para um local; aprovada, vira transferências. O XML da
-// NF-e (nfe.go) só é lido para pré-preencher a entrada, sem gravar nada.
+// NF-e (nfe.go) só é lido para pré-preencher a entrada, sem gravar nada. A saída pode levar a obra (centro de custo
+// do Financeiro) com o valor congelado (obra.go); a ficha do material (ficha.go) é o kardex com o saldo linha a linha;
+// o inventário (inventario.go) conta um local inteiro e grava os ajustes.
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
 //
@@ -21,6 +23,9 @@
 //	SK = ENTRADA#<id>                   a entrada com nota (itens, frete, desconto, contas geradas)
 //	SK = REQUISICAO#<id>                a requisição da obra (itens dentro do item)
 //	SK = SEQ#REQUISICAO                 o último número de requisição da empresa
+//	SK = SAIDA_DA_OBRA#<centro>#<data>#<movimento>  a saída consumida por uma obra (obra.go)
+//	SK = CONSUMO#<centro>#<material>    o resumo do consumo do material na obra (na transação da saída)
+//	SK = INVENTARIO#<data>#<criadoEm>#<id>  o inventário de um local, com as contagens (inventario.go)
 //
 // Cada movimento grava, numa transação só: o movimento, o saldo de cada local que ele toca (a retirada com a condição
 // "quantidade >= pedido", que garante o saldo nunca negativo, como o UPDATE ... WHERE do Java), as marcas de uso e a
@@ -147,6 +152,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/materiais", m.listarMateriais)
 	r("POST", "/materiais", m.criarMaterial)
 	r("GET", "/materiais/{id}", m.buscarMaterial)
+	r("GET", "/materiais/{id}/ficha", m.fichaDoMaterial)
 	r("PUT", "/materiais/{id}", m.editarMaterial)
 	r("DELETE", "/materiais/{id}", m.excluirMaterial)
 
@@ -164,6 +170,10 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/movimentos/{id}/cancelar", m.cancelarMovimento)
 
 	r("GET", "/saldos", m.listarSaldos)
+	r("GET", "/consumo", m.consumoDaObra)
+
+	r("GET", "/inventarios", m.listarInventarios)
+	r("POST", "/inventarios", m.registrarInventario)
 
 	r("POST", "/entradas", m.registrarEntradaComNota)
 	r("GET", "/entradas/{id}", m.buscarEntrada)

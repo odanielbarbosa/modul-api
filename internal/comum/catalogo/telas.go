@@ -49,11 +49,14 @@ var telasDoRecurso = map[string][]Tela{
 	},
 	"ESTOQUE": {
 		{Codigo: "MATERIAIS", Rotulo: "Materiais", Caminho: "materiais", Rotas: []string{"/materiais"},
-			Usa: []string{"/saldos"}},
+			Usa: []string{"/saldos", "/locais"}},
 		{Codigo: "SALDOS", Rotulo: "Saldos", Caminho: "saldos", Rotas: []string{"/saldos"},
 			Usa: []string{"/materiais", "/materiais/{}", "/locais", "/locais/{}"}},
-		{Codigo: "MOVIMENTACOES", Rotulo: "Movimentações", Caminho: "movimentacoes", Rotas: []string{"/movimentos"},
-			Usa: []string{"/materiais", "/materiais/{}", "/locais", "/locais/{}", "/saldos"}},
+		{Codigo: "MOVIMENTACOES", Rotulo: "Movimentações", Caminho: "movimentacoes",
+			Rotas: []string{"/movimentos", "/consumo"},
+			Usa:   []string{"/materiais", "/materiais/{}", "/locais", "/locais/{}", "/saldos"}},
+		{Codigo: "INVENTARIO", Rotulo: "Inventário", Caminho: "inventario", Rotas: []string{"/inventarios"},
+			Usa: []string{"/materiais", "/locais", "/saldos"}},
 		{Codigo: "LOCAIS", Rotulo: "Locais", Caminho: "locais", Rotas: []string{"/locais"}},
 	},
 	"CONTRATOS": {
