@@ -680,7 +680,7 @@
     },
     "/contratos/{contratoId}/medicoes/{medicaoId}/aprovar" : {
       "post" : {
-        "description" : "Congela a medição e, com o Financeiro, lança UMA conta pendente do líquido (a receber do cliente, a pagar ao fornecedor), categoria \"Medições\", centro de custo e parte do contrato, vencimento = data + prazo, ligada ao contrato. Aprovar a aprovada devolve como está, sem outra conta. Confere de novo o limite (422 CONTRATOS.MEDICAO_ACIMA_DO_CONTRATO). Registra MEDICAO_APROVADA no histórico.",
+        "description" : "Congela a medição e, com o Financeiro, lança UMA conta pendente do líquido (a receber do cliente, a pagar ao fornecedor), categoria \"Medição\", centro de custo e parte do contrato, vencimento = data + prazo, ligada ao contrato. Aprovar a aprovada devolve como está, sem outra conta. Confere de novo o limite (422 CONTRATOS.MEDICAO_ACIMA_DO_CONTRATO). Registra MEDICAO_APROVADA no histórico.",
         "operationId" : "aprovarMedicao",
         "parameters" : [ {
           "in" : "path",

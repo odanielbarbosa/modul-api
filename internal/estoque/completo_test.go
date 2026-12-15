@@ -235,7 +235,7 @@ func TestEntradaGeraContaAPagar(t *testing.T) {
 		t.Fatalf("contas: %+v %+v", en, a.fin.pedidos)
 	}
 	p := a.fin.pedidos[0]
-	if p.EntradaID != en.ID || p.Descricao != "Nota 55 — Casa do Construtor" || p.Categoria != "Materiais" ||
+	if p.EntradaID != en.ID || p.Descricao != "Nota 55 — Casa do Construtor" || p.Categoria != "Material" ||
 		p.CentroDeCustoID != centro || p.FornecedorNome != "Casa do Construtor" || len(p.Parcelas) != 2 ||
 		p.Parcelas[0].Centavos != 15_500 || p.Parcelas[1].Vencimento != "2027-02-10" {
 		t.Fatalf("pedido: %+v", p)

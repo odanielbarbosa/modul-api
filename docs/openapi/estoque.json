@@ -1408,7 +1408,7 @@
           "categoria" : {
             "type" : "string",
             "maxLength" : 100,
-            "description" : "Categoria da conta; ausente = Materiais."
+            "description" : "Categoria da conta; ausente = Material."
           },
           "centroDeCustoId" : {
             "type" : "string",
