@@ -47,6 +47,14 @@ type Movimento struct {
 	FornecedorNome string `dynamodbav:"fornecedorNome,omitempty"`
 	// RequisicaoID é a requisição da obra atendida por esta transferência.
 	RequisicaoID string `dynamodbav:"requisicaoId,omitempty"`
+	// CentroDeCustoID e CentroDeCustoNome (cópia): a obra (centro de custo do Financeiro) que consumiu a saída.
+	CentroDeCustoID   string `dynamodbav:"centroDeCustoId,omitempty"`
+	CentroDeCustoNome string `dynamodbav:"centroDeCustoNome,omitempty"`
+	// Valor da saída, congelado na gravação: quantidade × custo médio do material naquele momento, em centavos (nil =
+	// o material ainda não tinha custo médio).
+	Valor *int64 `dynamodbav:"valor,omitempty"`
+	// InventarioID é o inventário que gerou este ajuste.
+	InventarioID string `dynamodbav:"inventarioId,omitempty"`
 }
 
 func skMovimento(id string) string { return "MOVIMENTO#" + id }
@@ -59,27 +67,31 @@ func (mv Movimento) cancelado() bool { return mv.CanceladoEm != 0 }
 // Respostas
 
 type respostaDoMovimento struct {
-	ID               string      `json:"id"`
-	Tipo             string      `json:"tipo"`
-	MaterialID       string      `json:"materialId"`
-	MaterialNome     string      `json:"materialNome"`
-	Unidade          string      `json:"unidade"`
-	LocalOrigemID    *string     `json:"localOrigemId"`
-	LocalOrigemNome  *string     `json:"localOrigemNome"`
-	LocalDestinoID   *string     `json:"localDestinoId"`
-	LocalDestinoNome *string     `json:"localDestinoNome"`
-	Quantidade       Quantidade  `json:"quantidade"`
-	CustoUnitario    *Dinheiro   `json:"custoUnitario"`
-	SaldoContado     *Quantidade `json:"saldoContado"`
-	Data             Data        `json:"data"`
-	Observacao       *string     `json:"observacao"`
-	Cancelado        bool        `json:"cancelado"`
-	CanceladoEm      *Instante   `json:"canceladoEm"`
-	CriadoEm         Instante    `json:"criadoEm"`
-	EntradaID        *string     `json:"entradaId"`
-	NumeroNota       *string     `json:"numeroNota"`
-	FornecedorNome   *string     `json:"fornecedorNome"`
-	RequisicaoID     *string     `json:"requisicaoId"`
+	ID                string      `json:"id"`
+	Tipo              string      `json:"tipo"`
+	MaterialID        string      `json:"materialId"`
+	MaterialNome      string      `json:"materialNome"`
+	Unidade           string      `json:"unidade"`
+	LocalOrigemID     *string     `json:"localOrigemId"`
+	LocalOrigemNome   *string     `json:"localOrigemNome"`
+	LocalDestinoID    *string     `json:"localDestinoId"`
+	LocalDestinoNome  *string     `json:"localDestinoNome"`
+	Quantidade        Quantidade  `json:"quantidade"`
+	CustoUnitario     *Dinheiro   `json:"custoUnitario"`
+	SaldoContado      *Quantidade `json:"saldoContado"`
+	Data              Data        `json:"data"`
+	Observacao        *string     `json:"observacao"`
+	Cancelado         bool        `json:"cancelado"`
+	CanceladoEm       *Instante   `json:"canceladoEm"`
+	CriadoEm          Instante    `json:"criadoEm"`
+	EntradaID         *string     `json:"entradaId"`
+	NumeroNota        *string     `json:"numeroNota"`
+	FornecedorNome    *string     `json:"fornecedorNome"`
+	RequisicaoID      *string     `json:"requisicaoId"`
+	CentroDeCustoID   *string     `json:"centroDeCustoId"`
+	CentroDeCustoNome *string     `json:"centroDeCustoNome"`
+	Valor             *Dinheiro   `json:"valor"`
+	InventarioID      *string     `json:"inventarioId"`
 }
 
 // cadastrosLidos são os materiais e locais da empresa por id, para pôr os nomes nas listas (a junção do Java).
@@ -107,7 +119,8 @@ func (c cadastrosLidos) movimento(mv Movimento) respostaDoMovimento {
 		Quantidade: Quantidade(mv.Quantidade), Data: dataGravada(mv.Data), Observacao: nulo(mv.Observacao),
 		Cancelado: mv.cancelado(), CanceladoEm: instanteOuNulo(mv.CanceladoEm), CriadoEm: Instante(mv.CriadoEm),
 		EntradaID: nulo(mv.EntradaID), NumeroNota: nulo(mv.NumeroNota), FornecedorNome: nulo(mv.FornecedorNome),
-		RequisicaoID: nulo(mv.RequisicaoID)}
+		RequisicaoID: nulo(mv.RequisicaoID), CentroDeCustoID: nulo(mv.CentroDeCustoID),
+		CentroDeCustoNome: nulo(mv.CentroDeCustoNome), Valor: dinheiroOuNulo(mv.Valor), InventarioID: nulo(mv.InventarioID)}
 	if mv.CustoUnitario != nil {
 		d := Dinheiro(*mv.CustoUnitario)
 		r.CustoUnitario = &d
@@ -271,6 +284,9 @@ func (m *Modulo) registrar(ctx context.Context, e tenant.EmpresaID, mv Movimento
 		return respostaDoMovimento{}, err
 	}
 	t.gravar(item, naoExiste, nil)
+	if err := m.porObra(t, e, mv, false); err != nil {
+		return respostaDoMovimento{}, err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		return respostaDoMovimento{}, m.explicar(ctx, e, err, p, mat.ID, condicaoDoAjuste != "")
 	}
@@ -423,15 +439,20 @@ type corpoDaSaida struct {
 	Quantidade *decimal `json:"quantidade" validate:"required" msg:"required:quantidade é obrigatória"`
 	Data       Data     `json:"data"`
 	Observacao *string  `json:"observacao" validate:"omitempty,max=500" msg:"max:observação deve ter no máximo 500 caracteres"`
+	// CentroDeCustoID é a obra que consome o material (opcional; exige o Financeiro).
+	CentroDeCustoID *idJSON `json:"centroDeCustoId"`
 }
 
-// registrarSaida: o material sai do local (sem saldo suficiente → 422 ESTOQUE.SALDO_INSUFICIENTE).
+// registrarSaida: o material sai do local (sem saldo suficiente → 422 ESTOQUE.SALDO_INSUFICIENTE). O valor da saída
+// fica congelado (quantidade × custo médio de agora); com a obra (centro de custo), a saída entra no consumo dela
+// (obra.go).
 func (m *Modulo) registrarSaida(w http.ResponseWriter, r *http.Request) error {
 	var corpo corpoDaSaida
 	if err := lerCorpo(r, &corpo); err != nil {
 		return err
 	}
 	ctx, e := r.Context(), empresa(r)
+	centroNome := ""
 	res, err := comTentativas(func() (respostaDoMovimento, error) {
 		mat, err := m.materialAtivo(ctx, e, string(*corpo.MaterialID))
 		if err != nil {
@@ -451,6 +472,15 @@ func (m *Modulo) registrarSaida(w http.ResponseWriter, r *http.Request) error {
 		if err := m.comum(&mv, corpo.Data, corpo.Observacao); err != nil {
 			return respostaDoMovimento{}, err
 		}
+		if corpo.CentroDeCustoID != nil {
+			if centroNome == "" {
+				if centroNome, err = m.obraDoFinanceiro(ctx, e, string(*corpo.CentroDeCustoID)); err != nil {
+					return respostaDoMovimento{}, err
+				}
+			}
+			mv.CentroDeCustoID, mv.CentroDeCustoNome = string(*corpo.CentroDeCustoID), centroNome
+		}
+		mv.Valor = valorDaSaida(q, mat.CustoMedio)
 		return m.registrar(ctx, e, mv, mat, map[string]Local{l.ID: l}, "", nil, nil)
 	})
 	if err != nil {
@@ -573,7 +603,7 @@ func (m *Modulo) registrarAjuste(w http.ResponseWriter, r *http.Request) error {
 }
 
 // cancelarMovimento marca o movimento (fica na lista) e desfaz o efeito no saldo: tira do destino, se ainda couber, e
-// devolve à origem. Já cancelado → 409 ESTOQUE.MOVIMENTO_JA_CANCELADO; o que entrou já saiu → 422 SALDO_INSUFICIENTE.
+// devolve à origem; a saída de uma obra sai também do consumo dela. Já cancelado → 409 ESTOQUE.MOVIMENTO_JA_CANCELADO; o que entrou já saiu → 422 SALDO_INSUFICIENTE.
 func (m *Modulo) cancelarMovimento(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -603,6 +633,9 @@ func (m *Modulo) cancelarMovimento(w http.ResponseWriter, r *http.Request) error
 	if mv.LocalOrigemID != "" {
 		m.porSaldo(t, e, mv.MaterialID, mudancaDoSaldo{local: mv.LocalOrigemID, quantidade: q}, &p)
 	}
+	if err := m.porObra(t, e, mv, true); err != nil {
+		return err
+	}
 	if err := m.executar(ctx, t); err != nil {
 		if recusados(err)[0] {
 			return conflito("MOVIMENTO_JA_CANCELADO", "Este movimento já foi cancelado.")
@@ -617,10 +650,10 @@ func (m *Modulo) cancelarMovimento(w http.ResponseWriter, r *http.Request) error
 }
 
 // listarMovimentos: dos mais recentes para os mais antigos (cancelados inclusive). Filtros opcionais: materialId,
-// localId (como origem ou destino), tipo e o período inicio–fim da data do movimento.
+// localId (como origem ou destino), tipo, centroDeCustoId (a obra da saída) e o período inicio–fim da data do movimento.
 func (m *Modulo) listarMovimentos(w http.ResponseWriter, r *http.Request) error {
 	c := lerConsulta(r)
-	material, local := c.uuid("materialId"), c.uuid("localId")
+	material, local, centro := c.uuid("materialId"), c.uuid("localId"), c.uuid("centroDeCustoId")
 	tipoPedido := c.texto("tipo")
 	inicio, fim := c.data("inicio"), c.data("fim")
 	p := c.paginacao([]string{"data"}, "data,desc")
@@ -659,6 +692,7 @@ func (m *Modulo) listarMovimentos(w http.ResponseWriter, r *http.Request) error 
 		case material != "" && mv.MaterialID != material,
 			local != "" && mv.LocalOrigemID != local && mv.LocalDestinoID != local,
 			tipo != "" && mv.Tipo != tipo,
+			centro != "" && mv.CentroDeCustoID != centro,
 			!inicio.Zero() && data.Antes(inicio),
 			!fim.Zero() && data.Depois(fim):
 			continue

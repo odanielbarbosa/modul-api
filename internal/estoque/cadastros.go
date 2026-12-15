@@ -80,6 +80,10 @@ type Local struct {
 	Ativo     bool   `dynamodbav:"ativo"`
 	CriadoEm  int64  `dynamodbav:"criadoEm"`
 	Versao    int64  `dynamodbav:"versao"`
+	// CentroDeCustoID e CentroDeCustoNome (cópia): a obra (centro de custo do Financeiro) que este local é; a saída
+	// daqui já vem com ela.
+	CentroDeCustoID   string `dynamodbav:"centroDeCustoId,omitempty"`
+	CentroDeCustoNome string `dynamodbav:"centroDeCustoNome,omitempty"`
 }
 
 // Saldo é o item SK = SALDO#<material>#<local>: quanto há do material no local, em milésimos (nunca negativo).
@@ -148,17 +152,20 @@ func deMaterial(c materialComSaldo) respostaDoMaterial {
 }
 
 type respostaDoLocal struct {
-	ID        string   `json:"id"`
-	Nome      string   `json:"nome"`
-	Descricao *string  `json:"descricao"`
-	Ativo     bool     `json:"ativo"`
-	CriadoEm  Instante `json:"criadoEm"`
-	Versao    int64    `json:"versao"`
+	ID                string   `json:"id"`
+	Nome              string   `json:"nome"`
+	Descricao         *string  `json:"descricao"`
+	Ativo             bool     `json:"ativo"`
+	CriadoEm          Instante `json:"criadoEm"`
+	Versao            int64    `json:"versao"`
+	CentroDeCustoID   *string  `json:"centroDeCustoId"`
+	CentroDeCustoNome *string  `json:"centroDeCustoNome"`
 }
 
 func deLocal(l Local) respostaDoLocal {
 	return respostaDoLocal{ID: l.ID, Nome: l.Nome, Descricao: nulo(l.Descricao), Ativo: l.Ativo,
-		CriadoEm: Instante(l.CriadoEm), Versao: l.Versao}
+		CriadoEm: Instante(l.CriadoEm), Versao: l.Versao, CentroDeCustoID: nulo(l.CentroDeCustoID),
+		CentroDeCustoNome: nulo(l.CentroDeCustoNome)}
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -537,6 +544,8 @@ func (m *Modulo) totaisPorMaterial(ctx context.Context, e tenant.EmpresaID) (map
 type corpoDoLocalNovo struct {
 	Nome      string  `json:"nome" validate:"naovazio,max=120" msg:"naovazio:nome é obrigatório|max:nome deve ter no máximo 120 caracteres"`
 	Descricao *string `json:"descricao" validate:"omitempty,max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
+	// CentroDeCustoID liga o local a uma obra do Financeiro (opcional).
+	CentroDeCustoID *idJSON `json:"centroDeCustoId"`
 }
 
 type corpoDaEdicaoDoLocal struct {
@@ -544,6 +553,26 @@ type corpoDaEdicaoDoLocal struct {
 	Descricao *string `json:"descricao" validate:"omitempty,max=500" msg:"max:descrição deve ter no máximo 500 caracteres"`
 	Ativo     *bool   `json:"ativo"`
 	Versao    *int64  `json:"versao"`
+	// CentroDeCustoID: a obra do local; o PUT substitui tudo (ausente ou null = o local deixa de ser a obra).
+	CentroDeCustoID *idJSON `json:"centroDeCustoId"`
+}
+
+// ligarObra troca a obra do local: a mesma de antes não pede o Financeiro de novo (o nome copiado fica); outra é
+// conferida pela porta (Financeiro indisponível = 422, centro de outra empresa ou inexistente = 404).
+func (m *Modulo) ligarObra(ctx context.Context, e tenant.EmpresaID, l *Local, centro *idJSON) error {
+	if centro == nil {
+		l.CentroDeCustoID, l.CentroDeCustoNome = "", ""
+		return nil
+	}
+	if string(*centro) == l.CentroDeCustoID {
+		return nil
+	}
+	nome, err := m.obraDoFinanceiro(ctx, e, string(*centro))
+	if err != nil {
+		return err
+	}
+	l.CentroDeCustoID, l.CentroDeCustoNome = string(*centro), nome
+	return nil
 }
 
 // alterar é o Local.alterar do Java.
@@ -568,6 +597,9 @@ func (m *Modulo) criarLocal(w http.ResponseWriter, r *http.Request) error {
 	ctx, e := r.Context(), empresa(r)
 	l := Local{ID: uuid.NewString(), CriadoEm: m.agora().UnixMilli()}
 	if err := l.alterar(corpo.Nome, corpo.Descricao, true); err != nil {
+		return err
+	}
+	if err := m.ligarObra(ctx, e, &l, corpo.CentroDeCustoID); err != nil {
 		return err
 	}
 	if dono, err := m.donoDoNome(ctx, e, skNomeLocal(l.Nome)); err != nil || dono != "" {
@@ -633,6 +665,9 @@ func (m *Modulo) editarLocal(w http.ResponseWriter, r *http.Request) error {
 		ativo = *corpo.Ativo
 	}
 	if err := l.alterar(corpo.Nome, corpo.Descricao, ativo); err != nil {
+		return err
+	}
+	if err := m.ligarObra(ctx, e, &l, corpo.CentroDeCustoID); err != nil {
 		return err
 	}
 	t := m.novaTransacao()

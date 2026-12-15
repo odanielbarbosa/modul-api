@@ -181,7 +181,7 @@ func TestMaterialELocalComOJSONDoJava(t *testing.T) {
 	var l comID
 	_ = json.Unmarshal(rec.Body.Bytes(), &l)
 	wantLocal := `{"id":"` + l.ID + `","nome":"Depósito","descricao":"Rua A, 10","ativo":true,` +
-		`"criadoEm":"2026-12-07T12:00:00Z","versao":0}`
+		`"criadoEm":"2026-12-07T12:00:00Z","versao":0,"centroDeCustoId":null,"centroDeCustoNome":null}`
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != wantLocal {
 		t.Fatalf("criar local: %d %s", rec.Code, rec.Body.String())
 	}
@@ -319,7 +319,7 @@ func TestMovimentosESaldos(t *testing.T) {
 		`"unidade":"SACO","localOrigemId":null,"localOrigemNome":null,"localDestinoId":"` + deposito + `",` +
 		`"localDestinoNome":"Depósito","quantidade":20.000,"custoUnitario":38.90,"saldoContado":null,` +
 		`"data":"2026-12-07","observacao":"NF 123","cancelado":false,"canceladoEm":null,` +
-		`"criadoEm":"2026-12-07T12:00:00Z","entradaId":null,"numeroNota":null,"fornecedorNome":null,"requisicaoId":null}`
+		`"criadoEm":"2026-12-07T12:00:00Z","entradaId":null,"numeroNota":null,"fornecedorNome":null,"requisicaoId":null,"centroDeCustoId":null,"centroDeCustoNome":null,"valor":null,"inventarioId":null}`
 	if rec.Code != 201 || strings.TrimSpace(rec.Body.String()) != want {
 		t.Fatalf("entrada: %d %s", rec.Code, rec.Body.String())
 	}
