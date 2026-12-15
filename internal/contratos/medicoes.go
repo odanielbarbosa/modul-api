@@ -683,7 +683,7 @@ func (m *Modulo) aprovarMedicao(w http.ResponseWriter, r *http.Request) error {
 	defer soltar()
 	ctx, e := r.Context(), empresa(r)
 	if med.Situacao == Aprovada {
-		return m.responderMedicao(w, ctx, e, med)
+		return m.responderMedicao(ctx, w, e, med)
 	}
 	if err := exigirVersao(corpo.Versao, med.Versao); err != nil {
 		return err
@@ -744,7 +744,7 @@ func (m *Modulo) aprovarMedicao(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return m.responderMedicao(w, ctx, e, depois)
+	return m.responderMedicao(ctx, w, e, depois)
 }
 
 type corpoDoCancelamento struct {
@@ -765,7 +765,7 @@ func (m *Modulo) cancelarMedicao(w http.ResponseWriter, r *http.Request) error {
 	defer soltar()
 	ctx, e := r.Context(), empresa(r)
 	if med.Situacao == Cancelada {
-		return m.responderMedicao(w, ctx, e, med)
+		return m.responderMedicao(ctx, w, e, med)
 	}
 	if err := exigirVersao(corpo.Versao, med.Versao); err != nil {
 		return err
@@ -807,7 +807,7 @@ func (m *Modulo) cancelarMedicao(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return m.responderMedicao(w, ctx, e, depois)
+	return m.responderMedicao(ctx, w, e, depois)
 }
 
 // excluirSe apaga o item com uma condição que usa valores.
@@ -838,7 +838,7 @@ func (m *Modulo) medicaoTravada(r *http.Request) (Contrato, Medicao, func(), err
 	return c, med, soltar, nil
 }
 
-func (m *Modulo) responderMedicao(w http.ResponseWriter, ctx context.Context, e tenant.EmpresaID, med Medicao) error {
+func (m *Modulo) responderMedicao(ctx context.Context, w http.ResponseWriter, e tenant.EmpresaID, med Medicao) error {
 	situacoes, err := m.situacoesDasContas(ctx, e, []Medicao{med})
 	if err != nil {
 		return err
