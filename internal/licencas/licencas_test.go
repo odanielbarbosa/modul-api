@@ -253,11 +253,11 @@ func TestMeusModulosECatalogo(t *testing.T) {
 	a.exigir(a.chamar("GET", "/modulos", a.membroA, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.",
 		 "licenciavel":false,"disponivel":true,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.",
+		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, reajuste, medição com retenção, aviso de vencimento por e-mail e PDF anexado.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
-		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.",
+		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Contas a pagar e a receber, caixa e bancos, centros de custo (obras), DRE e resumo do mês.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
 		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
@@ -279,9 +279,9 @@ func TestMeusModulosECatalogo(t *testing.T) {
 
 	a.exigir(a.chamar("GET", "/modulos/catalogo", a.operador, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.","licenciavel":false},
-		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, renovação, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
+		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, reajuste, medição com retenção, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
-		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Controle de entradas e saídas, fluxo de caixa e lançamentos recorrentes.","licenciavel":true},
+		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Contas a pagar e a receber, caixa e bancos, centros de custo (obras), DRE e resumo do mês.","licenciavel":true},
 		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
 		{"codigo":"ORCAMENTOS","nome":"Orçamentos","descricao":"Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")
