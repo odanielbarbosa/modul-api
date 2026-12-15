@@ -31,7 +31,7 @@ const maximoDeItensNaEntrada = 24
 const maximoDeParcelasDaEntrada = 60
 
 // categoriaDaEntrada é a categoria padrão da conta a pagar gerada pela entrada.
-const categoriaDaEntrada = "Materiais"
+const categoriaDaEntrada = "Material"
 
 // Entrada é o item SK = ENTRADA#<id>. Valores em centavos, quantidades em milésimos.
 type Entrada struct {

@@ -53,7 +53,7 @@ const (
 
 const (
 	// categoriaDasMedicoes é a categoria da conta da medição no Financeiro.
-	categoriaDasMedicoes = "Medições"
+	categoriaDasMedicoes = "Medição"
 	// prazoPadraoDaMedicao em dias entre a data da medição e o vencimento da conta.
 	prazoPadraoDaMedicao = 30
 	maximoPrazoDaMedicao = 365

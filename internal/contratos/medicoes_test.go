@@ -142,7 +142,7 @@ func TestMedicoes(t *testing.T) {
 	}
 	lancada := a.financeiro.medicoesLancadas[0]
 	if !lancada.Receita || lancada.Centavos != 2_850_000 || lancada.Vencimento != "2027-01-04" ||
-		lancada.Categoria != "Medições" || lancada.CentroDeCustoID != centro || lancada.ParteNome != "Prefeitura" ||
+		lancada.Categoria != "Medição" || lancada.CentroDeCustoID != centro || lancada.ParteNome != "Prefeitura" ||
 		lancada.Descricao != "Medição 1 — Reforma da escola" || lancada.ContratoID != c.ID || lancada.MedicaoID != m1.ID {
 		t.Fatalf("conta da medição: %+v", lancada)
 	}
