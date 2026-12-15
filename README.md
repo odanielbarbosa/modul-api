@@ -33,6 +33,12 @@ O passo a passo da virada (subir, ensaiar, trocar o Caddy, voltar atrás e o que
 [`docs/VIRADA.md`](docs/VIRADA.md). Cada passo é
 um script curto em `deploy/virada/`.
 
+**Publicar** direto do PC, sem o GitHub Actions: com o Docker Desktop ligado, no último commit da `main` e sem mudança
+pendente, `bash scripts/publicar-direto.sh` (gofmt, vet e testes, compila para Linux, manda os binários por ssh, a VPS
+monta a imagem com o `Dockerfile.binarios` e roda o `02-subir.sh`; se não ficar saudável, a versão anterior volta
+sozinha). `--so-testar` faz tudo menos trocar a versão. A imagem existe só na VPS, não no GHCR. Com o Actions, o
+`02-subir.sh <sha>` segue valendo.
+
 O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a gestão (`operacao.`, front
 `modul-operacao` com as telas do console em `/console`), cada um com a `/api`. O `console.` só redireciona (308) para
 `https://operacao.<domínio>/console{uri}`; o `recursos.` (Beszel) saiu. Ver "Um subdomínio só para o operador" no

@@ -1,0 +1,10 @@
+# Imagem da publicação direta do PC (scripts/publicar-direto.sh): só empacota os binários que o script JÁ compilou para
+# linux/amd64, para a VPS não compilar Go ao lado da produção. O resultado tem de ser igual ao estágio final do
+# Dockerfile: mudou lá (base, binário, ENV, porta), mude aqui.
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --chmod=755 api exportar renomear /
+ARG VERSAO=dev
+ENV TZ=America/Sao_Paulo MODUL_VERSAO=${VERSAO}
+EXPOSE 8081 8082
+USER nonroot:nonroot
+ENTRYPOINT ["/api"]
