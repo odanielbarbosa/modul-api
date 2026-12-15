@@ -200,7 +200,7 @@ Java** e para: nesse caso não há nada a voltar. Termina com `ok` e a lista dos
 
 ### Um subdomínio só para o operador (`console.` → `operacao./console`, sem `recursos.`)
 
-Decisão de 08/12/2026: o operador usa só `operacao.modulai.com.br`. As telas do console técnico passam para o
+Decisão de 08/12/2026: o operador usa só `operacao.modul.ia.br`. As telas do console técnico passam para o
 `modul-operacao`, em `/console/...`, e o Caddy deste repositório muda assim:
 
 - `operacao.` continua igual (front `modul-operacao` + `/api`).

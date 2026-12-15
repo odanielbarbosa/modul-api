@@ -105,7 +105,7 @@ services:
       MODUL_S3_SEGREDO: ${MODUL_S3_SEGREDO}
       # Os dois fronts (app e operacao., que tem também as telas do console em /console), cada um com a /api no
       # próprio domínio. O console. só redireciona para operacao./console: não chama a API.
-      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}
+      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}
       MODUL_APP_URL: https://${DOMAIN}
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
@@ -137,7 +137,7 @@ services:
       # de alerta (padrão: as telas do console no modul-operacao, https://<OPERACAO_DOMAIN>/console) e as linhas de
       # log na aba Logs (padrão ligado).
       BACKUP_NOTIFICAR_TOKEN: ${BACKUP_NOTIFICAR_TOKEN:-}
-      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console}
+      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}/console}
       MODUL_LOGS_NO_CONSOLE: ${MODUL_LOGS_NO_CONSOLE:-true}
       # Assinatura pelo Asaas: sem a chave, a cobrança fica desligada (a tela mostra os planos e não deixa assinar).
       # MODUL_ASAAS_URL: o sandbox por padrão; em produção, a URL da API de produção do Asaas (com /v3).
@@ -273,7 +273,7 @@ configs:
 
       # Gestão do ModulAI (modul-operacao): a mesma /api, no próprio domínio. O cookie da sessão é só deste
       # subdomínio (host-only): entrar aqui não abre sessão no app, e vice-versa.
-      ${OPERACAO_DOMAIN:-operacao.modulai.com.br} {
+      ${OPERACAO_DOMAIN:-operacao.modul.ia.br} {
       	encode zstd gzip
       	header {
       		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -299,7 +299,7 @@ configs:
       		Strict-Transport-Security "max-age=31536000; includeSubDomains"
       		-Server
       	}
-      	redir https://${OPERACAO_DOMAIN:-operacao.modulai.com.br}/console{uri} 308
+      	redir https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}/console{uri} 308
       }
 
       # www.<dominio> → <dominio> (308, com o caminho e a query). Precisa do registro DNS "www" (A para a VPS): sem ele o
@@ -310,6 +310,17 @@ configs:
       		-Server
       	}
       	redir https://${DOMAIN}{uri} 308
+      }
+
+      # Domínio de antes de 15/12/2026 (modulai.com.br): links, favoritos e e-mails já mandados seguem para o novo, com o
+      # caminho e a query. Só funciona enquanto o DNS antigo apontar para a VPS; sem ele, nada quebra aqui.
+      ${DOMINIO_ANTIGO:-modulai.com.br}, www.${DOMINIO_ANTIGO:-modulai.com.br} {
+      	header -Server
+      	redir https://${DOMAIN}{uri} 308
+      }
+      operacao.${DOMINIO_ANTIGO:-modulai.com.br} {
+      	header -Server
+      	redir https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}{uri} 308
       }
 
       # Sites dos outros projetos da VPS (pasta /opt/caddy-sites, ver o volume do serviço caddy). Pasta vazia: nada muda

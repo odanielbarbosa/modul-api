@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 VPS="${VPS_DESTINO:-root@72.60.139.248}"
-URL_API="${URL_API:-https://modulai.com.br/api}"
+URL_API="${URL_API:-https://modul.ia.br/api}"
 IMAGEM=ghcr.io/odanielbarbosa/modul-api
 SUBIR=/opt/modul-api/deploy/virada/02-subir.sh
 SO_TESTAR="" SEM_TESTES=""

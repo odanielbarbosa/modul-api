@@ -51,7 +51,7 @@ dominio() {
 }
 DOMINIO=$(dominio DOMAIN "")
 [ -n "$DOMINIO" ] || erro "DOMAIN vazio em $MODUL_API_ENV"
-OPERACAO=$(dominio OPERACAO_DOMAIN operacao.modulai.com.br)
+OPERACAO=$(dominio OPERACAO_DOMAIN operacao.modul.ia.br)
 CONSOLE=$(dominio CONSOLE_DOMAIN console.modulai.com.br)
 URLS=(
 	"http://$DOMINIO/"

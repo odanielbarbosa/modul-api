@@ -10,7 +10,7 @@ func ambienteMinimo(t *testing.T, ambiente string) {
 	t.Helper()
 	t.Setenv("MODUL_AMBIENTE", ambiente)
 	t.Setenv("JWT_SECRET", strings.Repeat("x", 32))
-	t.Setenv("MODUL_APP_URL", "https://modulai.com.br")
+	t.Setenv("MODUL_APP_URL", "https://modul.ia.br")
 	t.Setenv("SPRING_MAIL_HOST", "smtp.exemplo.com")
 	t.Setenv("MODUL_CONSOLE_URL", "")
 }
@@ -18,12 +18,12 @@ func ambienteMinimo(t *testing.T, ambiente string) {
 func TestURLDoConsole(t *testing.T) {
 	t.Run("a do ambiente, sem a barra do fim", func(t *testing.T) {
 		ambienteMinimo(t, "prod")
-		t.Setenv("MODUL_CONSOLE_URL", "https://operacao.modulai.com.br/console/")
+		t.Setenv("MODUL_CONSOLE_URL", "https://operacao.modul.ia.br/console/")
 		c, err := Carregar()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.URLDoConsole != "https://operacao.modulai.com.br/console" {
+		if c.URLDoConsole != "https://operacao.modul.ia.br/console" {
 			t.Fatalf("URLDoConsole = %q", c.URLDoConsole)
 		}
 	})

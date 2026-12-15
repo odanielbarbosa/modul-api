@@ -1,7 +1,7 @@
 // Package operacao é o Console de Operação da plataforma (no Java, br.com.modul.operacao): erros agrupados,
 // desempenho, segurança, logs, Web Vitals, backups, deploys, saúde, alertas por e-mail, as filas de e-mails e de
 // eventos, o uso das empresas e o gasto da Lia. O front são as telas em /console do modul-operacao
-// (operacao.modulai.com.br/console; o antigo console.modulai.com.br só redireciona para lá), que também usa
+// (operacao.modul.ia.br/console; o antigo console.modulai.com.br só redireciona para lá), que também usa
 // /operacao/empresas e /operacao/assistente na gestão do ModulAI.
 //
 // Regra de ouro, a mesma do Java: nada é gravado por requisição. Requisições, erros, eventos de segurança, Web
