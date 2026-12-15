@@ -258,7 +258,7 @@ func TestErroDoFrontViraGrupoEAlerta(t *testing.T) {
 	a := montar(t, Config{Versao: "v1"})
 	ctx := context.Background()
 	corpo := `{"mensagem":"Cannot read properties of undefined (reading 'x') joao@empresa.com.br","tipo":"TypeError",` +
-		`"stack":"TypeError: x\n    at f (https://app/main.js:1:2)","url":"https://app.modulai.com.br/financeiro?token=1",` +
+		`"stack":"TypeError: x\n    at f (https://app/main.js:1:2)","url":"https://app.modul.ia.br/financeiro?token=1",` +
 		`"rota":"/financeiro","versao":"f1"}`
 	rec := a.chamarCom(a.membro, "POST", "/erros-front", corpo, nil)
 	if rec.Code != 204 {
@@ -433,7 +433,7 @@ func TestWebVitalsECsp(t *testing.T) {
 		t.Fatalf("web vitals: %d %s", rec.Code, rec.Body.String())
 	}
 	a.erroCom(400, "COMUM.DADOS_INVALIDOS", a.chamarCom("", "POST", "/operacao/web-vitals", `{"amostras":[]}`, nil))
-	csp := `{"csp-report":{"document-uri":"https://app.modulai.com.br/financeiro?x=1","effective-directive":"script-src",` +
+	csp := `{"csp-report":{"document-uri":"https://app.modul.ia.br/financeiro?x=1","effective-directive":"script-src",` +
 		`"blocked-uri":"https://malicioso.com/x.js"}}`
 	if rec := a.chamarCom("", "POST", "/operacao/csp", csp, nil); rec.Code != 204 {
 		t.Fatalf("csp: %d %s", rec.Code, rec.Body.String())
