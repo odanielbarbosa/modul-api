@@ -11,6 +11,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api \
 	&& CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/exportar ./cmd/exportar \
 	&& CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/renomear ./cmd/renomear
 
+# Mudou daqui para baixo? Mude também o Dockerfile.binarios (publicação direta do PC).
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/api /api
 COPY --from=build /out/exportar /exportar
