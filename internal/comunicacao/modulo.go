@@ -1,4 +1,4 @@
-// Package comunicacao é a conversa do ModulAI com quem usa o sistema: as **novidades** (o operador da plataforma
+// Package comunicacao é a conversa do ModuLIA com quem usa o sistema: as **novidades** (o operador da plataforma
 // cadastra no app de gestão; o sistema dos clientes mostra, ao entrar, as que a pessoa ainda não viu) e as
 // **sugestões de melhoria** (a pessoa manda pelo "Sugerir melhoria"; o operador lê todas, de todas as empresas, muda a
 // situação e anota).
@@ -38,7 +38,7 @@ import (
 // Tabela do módulo.
 var Tabela = dynamo.DefinicaoDeTabela{Nome: "comunicacao", Indices: 1}
 
-// Acessos das rotas do operador: a gestão do ModulAI (recurso GESTAO_DO_NEGOCIO do módulo OPERACAO), só para o
+// Acessos das rotas do operador: a gestão do ModuLIA (recurso GESTAO_DO_NEGOCIO do módulo OPERACAO), só para o
 // operador da plataforma. As rotas do cliente pedem só um membro de empresa (sem acesso próprio).
 const (
 	AcessoGestaoVisualizar = "GESTAO_DO_NEGOCIO_VISUALIZAR"

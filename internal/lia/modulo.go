@@ -5,7 +5,7 @@
 // "Meio a meio", como no Java: a ajuda é de todo membro de empresa, sem licença (GET /lia/status e
 // POST /lia/interpretar pedem só autenticação e o módulo ligado); as ações são da licença LIA e de quem
 // tem LIA_VISUALIZAR. Com a licença, cada pedido gasta 1 do SALDO DA LIA (a franquia do mês do plano, depois os
-// pacotes extras que a gestão do ModulAI lança); a cota diária vira só trava técnica.
+// pacotes extras que a gestão do ModuLIA lança); a cota diária vira só trava técnica.
 //
 // Modelagem (docs/MODELAGEM.md), na partição da empresa (PK = EMPRESA#<id>):
 //
@@ -121,7 +121,7 @@ const (
 	rotaInterpretar = "/lia/interpretar"
 )
 
-// Acessos da gestão do ModulAI (recurso GESTAO_DO_NEGOCIO do módulo OPERACAO).
+// Acessos da gestão do ModuLIA (recurso GESTAO_DO_NEGOCIO do módulo OPERACAO).
 const (
 	acessoGestaoVisualizar = "GESTAO_DO_NEGOCIO_VISUALIZAR"
 	acessoGestaoEditar     = "GESTAO_DO_NEGOCIO_EDITAR"
@@ -130,7 +130,7 @@ const (
 // Rotas do módulo:
 //   - GET /lia/status e POST /lia/interpretar: todo membro autenticado (sem licença), com o módulo
 //     ligado (senão 404 COMUM.NAO_ENCONTRADO); o operador, sem empresa, leva 403 COMUM.OPERADOR_SEM_EMPRESA;
-//   - GET /operacao/empresas/{empresaId}/lia e POST .../lia/pacotes: a gestão do ModulAI (no Java, no módulo
+//   - GET /operacao/empresas/{empresaId}/lia e POST .../lia/pacotes: a gestão do ModuLIA (no Java, no módulo
 //     operacao), com GESTAO_DO_NEGOCIO_VISUALIZAR / _EDITAR e só o operador da plataforma.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("GET "+rotaStatus, m.daEmpresa(m.status))

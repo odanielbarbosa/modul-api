@@ -19,7 +19,7 @@ const (
 	digitosDoTOTP   = 6
 	toleranciaTOTP  = 1
 	bytesDoSegredo  = 20 // 160 bits, o tamanho da saída do SHA-1 (RFC 4226)
-	emissorDoTOTP   = "ModulAI"
+	emissorDoTOTP   = "ModuLIA"
 	moduloDoCodigo  = 1_000_000
 	formatoDoCodigo = "%06d"
 )

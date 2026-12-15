@@ -264,7 +264,7 @@ func escapar(texto string) string {
 
 func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 	var b strings.Builder
-	b.WriteString(`<p>Estas contas estão pendentes no Modul:</p><table cellpadding="4" style="border-collapse:collapse">`)
+	b.WriteString(`<p>Estas contas estão pendentes no ModuLIA:</p><table cellpadding="4" style="border-collapse:collapse">`)
 	b.WriteString(`<tr><th align="left">Vencimento</th><th align="left">Conta</th><th align="left">Tipo</th><th align="right">Valor</th></tr>`)
 	var aPagar, aReceber Dinheiro
 	for _, c := range contas[:min(len(contas), itensNoEmail)] {
@@ -294,7 +294,7 @@ func (m *Modulo) corpoDoAviso(contas []Conta, hoje Data) string {
 	}
 	b.WriteString("</table>")
 	if len(contas) > itensNoEmail {
-		b.WriteString("<p>E mais contas: veja todas no Modul.</p>")
+		b.WriteString("<p>E mais contas: veja todas no ModuLIA.</p>")
 	}
 	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/financeiro/contas"
 	b.WriteString("<p>A pagar: <b>" + aPagar.reais() + "</b> · A receber: <b>" + aReceber.reais() + "</b></p>")

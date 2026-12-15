@@ -118,12 +118,12 @@ services:
       # A empresa (UUID) cujos leads o operador acompanha em operacao./comercial (a do dono, onde os leads já estavam).
       MODUL_COMERCIAL_EMPRESA_ID: ${MODUL_COMERCIAL_EMPRESA_ID:-}
       # E-mail transacional (SMTP da Hostinger com a caixa contato@; era o Gmail): os mesmos nomes do Spring que a API lê.
-      # O remetente aparece como "ModulAI <SPRING_MAIL_USERNAME>"; MODUL_EMAIL_REMETENTE no .env troca.
+      # O remetente aparece como "ModuLIA <SPRING_MAIL_USERNAME>"; MODUL_EMAIL_REMETENTE no .env troca.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
       SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:?defina SPRING_MAIL_USERNAME no .env}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:?defina SPRING_MAIL_PASSWORD no .env}
-      MODUL_EMAIL_REMETENTE: ${MODUL_EMAIL_REMETENTE:-ModulAI <${SPRING_MAIL_USERNAME}>}
+      MODUL_EMAIL_REMETENTE: ${MODUL_EMAIL_REMETENTE:-ModuLIA <${SPRING_MAIL_USERNAME}>}
       # A Lia (vazia = assistente desligado).
       MODUL_LIA_PROVEDOR: ${MODUL_LIA_PROVEDOR:-${MODUL_COGNITIVO_PROVEDOR:-gemini}}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -157,7 +157,7 @@ services:
         # O Caddy chama modul-api:8081 (o nome do container já resolve; o alias deixa explícito).
         aliases: [modul-api]
 
-  # Proxy/HTTPS do ModulAI: o ÚNICO nas portas 80/443 da VPS (veio do compose do Java; docs/VIRADA.md, "Caddy no
+  # Proxy/HTTPS do ModuLIA: o ÚNICO nas portas 80/443 da VPS (veio do compose do Java; docs/VIRADA.md, "Caddy no
   # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN} e ${CONSOLE_DOMAIN} (este
   # só redireciona para ${OPERACAO_DOMAIN}/console); /api/* vai para a API sem o prefixo, o resto para o front de cada
   # domínio. Os certificados e o estado ficam nos MESMOS volumes do Caddy do Java (modul_caddy-data e
@@ -181,7 +181,7 @@ services:
       - caddy-data:/data
       - caddy-config:/config
       # Sites de OUTROS projetos da VPS (ex.: loja Casa do Encanador): cada um põe o seu <projeto>.caddy em
-      # /opt/caddy-sites e conecta o container dele na rede modul_modul-net. Nenhum deploy do ModulAI toca nessa pasta.
+      # /opt/caddy-sites e conecta o container dele na rede modul_modul-net. Nenhum deploy do ModuLIA toca nessa pasta.
       - ${CADDY_SITES_DIR:-/opt/caddy-sites}:/etc/caddy/sites:ro
     # caddy: os fronts e os sites de /opt/caddy-sites; borda: só ele e a API.
     networks: [caddy, borda]
@@ -271,7 +271,7 @@ configs:
       	}
       }
 
-      # Gestão do ModulAI (modul-operacao): a mesma /api, no próprio domínio. O cookie da sessão é só deste
+      # Gestão do ModuLIA (modul-operacao): a mesma /api, no próprio domínio. O cookie da sessão é só deste
       # subdomínio (host-only): entrar aqui não abre sessão no app, e vice-versa.
       ${OPERACAO_DOMAIN:-operacao.modul.ia.br} {
       	encode zstd gzip

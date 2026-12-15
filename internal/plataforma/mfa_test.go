@@ -62,7 +62,7 @@ func TestMFADoOperadorCadastroCodigoERecuperacao(t *testing.T) {
 	}
 	c := a.cadastrarMFA(desafio)
 	if len(c.Segredo) != 32 || !strings.HasPrefix(c.QRCode, "data:image/png;base64,") ||
-		!strings.HasPrefix(c.URI, "otpauth://totp/ModulAI:op@modul.com.br?") || !strings.Contains(c.URI, "secret="+c.Segredo) {
+		!strings.HasPrefix(c.URI, "otpauth://totp/ModuLIA:op@modul.com.br?") || !strings.Contains(c.URI, "secret="+c.Segredo) {
 		t.Fatalf("cadastro: %+v", c)
 	}
 	// a tela pode recarregar: o mesmo desafio devolve o mesmo segredo

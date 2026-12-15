@@ -274,7 +274,7 @@ func (a *Asaas) chamar(ctx context.Context, metodo, caminho string, corpo, r any
 		return err
 	}
 	req.Header.Set("access_token", a.chave)
-	req.Header.Set("User-Agent", "ModulAI")
+	req.Header.Set("User-Agent", "ModuLIA")
 	req.Header.Set("Accept", "application/json")
 	if corpo != nil {
 		req.Header.Set("Content-Type", "application/json")

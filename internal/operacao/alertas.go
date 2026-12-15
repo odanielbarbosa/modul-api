@@ -59,7 +59,7 @@ const (
 	errosNoResumo             = 5
 	maximoDoDetalhe           = 2000
 	retencaoDeDisparos        = 90
-	prefixoDoAssunto          = "[ModulAI Operação] "
+	prefixoDoAssunto          = "[ModuLIA Operação] "
 )
 
 var regrasDeAlerta = []regraDeAlerta{

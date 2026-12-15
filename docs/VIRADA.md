@@ -249,7 +249,7 @@ Levantado no `origin/main` do `modul-operacao` (7d8619d), do `modul-console` (c7
 que os dois usam, comparado com as rotas registradas no Go. O Caddy manda a `/api` dos três domínios para o Go, então
 essas chamadas passam a dar 404.
 
-**`operacao.` (Gestão do ModulAI)** — os cadastros funcionam (empresas, administradores, usuários, licenças,
+**`operacao.` (Gestão do ModuLIA)** — os cadastros funcionam (empresas, administradores, usuários, licenças,
 planos, plano da empresa, módulos da plataforma, catálogo de acessos, a Lia da empresa e os pacotes). Faltam:
 
 | Rota | Tela |

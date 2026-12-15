@@ -1,4 +1,4 @@
-// Comando api sobe o backend do ModulAI: a API pública (porta MODUL_PORTA) e a de gestão (MANAGEMENT_PORT, saúde e
+// Comando api sobe o backend do ModuLIA: a API pública (porta MODUL_PORTA) e a de gestão (MANAGEMENT_PORT, saúde e
 // métricas), mais o processador da fila. Para com SIGINT/SIGTERM, terminando as requisições em andamento.
 package main
 

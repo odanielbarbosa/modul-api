@@ -39,7 +39,7 @@ var (
 	errGoogleInvalido = erros.Novo(erros.NaoAutorizado, "IDENTIDADE_ACESSO.GOOGLE_INVALIDO",
 		"Não foi possível confirmar a sua conta Google. Tente de novo.")
 	errContaNaoEncontrada = erros.Novo(erros.NaoEncontrado, "IDENTIDADE_ACESSO.CONTA_NAO_ENCONTRADA",
-		"Não encontramos uma conta no Modul com este e-mail.")
+		"Não encontramos uma conta no ModuLIA com este e-mail.")
 	errAcessoPendente = erros.Novo(erros.Conflito, "IDENTIDADE_ACESSO.ACESSO_PENDENTE",
 		"Seu pedido de acesso aguarda o gestor da empresa.")
 	errUsuarioInativoGoogle = erros.Novo(erros.AcessoNegado, "IDENTIDADE_ACESSO.USUARIO_INATIVO",
