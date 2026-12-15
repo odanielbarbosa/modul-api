@@ -318,7 +318,7 @@ Diferenças em relação ao Java (contrato igual; o que muda é por dentro ou em
 
 - [x] `POST /cognitivo/interpretar`, `GET /cognitivo/status`, cota diária e custo por tokens
 - [x] Saldo da Lia (franquia do mês do plano, `pedidosDaLiaPorMes`) e pacotes extras, com as rotas da gestão do
-  ModulAI: `GET /operacao/empresas/{empresaId}/lia` e `POST /operacao/empresas/{empresaId}/lia/pacotes`
+  ModuLIA: `GET /operacao/empresas/{empresaId}/lia` e `POST /operacao/empresas/{empresaId}/lia/pacotes`
 - [x] Provedores Gemini (repete o "ocupado", vai ao reserva no tempo esgotado) e DeepSeek, com as mesmas variáveis
 
 Notas da 5:
@@ -327,7 +327,7 @@ Notas da 5:
   `PACOTE#<id>` (valor em centavos). Reservar a cota, gastar a franquia e gastar o pacote são `UpdateItem` com
   condição (o upsert com `WHERE` do Java); o pacote escolhido é o que vence antes e, se outro pedido levou o último
   dele, tenta o seguinte (o `SKIP LOCKED`). O texto do pedido nunca é gravado.
-- Plano ganhou `pedidosDaLiaPorMes` (opcional, ≥ 0) e o catálogo o recurso `GESTAO_DO_NEGOCIO` (Gestão do ModulAI),
+- Plano ganhou `pedidosDaLiaPorMes` (opcional, ≥ 0) e o catálogo o recurso `GESTAO_DO_NEGOCIO` (Gestão do ModuLIA),
   como no Java. A limpeza da empresa excluída apaga a partição dela na tabela `cognitivo`.
 - O catálogo de ajuda e de ações e os esquemas dos Commands foram copiados do Java (`catalogo_dados.go`,
   `esquemas.go`): ao mudar um texto ou um Command, mudar aqui também.

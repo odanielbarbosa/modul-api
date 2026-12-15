@@ -1,6 +1,6 @@
 # modul-api
 
-Backend do ModulAI em **Go** com **DynamoDB**. Substitui aos poucos o `modul-backend` (Java/Postgres), módulo a módulo, mantendo o mesmo contrato HTTP (rotas, JSON, ProblemDetail, JWT e idempotência). O plano está em `propostas/PLANO-GO-DYNAMODB.md`.
+Backend do ModuLIA em **Go** com **DynamoDB**. Substitui aos poucos o `modul-backend` (Java/Postgres), módulo a módulo, mantendo o mesmo contrato HTTP (rotas, JSON, ProblemDetail, JWT e idempotência). O plano está em `propostas/PLANO-GO-DYNAMODB.md`.
 
 ## Rodar local
 

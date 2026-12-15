@@ -396,7 +396,7 @@ func (m *Modulo) garantirCliente(ctx context.Context, e tenant.EmpresaID, a assi
 
 // criarNoAsaas cria o checkout (cartão) ou a assinatura (Pix ou boleto) e põe o link de pagamento em novo.
 func (m *Modulo) criarNoAsaas(ctx context.Context, e tenant.EmpresaID, cliente string, pagador Pagador, novo *assinado) error {
-	descricao := "ModulAI - plano " + novo.PlanoNome
+	descricao := "ModuLIA - plano " + novo.PlanoNome
 	if novo.Ciclo == CicloAnual {
 		descricao += " (anual)"
 	} else {

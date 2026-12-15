@@ -1,6 +1,6 @@
 # Regras do modul-api
 
-Backend do ModulAI em Go + DynamoDB. Código, nomes e mensagens em português.
+Backend do ModuLIA em Go + DynamoDB. Código, nomes e mensagens em português.
 
 ## Contrato
 - O contrato HTTP mora aqui, em `docs/openapi/<grupo>.json` (veio do `modul-backend` Java, hoje arquivado; formato do Jackson, 2 espaços). Mudou rota, campo, código de erro ou enum? Atualize o JSON do grupo no mesmo PR, com o MESMO nome de branch do PR do front: o `contrato.yml` do `modul-frontend` gera os tipos daqui (a branch de mesmo nome ou a `main`) e reprova tipo defasado. Mudar contrato segue a regra das duas releases.

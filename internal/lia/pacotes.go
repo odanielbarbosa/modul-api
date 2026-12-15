@@ -18,7 +18,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 )
 
-// Gestão do ModulAI: o saldo de pedidos da Lia de uma empresa e os pacotes extras que o operador lança depois da
+// Gestão do ModuLIA: o saldo de pedidos da Lia de uma empresa e os pacotes extras que o operador lança depois da
 // venda (ou de cortesia). No Java, o LiaDaEmpresaController do módulo operacao, pela CognitivoApi.
 
 const (

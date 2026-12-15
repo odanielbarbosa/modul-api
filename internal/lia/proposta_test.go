@@ -182,7 +182,7 @@ func TestInstrucaoComoADoJava(t *testing.T) {
 	hoje := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC) // domingo
 	instr := instrucao(hoje, Repertorio{Topicos: []Topico{{Codigo: "A", Titulo: "Á & <b>", Caminho: "/a", Texto: "passo"},
 		{Codigo: "B", Titulo: "Sem tela", Texto: ""}}, Contrataveis: []Contratavel{{"X", "Xis", "desc"}}})
-	if !strings.HasPrefix(instr, "Você é a Lia, a assistente do ModulAI (também chamado de Modul), um ERP brasileiro na "+
+	if !strings.HasPrefix(instr, "Você é a Lia, a assistente do ModuLIA (também chamado de Modul), um ERP brasileiro na "+
 		"web. Fale em português do Brasil, no feminino quando falar de si (\"eu sou "+
 		"a Lia\"), em tom próximo e profissional, sem se apresentar a cada resposta. Hoje é 2026-12-06, domingo (fuso de "+
 		"São Paulo).\nResponda UM pedido") {

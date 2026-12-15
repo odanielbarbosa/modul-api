@@ -438,7 +438,7 @@ func (m *Modulo) corpoDosRelatorios(secoes []secaoDoRelatorio, empresa string, s
 		b.WriteString(sec.html)
 	}
 	if semAnexo {
-		b.WriteString("<p>As planilhas ficaram grandes demais para anexar: baixe-as no Modul.</p>")
+		b.WriteString("<p>As planilhas ficaram grandes demais para anexar: baixe-as no ModuLIA.</p>")
 	}
 	url := strings.TrimRight(m.cfg.URLDoApp, "/") + "/financeiro/relatorios-por-email"
 	b.WriteString(`<p style="color:#667085;font-size:12px">Você recebe estes relatórios porque alguém da empresa ` +
@@ -565,7 +565,7 @@ func (m *Modulo) secaoDaSemana(ctx context.Context, e tenant.EmpresaID, hoje Dat
 	} else {
 		b.WriteString("</table>")
 		if n > linhasNoRelatorio {
-			b.WriteString("<p>E mais " + strconv.Itoa(n-linhasNoRelatorio) + " contas (todas na planilha e no Modul).</p>")
+			b.WriteString("<p>E mais " + strconv.Itoa(n-linhasNoRelatorio) + " contas (todas na planilha e no ModuLIA).</p>")
 		}
 		b.WriteString("<p>" + plural(n, "conta", "contas") + ", total <b>" + total.reais() + "</b> (atrasadas inclusive).</p>")
 	}

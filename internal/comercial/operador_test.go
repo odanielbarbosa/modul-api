@@ -37,7 +37,7 @@ func TestOperadorAcompanhaOsLeadsDaEmpresaConfigurada(t *testing.T) {
 	leitor := a.token(uuid.New(), uuid.Nil, []string{AcessoDoOperadorVisualizar})
 	a.ok(200, leitor, "GET", raizDoOperador+"/empresas/"+novo.ID, "", nil)
 	a.erro(403, "COMUM.ACESSO_NEGADO", leitor, "DELETE", raizDoOperador+"/empresas/"+novo.ID, "")
-	// O operador sem a gestão do ModulAI não entra, nem com os acessos antigos do Comercial.
+	// O operador sem a gestão do ModuLIA não entra, nem com os acessos antigos do Comercial.
 	a.erro(403, "COMUM.ACESSO_NEGADO", a.token(uuid.New(), uuid.Nil, []string{AcessoVisualizar, AcessoEditar}),
 		"GET", raizDoOperador+"/empresas", "")
 }

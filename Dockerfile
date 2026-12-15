@@ -1,4 +1,4 @@
-# Backend do ModulAI em Go. Imagem final sem shell nem pacotes (distroless), usuário sem privilégio, ~25 MB.
+# Backend do ModuLIA em Go. Imagem final sem shell nem pacotes (distroless), usuário sem privilégio, ~25 MB.
 # Três binários: /api (o servidor; "/api saude" é o healthcheck), /exportar (exportação das tabelas em JSON, usada
 # pelo backup da VPS: deploy/backup/backup.sh) e /renomear (migração dos dados para os nomes do produto, uma vez:
 # deploy/renomear.sh e docs/NOMES.md).

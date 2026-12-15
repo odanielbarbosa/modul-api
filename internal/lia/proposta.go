@@ -18,9 +18,9 @@ const (
 const (
 	tamanhoMaximoDaMensagem = 500
 	tamanhoMaximoDaAjuda    = 1200
-	foraDoEscopoMensagem    = "Só consigo ajudar com o uso do ModulAI: as telas, as configurações " +
+	foraDoEscopoMensagem    = "Só consigo ajudar com o uso do ModuLIA: as telas, as configurações " +
 		"e como fazer as tarefas do sistema. Pergunte, por exemplo, como convidar uma pessoa para a empresa."
-	semResposta = "Não entendi o pedido. Pergunte como fazer algo no ModulAI, por exemplo: " +
+	semResposta = "Não entendi o pedido. Pergunte como fazer algo no ModuLIA, por exemplo: " +
 		"como convidar uma pessoa para a empresa?"
 )
 

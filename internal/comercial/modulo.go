@@ -1,5 +1,5 @@
 // Package comercial é o Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS): a prospecção do
-// próprio ModulAI. Desde dez/2026 é uma área do app do operador (operacao.modul.ia.br, rotas /operacao/comercial),
+// próprio ModuLIA. Desde dez/2026 é uma área do app do operador (operacao.modul.ia.br, rotas /operacao/comercial),
 // não um módulo vendido às empresas: saiu do catálogo e os dados ficam na partição da empresa do dono, a do
 // MODUL_COMERCIAL_EMPRESA_ID (onde já estavam; nada migrou). Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
 // (estado e município) e tempo de mercado, guarda as escolhidas como leads e acompanha cada uma num funil (Novo →
@@ -50,7 +50,7 @@ const (
 	AcessoEditar     = Codigo + "_EDITAR"
 )
 
-// Acessos das rotas do operador (/operacao/comercial): os da gestão do ModulAI, como as outras rotas de operador.
+// Acessos das rotas do operador (/operacao/comercial): os da gestão do ModuLIA, como as outras rotas de operador.
 const (
 	AcessoDoOperadorVisualizar = "GESTAO_DO_NEGOCIO_VISUALIZAR"
 	AcessoDoOperadorEditar     = "GESTAO_DO_NEGOCIO_EDITAR"
@@ -165,7 +165,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-// Caminhos das rotas: as do operador (o Comercial é a prospecção do próprio ModulAI, uma área do app do operador,
+// Caminhos das rotas: as do operador (o Comercial é a prospecção do próprio ModuLIA, uma área do app do operador,
 // operacao.modul.ia.br) e as antigas, da época em que era um módulo de negócio das empresas.
 const (
 	raizDoOperador = "/operacao/comercial"

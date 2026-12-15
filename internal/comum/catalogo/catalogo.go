@@ -96,8 +96,8 @@ var modulos = []Modulo{
 		Descricao: "Console de Operação: erros, desempenho, segurança, backups e deploys da plataforma.",
 		Tipo:      Plataforma, PrefixoAPI: "/operacao",
 		Recursos: []Recurso{{"OPERACAO", "Operação", 50, false},
-			// GESTAO_DO_NEGOCIO: a gestão do ModulAI (operacao.modul.ia.br), como no Java; hoje, o saldo da Lia das empresas.
-			{"GESTAO_DO_NEGOCIO", "Gestão do ModulAI", 55, false}}},
+			// GESTAO_DO_NEGOCIO: a gestão do ModuLIA (operacao.modul.ia.br), como no Java; hoje, o saldo da Lia das empresas.
+			{"GESTAO_DO_NEGOCIO", "Gestão do ModuLIA", 55, false}}},
 	{Codigo: "PLATAFORMA", Nome: "Plataforma", Descricao: "Fluxos de onboarding e ciclo de vida das empresas.",
 		Tipo: Plataforma},
 }

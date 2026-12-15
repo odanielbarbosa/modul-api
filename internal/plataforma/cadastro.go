@@ -47,7 +47,7 @@ var (
 	errTokenInvalido = erros.Novo(erros.RequisicaoInvalida, "IDENTIDADE_ACESSO.TOKEN_INVALIDO",
 		"Link de redefinição inválido ou expirado. Peça um novo.")
 	errLinkDeConfirmacaoInvalido = erros.Novo(erros.RequisicaoInvalida, "IDENTIDADE_ACESSO.LINK_DE_CONFIRMACAO_INVALIDO",
-		"Link de confirmação inválido ou expirado. Entre no Modul e peça um novo.")
+		"Link de confirmação inválido ou expirado. Entre no ModuLIA e peça um novo.")
 	errDominioAcessoNegado = erros.Novo(erros.AcessoNegado, "PLATAFORMA.DOMINIO_ACESSO_NEGADO",
 		"Apenas quem gerencia a empresa pode alterar o domínio.")
 )

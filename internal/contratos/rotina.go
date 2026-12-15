@@ -250,7 +250,7 @@ func quandoEmDias(dias int) string {
 func (m *Modulo) avisoDeVencimento(c Contrato, responsaveis []string, hoje Data) []email.Mensagem {
 	quando := quandoEmDias(diasEntre(hoje, c.fim()))
 	assunto := "Contrato nº " + strconv.FormatInt(c.Numero, 10) + " vence " + quando
-	renovacao := "<p>Ele <b>não</b> tem renovação automática: renove ou encerre no Modul.</p>"
+	renovacao := "<p>Ele <b>não</b> tem renovação automática: renove ou encerre no ModuLIA.</p>"
 	if c.RenovacaoAutomatica {
 		renovacao = "<p>Ele tem renovação automática: se nada for feito, a vigência será estendida por " +
 			strconv.Itoa(c.MesesDeRenovacao) + " meses.</p>"
@@ -278,15 +278,15 @@ func (m *Modulo) avisoDeReajuste(c Contrato, s sugestaoDeReajuste, responsaveis 
 			s.variacao.ate.mesBr() + "): <b>" + Percentual(s.variacao.centesimos*100).texto() + "</b>. Valor atual " +
 			s.valorAtual.reais() + " → valor sugerido <b>" + s.valorSugerido.reais() + "</b>.</p>"
 	case s.indice == Outro:
-		percentual = "<p>Valor atual " + s.valorAtual.reais() + ". Informe o percentual do reajuste no Modul.</p>"
+		percentual = "<p>Valor atual " + s.valorAtual.reais() + ". Informe o percentual do reajuste no ModuLIA.</p>"
 	default:
 		percentual = "<p>Valor atual " + s.valorAtual.reais() + ". Não deu para consultar o " + indice +
-			" agora: confira o percentual e informe no Modul.</p>"
+			" agora: confira o percentual e informe no ModuLIA.</p>"
 	}
 	corpo := "<p>O contrato nº " + strconv.FormatInt(c.Numero, 10) + " — <b>" + escapar(c.Titulo) + "</b>, com " +
 		escapar(c.ParteNome) + " — tem reajuste anual " + previsto + quando + " (data-base " + s.dataBase.br() +
 		", índice " + indice + ").</p>" + percentual +
-		"<p>O Modul não aplica o reajuste sozinho: use \"Aplicar reajuste\" no contrato.</p>" +
+		"<p>O ModuLIA não aplica o reajuste sozinho: use \"Aplicar reajuste\" no contrato.</p>" +
 		"<p><a href=\"" + m.linkDoModulo() + "\">Abrir os Contratos</a></p>"
 	return mensagensPara(destinatarios(c, responsaveis), assunto, corpo)
 }

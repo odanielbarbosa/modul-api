@@ -44,12 +44,12 @@ func TestRotinaDiaria(t *testing.T) {
 	link := `<p><a href="https://app.modul.com.br/contratos">Abrir os Contratos</a></p>`
 	vencimento := email.Mensagem{Assunto: "Contrato nº 2 vence em 13 dias",
 		CorpoHTML: "<p>O contrato nº 2 — <b>Obra &lt;A&gt; &amp; cia</b>, com Zé — vence em 13 dias (20/12/2026).</p>" +
-			"<p>Ele <b>não</b> tem renovação automática: renove ou encerre no Modul.</p>" + link}
+			"<p>Ele <b>não</b> tem renovação automática: renove ou encerre no ModuLIA.</p>" + link}
 	reajuste := email.Mensagem{Assunto: "Reajuste do contrato nº 3 em 13 dias",
 		CorpoHTML: "<p>O contrato nº 3 — <b>Vigilância</b>, com Guarda S/A — tem reajuste anual em 13 dias " +
 			"(data-base 20/12/2026, índice IPCA).</p><p>IPCA acumulado em 12 meses (12/2025 a 11/2026): <b>4,91%</b>. " +
 			"Valor atual R$ 2.000,00 → valor sugerido <b>R$ 2.098,20</b>.</p>" +
-			"<p>O Modul não aplica o reajuste sozinho: use \"Aplicar reajuste\" no contrato.</p>" + link}
+			"<p>O ModuLIA não aplica o reajuste sozinho: use \"Aplicar reajuste\" no contrato.</p>" + link}
 	var esperados []email.Mensagem
 	for _, para := range []string{"ana@a.com", "bia@a.com"} {
 		v := vencimento
