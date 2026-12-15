@@ -1,13 +1,16 @@
 // Package orcamentos é o módulo Orçamentos: os orçamentos que a construtora dá aos clientes e a negociação de cada um
-// num funil (Rascunho → Enviado → Em negociação → Ganho / Perdido), com temperatura, origem, motivo da perda, a
-// proposta para imprimir em PDF (com a marca da empresa), os textos padrão da empresa (o "modelo") e, quando ganha, o
-// contrato criado no módulo Contratos (pela porta internal/contratos/api).
+// num funil (Rascunho → Enviado → Em negociação → Ganho / Perdido), com temperatura, origem, motivo da perda, o
+// próximo contato combinado com o cliente, a proposta para imprimir em PDF (com a marca da empresa), os textos padrão
+// da empresa (o "modelo") e, quando ganha, o contrato criado no módulo Contratos (pela porta internal/contratos/api) e
+// a obra aberta no Financeiro (pela porta internal/financeiro/api).
 //
 // Modelagem (docs/MODELAGEM.md), tudo na partição da empresa (PK = EMPRESA#<id>):
 //
 //	SK = ORCAMENTO#<id>      o orçamento: cliente, itens e o histórico das etapas dentro do item (limitados)
 //	SK = SEQ#ORCAMENTO       o último número de orçamento da empresa
 //	SK = MODELO              os textos padrão (condições, observações, rodapé, validade em dias)
+//	SK = RETORNO#<data>#<id> a marca do orçamento aberto com próximo contato (o contador "para retornar" do Início),
+//	                         gravada e apagada na mesma transação do orçamento
 //
 // Os orçamentos de uma empresa pequena são centenas por ano: a lista, o funil, os resultados e as sugestões de
 // concorrente leem a partição e filtram aqui, como o Comercial e os Contratos.
@@ -31,6 +34,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 	contratosapi "github.com/odanielbarbosa/modul-api/internal/contratos/api"
+	financeiroapi "github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
 // Codigo do módulo (licença e acessos).
@@ -46,6 +50,13 @@ const (
 const (
 	ModuloContratos       = "CONTRATOS"
 	AcessoEditarContratos = ModuloContratos + "_EDITAR"
+)
+
+// ModuloFinanceiro é o código do Financeiro: abrir a obra exige a licença dele e que a pessoa veja o Financeiro.
+const (
+	ModuloFinanceiro           = "FINANCEIRO"
+	AcessoVisualizarFinanceiro = ModuloFinanceiro + "_VISUALIZAR"
+	AcessoEditarFinanceiro     = ModuloFinanceiro + "_EDITAR"
 )
 
 // Tabela do módulo.
@@ -118,6 +129,8 @@ type Deps struct {
 	Empresas Empresas
 	// Contratos é a porta dos Contratos (internal/contratos/api); nil = "Criar contrato" indisponível.
 	Contratos contratosapi.Contratos
+	// Financeiro é a porta do Financeiro (internal/financeiro/api); nil = "Abrir a obra" indisponível.
+	Financeiro financeiroapi.ObrasDoOrcamento
 }
 
 // Modulo Orçamentos.
@@ -129,6 +142,7 @@ type Modulo struct {
 	usuarios  Usuarios
 	empresas  Empresas
 	contratos contratosapi.Contratos
+	obras     financeiroapi.ObrasDoOrcamento
 }
 
 // Novo cria o módulo.
@@ -140,7 +154,7 @@ func Novo(d Deps) *Modulo {
 		d.Usuarios = SemUsuarios{}
 	}
 	m := &Modulo{c: d.Dynamo, relogio: d.Relogio, licencas: d.Licencas, usuarios: d.Usuarios, empresas: d.Empresas,
-		contratos: d.Contratos}
+		contratos: d.Contratos, obras: d.Financeiro}
 	if d.Dynamo != nil {
 		m.tabela = d.Dynamo.Tabela(Tabela.Nome)
 	}
@@ -167,6 +181,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("GET", "/resultados", m.resultados)
 	r("GET", "/concorrentes", m.concorrentes)
 	r("GET", "/responsaveis", m.responsaveis)
+	r("GET", "/para-retornar", m.paraRetornar)
 	r("GET", "/modelo", m.lerModelo)
 	r("PUT", "/modelo", m.salvarModelo)
 	r("GET", "/{id}", m.buscar)
@@ -175,6 +190,9 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/{id}/etapa", m.mudarEtapa)
 	r("GET", "/{id}/proposta", m.proposta)
 	r("POST", "/{id}/contrato", m.criarContrato)
+	r("POST", "/{id}/obra", m.abrirObra)
+	r("POST", "/{id}/proximo-contato", m.marcarProximoContato)
+	r("POST", "/{id}/duplicar", m.duplicar)
 }
 
 // licenciado recusa empresa sem licença vigente: 403 COMUM.MODULO_NAO_LICENCIADO.

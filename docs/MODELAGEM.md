@@ -77,7 +77,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências, linhas do extrato (`EXTRATO#<banco>#<id>`), regras do extrato por palavra (`REGRAEXTRATO#<id>`, até 200; o casamento com as linhas é feito na leitura) | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
 | `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material | materiais, locais (com a marca do nome), movimentos, marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada |
 | `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
-| `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`) | — (o funil e os ganhos e perdas somam na leitura da partição) |
+| `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o próximo contato e a nota; a obra (`centroDeCustoId`) e o contrato ligados; o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`), a marca de retorno do orçamento aberto com próximo contato (`RETORNO#<data>#<id>`, na transação do orçamento) | — (o funil e os ganhos e perdas somam na leitura da partição; o contador "para retornar" conta as marcas até hoje) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
 | `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia; revogada pelo operador = `revogadaEm`, fica no histórico e para de contar) | — (o limite de empresas soma as extras vigentes na leitura) |
 | `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
@@ -124,6 +124,17 @@ e no "por categoria", e tira do saldo do cartão); a fatura (`faturaDe`) fica FO
 caixa e "por categoria" a pulam; não tem centro nem fornecedor) e, paga, só mexe nos saldos: sai do banco e entra no
 cartão, como uma transferência. A fatura e a compra não se editam nem se cancelam pelas Contas
 (`CONTA_DO_CARTAO`); o cartão não paga conta nem entra em transferência (`CARTAO_NAO_PAGA_CONTA`).
+
+**Próximo contato e obra do orçamento (orcamentos).** O orçamento guarda `proximoContato` (data) e a nota dentro do
+item. O aberto (nem ganho nem perdido) com contato tem também um item `RETORNO#<data>#<id>` (o atributo
+`marcaDeRetorno` do orçamento diz qual), trocado ou apagado na MESMA transação que grava o orçamento (salvar,
+criar, duplicar, mudar de etapa, excluir): o contador do Início (`GET /orcamentos/para-retornar`) é uma `Query` com
+`SK BETWEEN "RETORNO#" AND "RETORNO#<hoje>#~"` e `Select COUNT`, sem varrer os orçamentos nem criar GSI (a tabela não
+tem índice e o `GarantirTabelas` não acrescenta GSI em tabela existente). A lista e o funil já leem a partição e
+filtram `contato=RETORNAR` na memória. Ganhou: "Criar contrato" com `abrirObra` (e o Financeiro na empresa) abre a
+obra no Financeiro pela porta `ObrasDoOrcamento` com um id fixo (UUID v5 do orçamento: repetir devolve a mesma obra,
+nunca duas) e cria o contrato já com o `centroDeCustoId`; o orçamento guarda o id da obra. "Abrir a obra" depois do
+contrato liga o contrato pela porta dos Contratos (`LigarCentroDeCusto`, só se ele ainda não tem centro).
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e

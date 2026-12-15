@@ -50,6 +50,7 @@ const (
 	maximoDoTexto       = 2000
 	maximoDoConcorrente = 120
 	maximoDoHistorico   = 100
+	maximoDaNota        = 200
 	// quantidade até 100.000 (em milésimos) e valor unitário até R$ 100 milhões (em centavos): o produto cabe no int64.
 	maximaQuantidade = 100_000_000
 	maximoUnitario   = 10_000_000_000
@@ -79,32 +80,39 @@ type Mudanca struct {
 
 // Orcamento é o item gravado. Datas em AAAA-MM-DD; vazio = nulo.
 type Orcamento struct {
-	ID                   string    `dynamodbav:"id"`
-	Numero               int64     `dynamodbav:"numero"`
-	Titulo               string    `dynamodbav:"titulo"`
-	ClienteNome          string    `dynamodbav:"clienteNome"`
-	ClienteDocumento     string    `dynamodbav:"clienteDocumento,omitempty"`
-	ClienteTelefone      string    `dynamodbav:"clienteTelefone,omitempty"`
-	ClienteEmail         string    `dynamodbav:"clienteEmail,omitempty"`
-	Itens                []Item    `dynamodbav:"itens"`
-	Subtotal             int64     `dynamodbav:"subtotal"`
-	Desconto             int64     `dynamodbav:"desconto"`
-	Total                int64     `dynamodbav:"total"`
-	Validade             string    `dynamodbav:"validade,omitempty"`
-	CondicoesDePagamento string    `dynamodbav:"condicoesDePagamento,omitempty"`
-	Observacoes          string    `dynamodbav:"observacoes,omitempty"`
-	ResponsavelID        string    `dynamodbav:"responsavelId"`
-	ResponsavelNome      string    `dynamodbav:"responsavelNome"`
-	Etapa                string    `dynamodbav:"etapa"`
-	Temperatura          string    `dynamodbav:"temperatura"`
-	Origem               string    `dynamodbav:"origem,omitempty"`
-	MotivoDaPerda        string    `dynamodbav:"motivoDaPerda,omitempty"`
-	DetalheDaPerda       string    `dynamodbav:"detalheDaPerda,omitempty"`
-	Concorrente          string    `dynamodbav:"concorrente,omitempty"`
-	FechadoEm            string    `dynamodbav:"fechadoEm,omitempty"`
-	ContratoID           string    `dynamodbav:"contratoId,omitempty"`
-	ContratoNumero       int64     `dynamodbav:"contratoNumero,omitempty"`
-	Historico            []Mudanca `dynamodbav:"historico"`
+	ID                   string `dynamodbav:"id"`
+	Numero               int64  `dynamodbav:"numero"`
+	Titulo               string `dynamodbav:"titulo"`
+	ClienteNome          string `dynamodbav:"clienteNome"`
+	ClienteDocumento     string `dynamodbav:"clienteDocumento,omitempty"`
+	ClienteTelefone      string `dynamodbav:"clienteTelefone,omitempty"`
+	ClienteEmail         string `dynamodbav:"clienteEmail,omitempty"`
+	Itens                []Item `dynamodbav:"itens"`
+	Subtotal             int64  `dynamodbav:"subtotal"`
+	Desconto             int64  `dynamodbav:"desconto"`
+	Total                int64  `dynamodbav:"total"`
+	Validade             string `dynamodbav:"validade,omitempty"`
+	CondicoesDePagamento string `dynamodbav:"condicoesDePagamento,omitempty"`
+	Observacoes          string `dynamodbav:"observacoes,omitempty"`
+	ResponsavelID        string `dynamodbav:"responsavelId"`
+	ResponsavelNome      string `dynamodbav:"responsavelNome"`
+	Etapa                string `dynamodbav:"etapa"`
+	Temperatura          string `dynamodbav:"temperatura"`
+	Origem               string `dynamodbav:"origem,omitempty"`
+	MotivoDaPerda        string `dynamodbav:"motivoDaPerda,omitempty"`
+	DetalheDaPerda       string `dynamodbav:"detalheDaPerda,omitempty"`
+	Concorrente          string `dynamodbav:"concorrente,omitempty"`
+	FechadoEm            string `dynamodbav:"fechadoEm,omitempty"`
+	ContratoID           string `dynamodbav:"contratoId,omitempty"`
+	ContratoNumero       int64  `dynamodbav:"contratoNumero,omitempty"`
+	// CentroDeCustoID é a obra aberta no Financeiro (vazio = sem obra).
+	CentroDeCustoID string `dynamodbav:"centroDeCustoId,omitempty"`
+	// ProximoContato (AAAA-MM-DD) e o que combinar nele; vazio = sem contato marcado.
+	ProximoContato     string `dynamodbav:"proximoContato,omitempty"`
+	ProximoContatoNota string `dynamodbav:"proximoContatoNota,omitempty"`
+	// MarcaDeRetorno é a SK do item RETORNO# gravado para este orçamento (vazio = nenhum).
+	MarcaDeRetorno string    `dynamodbav:"marcaDeRetorno,omitempty"`
+	Historico      []Mudanca `dynamodbav:"historico"`
 	// Data é o dia em que o orçamento foi criado (o período da lista).
 	Data         string `dynamodbav:"data"`
 	CriadoEm     int64  `dynamodbav:"criadoEm"`
@@ -157,6 +165,9 @@ type corpoDoOrcamento struct {
 	ResponsavelID        string         `json:"responsavelId"`
 	Temperatura          string         `json:"temperatura"`
 	Origem               string         `json:"origem"`
+	// ProximoContato e ProximoContatoNota: ausente = mantém; vazio = tira.
+	ProximoContato     *string `json:"proximoContato"`
+	ProximoContatoNota *string `json:"proximoContatoNota"`
 	// Versao é a lida (obrigatória na edição).
 	Versao *int64 `json:"versao"`
 }
@@ -264,6 +275,33 @@ func (c corpoDoOrcamento) aplicar(o *Orcamento) error {
 	if o.Origem != "" && !contem(origens, o.Origem) {
 		return campoInvalido("origem", "Origem inválida. Use "+strings.Join(origens, ", ")+".")
 	}
+	if c.ProximoContato != nil {
+		nota := o.ProximoContatoNota
+		if c.ProximoContatoNota != nil {
+			nota = *c.ProximoContatoNota
+		}
+		return o.marcarContato(*c.ProximoContato, nota)
+	}
+	if c.ProximoContatoNota != nil && o.ProximoContato != "" {
+		return o.marcarContato(o.ProximoContato, *c.ProximoContatoNota)
+	}
+	return nil
+}
+
+// marcarContato confere e põe o próximo contato (data vazia = sem contato; a nota sai junto).
+func (o *Orcamento) marcarContato(data, nota string) error {
+	data = strings.TrimSpace(data)
+	if data != "" && !dataValida(data) {
+		return campoInvalido("proximoContato", "Data inválida.")
+	}
+	nota, err := textoLimitado("proximoContatoNota", nota, maximoDaNota, false, "")
+	if err != nil {
+		return err
+	}
+	if data == "" {
+		nota = ""
+	}
+	o.ProximoContato, o.ProximoContatoNota = data, nota
 	return nil
 }
 
@@ -338,16 +376,23 @@ func (m *Modulo) gravarNovo(ctx context.Context, e tenant.EmpresaID, o *Orcament
 			valores[":anterior"] = n(seq.Ultimo)
 		}
 		o.Numero = seq.Ultimo + 1
+		o.MarcaDeRetorno = o.marcaDeRetorno()
 		item, err := m.item(e, skOrcamento(o.ID), o)
 		if err != nil {
 			return err
 		}
-		_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+		itens := []types.TransactWriteItem{
 			{Update: &types.Update{TableName: aws.String(m.tabela), Key: m.chave(e, skSequencia),
 				UpdateExpression: aws.String("SET ultimo = :novo"), ConditionExpression: aws.String(cond),
 				ExpressionAttributeValues: valores}},
 			{Put: &types.Put{TableName: aws.String(m.tabela), Item: item, ConditionExpression: aws.String(naoExiste)}},
-		}})
+		}
+		if marca, err := m.itemDaMarca(e, *o); err != nil {
+			return err
+		} else if marca != nil {
+			itens = append(itens, *marca)
+		}
+		_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
 		if dynamo.CondicaoFalhou(err) && tentativa < tentativas {
 			continue
 		}
@@ -355,18 +400,36 @@ func (m *Modulo) gravarNovo(ctx context.Context, e tenant.EmpresaID, o *Orcament
 	}
 }
 
-// salvar grava o orçamento com o controle otimista (a versão lida); outro gravou antes → 409.
+// salvar grava o orçamento com o controle otimista (a versão lida); outro gravou antes → 409. Se a marca do próximo
+// contato mudou, troca o item RETORNO# na mesma transação.
 func (m *Modulo) salvar(ctx context.Context, e tenant.EmpresaID, o *Orcamento) error {
 	lida := o.Versao
 	o.Versao = lida + 1
 	o.AtualizadoEm = m.agora().UnixMilli()
+	antiga := o.MarcaDeRetorno
+	o.MarcaDeRetorno = o.marcaDeRetorno()
 	item, err := m.item(e, skOrcamento(o.ID), o)
 	if err != nil {
 		return err
 	}
 	cond, valores := versaoIgual(lida)
-	_, err = m.c.Gravar(ctx, &dynamodb.PutItemInput{TableName: aws.String(m.tabela), Item: item,
-		ConditionExpression: aws.String(cond), ExpressionAttributeValues: valores})
+	if antiga == o.MarcaDeRetorno {
+		_, err = m.c.Gravar(ctx, &dynamodb.PutItemInput{TableName: aws.String(m.tabela), Item: item,
+			ConditionExpression: aws.String(cond), ExpressionAttributeValues: valores})
+	} else {
+		itens := []types.TransactWriteItem{{Put: &types.Put{TableName: aws.String(m.tabela), Item: item,
+			ConditionExpression: aws.String(cond), ExpressionAttributeValues: valores}}}
+		if antiga != "" {
+			itens = append(itens, types.TransactWriteItem{Delete: &types.Delete{TableName: aws.String(m.tabela),
+				Key: m.chave(e, antiga)}})
+		}
+		if marca, err := m.itemDaMarca(e, *o); err != nil {
+			return err
+		} else if marca != nil {
+			itens = append(itens, *marca)
+		}
+		_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	}
 	if dynamo.CondicaoFalhou(err) {
 		return erros.VersaoDesatualizada
 	}
@@ -474,11 +537,20 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx, e := r.Context(), empresa(r)
-	if _, err := m.orcamento(ctx, e, id); err != nil {
+	o, err := m.orcamento(ctx, e, id)
+	if err != nil {
 		return err
 	}
-	if _, err := m.c.Excluir(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(m.tabela),
-		Key: m.chave(e, skOrcamento(id))}); err != nil {
+	if o.MarcaDeRetorno == "" {
+		_, err = m.c.Excluir(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(m.tabela),
+			Key: m.chave(e, skOrcamento(id))})
+	} else {
+		_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
+			{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: m.chave(e, skOrcamento(id))}},
+			{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: m.chave(e, o.MarcaDeRetorno)}},
+		}})
+	}
+	if err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -572,13 +644,18 @@ func (m *Modulo) mudarEtapa(w http.ResponseWriter, r *http.Request) error {
 // ---------------------------------------------------------------------------------------------------------------
 // Lista e funil
 
+// ContatoParaRetornar é o filtro "Contato: Para hoje ou atrasado" (?contato=RETORNAR).
+const ContatoParaRetornar = "RETORNAR"
+
 type filtro struct {
 	busca, etapa, responsavel, temperatura, origem, motivo string
 	de, ate, fechadoDe, fechadoAte                         string
+	contato, hoje                                          string
 }
 
-func lerFiltro(c *consulta) filtro {
+func lerFiltro(c *consulta, hoje string) filtro {
 	f := filtro{
+		contato: c.opcao("contato", []string{ContatoParaRetornar}), hoje: hoje,
 		busca: semAcento(c.texto("busca")), etapa: c.opcao("etapa", etapas), responsavel: c.texto("responsavelId"),
 		temperatura: c.opcao("temperatura", temperaturas), origem: c.opcao("origem", origens),
 		motivo: c.opcao("motivoDaPerda", motivos), de: c.data("de"), ate: c.data("ate"),
@@ -597,7 +674,8 @@ func (f filtro) aceita(o Orcamento) bool {
 		f.de != "" && o.Data < f.de,
 		f.ate != "" && o.Data > f.ate,
 		f.fechadoDe != "" && (o.FechadoEm == "" || o.FechadoEm < f.fechadoDe),
-		f.fechadoAte != "" && (o.FechadoEm == "" || o.FechadoEm > f.fechadoAte):
+		f.fechadoAte != "" && (o.FechadoEm == "" || o.FechadoEm > f.fechadoAte),
+		f.contato == ContatoParaRetornar && !paraRetornar(o, f.hoje):
 		return false
 	}
 	if f.busca == "" {
@@ -609,7 +687,7 @@ func (f filtro) aceita(o Orcamento) bool {
 }
 
 func (m *Modulo) filtrados(r *http.Request, c *consulta) ([]Orcamento, error) {
-	f := lerFiltro(c)
+	f := lerFiltro(c, m.hoje())
 	if c.err != nil {
 		return nil, c.err
 	}
@@ -626,7 +704,7 @@ func (m *Modulo) filtrados(r *http.Request, c *consulta) ([]Orcamento, error) {
 	return lista, nil
 }
 
-var ordenaveis = []string{"numero", "data", "total", "clienteNome", "fechadoEm", "validade"}
+var ordenaveis = []string{"numero", "data", "total", "clienteNome", "fechadoEm", "validade", "proximoContato"}
 
 func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 	c := lerConsulta(r)
@@ -648,6 +726,11 @@ func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 			d = cmp.Compare(a.FechadoEm, b.FechadoEm)
 		case "validade":
 			d = cmp.Compare(a.Validade, b.Validade)
+		case "proximoContato":
+			if semA, semB := a.ProximoContato == "", b.ProximoContato == ""; semA != semB { // sem contato por último
+				return cmp.Compare(boolInt(semA), boolInt(semB))
+			}
+			d = cmp.Compare(a.ProximoContato, b.ProximoContato)
 		}
 		if d == 0 {
 			d = cmp.Compare(a.Numero, b.Numero)
@@ -740,7 +823,12 @@ type respostaResumida struct {
 	MotivoDaPerda   *string  `json:"motivoDaPerda"`
 	Concorrente     *string  `json:"concorrente"`
 	ContratoID      *string  `json:"contratoId"`
-	Versao          int64    `json:"versao"`
+	CentroDeCustoID *string  `json:"centroDeCustoId"`
+	// ProximoContato, a nota e a situação dele (ATRASADO, HOJE; null = sem contato, no futuro ou orçamento fechado).
+	ProximoContato     *string `json:"proximoContato"`
+	ProximoContatoNota *string `json:"proximoContatoNota"`
+	SituacaoDoContato  *string `json:"situacaoDoContato"`
+	Versao             int64   `json:"versao"`
 }
 
 type respostaDoOrcamento struct {
@@ -767,6 +855,10 @@ type respostaDoOrcamento struct {
 	FechadoEm            *string             `json:"fechadoEm"`
 	ContratoID           *string             `json:"contratoId"`
 	ContratoNumero       *int64              `json:"contratoNumero"`
+	CentroDeCustoID      *string             `json:"centroDeCustoId"`
+	ProximoContato       *string             `json:"proximoContato"`
+	ProximoContatoNota   *string             `json:"proximoContatoNota"`
+	SituacaoDoContato    *string             `json:"situacaoDoContato"`
 	Historico            []respostaDaMudanca `json:"historico"`
 	Data                 string              `json:"data"`
 	CriadoEm             string              `json:"criadoEm"`
@@ -792,7 +884,9 @@ func resumo(o Orcamento, hoje string) respostaResumida {
 		Etapa: o.Etapa, Temperatura: o.Temperatura, Origem: nulo(o.Origem), ResponsavelID: o.ResponsavelID,
 		ResponsavelNome: o.ResponsavelNome, Data: o.Data, Validade: nulo(o.Validade), Vencido: vencido(o, hoje),
 		FechadoEm: nulo(o.FechadoEm), MotivoDaPerda: nulo(o.MotivoDaPerda), Concorrente: nulo(o.Concorrente),
-		ContratoID: nulo(o.ContratoID), Versao: o.Versao,
+		ContratoID: nulo(o.ContratoID), CentroDeCustoID: nulo(o.CentroDeCustoID),
+		ProximoContato: nulo(o.ProximoContato), ProximoContatoNota: nulo(o.ProximoContatoNota),
+		SituacaoDoContato: nulo(situacaoDoContato(o, hoje)), Versao: o.Versao,
 	}
 }
 
@@ -807,7 +901,10 @@ func deOrcamento(o Orcamento, hoje string) respostaDoOrcamento {
 		Observacoes: nulo(o.Observacoes), ResponsavelID: o.ResponsavelID, ResponsavelNome: o.ResponsavelNome,
 		Etapa: o.Etapa, Temperatura: o.Temperatura, Origem: nulo(o.Origem), MotivoDaPerda: nulo(o.MotivoDaPerda),
 		DetalheDaPerda: nulo(o.DetalheDaPerda), Concorrente: nulo(o.Concorrente), FechadoEm: nulo(o.FechadoEm),
-		ContratoID: nulo(o.ContratoID), Historico: make([]respostaDaMudanca, 0, len(o.Historico)), Data: o.Data,
+		ContratoID: nulo(o.ContratoID), CentroDeCustoID: nulo(o.CentroDeCustoID),
+		ProximoContato: nulo(o.ProximoContato), ProximoContatoNota: nulo(o.ProximoContatoNota),
+		SituacaoDoContato: nulo(situacaoDoContato(o, hoje)),
+		Historico:         make([]respostaDaMudanca, 0, len(o.Historico)), Data: o.Data,
 		CriadoEm: instante(o.CriadoEm), AtualizadoEm: instante(o.AtualizadoEm), Versao: o.Versao,
 	}
 	if o.ContratoID != "" {

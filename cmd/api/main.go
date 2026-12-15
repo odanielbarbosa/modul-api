@@ -141,7 +141,7 @@ func rodar() error {
 	modOrcamentos := orcamentos.Novo(orcamentos.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas},
 		Usuarios: usuariosDosOrcamentos{modPlataforma}, Empresas: empresasDosOrcamentos{modPlataforma},
-		Contratos: modContratos,
+		Contratos: modContratos, Financeiro: modFinanceiro,
 	})
 	modulos = append(modulos, modOrcamentos)
 	modPlataforma.RegistrarLimpeza(orcamentos.Tabela.Nome, modOrcamentos.LimparEmpresa)
