@@ -164,7 +164,7 @@ type respostaDoConsumo struct {
 
 // consultarObra lê os itens da partição com a SK entre de e ate (inclusive), na ordem da SK ou ao contrário, até
 // limite itens (0 = todos).
-func consultarObra[T any](ctx context.Context, m *Modulo, e tenant.EmpresaID, de, ate string, decrescente bool, limite int) ([]T, bool, error) {
+func consultarObra[T any](ctx context.Context, m *Modulo, e tenant.EmpresaID, de, ate string, decrescente bool, limite int32) ([]T, bool, error) {
 	in := &dynamodb.QueryInput{
 		TableName:              aws.String(m.tabela),
 		KeyConditionExpression: aws.String("PK = :pk AND SK BETWEEN :de AND :ate"),
@@ -175,7 +175,7 @@ func consultarObra[T any](ctx context.Context, m *Modulo, e tenant.EmpresaID, de
 		ConsistentRead:   aws.Bool(true),
 	}
 	if limite > 0 {
-		in.Limit = aws.Int32(int32(limite + 1))
+		in.Limit = aws.Int32(limite + 1)
 	}
 	var lidos []T
 	for {
@@ -184,7 +184,7 @@ func consultarObra[T any](ctx context.Context, m *Modulo, e tenant.EmpresaID, de
 			return nil, false, err
 		}
 		for _, item := range out.Items {
-			if limite > 0 && len(lidos) == limite {
+			if limite > 0 && len(lidos) == int(limite) {
 				return lidos, true, nil
 			}
 			var v T

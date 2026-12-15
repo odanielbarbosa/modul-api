@@ -285,7 +285,7 @@ func TestInventario(t *testing.T) {
 		if i > 0 {
 			a.movimento("entrada", `{"materialId":"`+id+`","localId":"`+deposito+`","quantidade":10}`)
 		}
-		contado := "10"
+		var contado string
 		switch {
 		case i == 0:
 			contado = "0"
