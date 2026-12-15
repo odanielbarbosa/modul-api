@@ -121,7 +121,7 @@ func rodar() error {
 	modContratos := contratos.Novo(contratos.Deps{
 		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Arquivos: arqs,
 		Licencas: licencaDoFinanceiro{modLicencas}, Usuarios: usuariosDosContratos{modPlataforma}, Financeiro: modFinanceiro,
-		Auditoria: modAuditoria,
+		Auditoria: modAuditoria, Empresas: empresasDosContratos{empresasDosOrcamentos{modPlataforma}},
 	}, contratos.Config{URLDoApp: cfg.URLDoApp, FonteDosIndices: cfg.FonteDosIndices, URLDosIndices: cfg.URLDosIndices})
 	modulos := []app.Modulo{modPlataforma, modLicencas, modFinanceiro}
 	modulos = append(modulos, modContratos)
@@ -602,6 +602,14 @@ func (a usuariosDosOrcamentos) AtivosComAcesso(ctx context.Context, empresa tena
 		return strings.Compare(strings.ToLower(x.Nome), strings.ToLower(y.Nome))
 	})
 	return pessoas, nil
+}
+
+// empresasDosContratos dá aos Contratos os mesmos dados da empresa, para o boletim de medição.
+type empresasDosContratos struct{ o empresasDosOrcamentos }
+
+func (a empresasDosContratos) Dados(ctx context.Context, empresa tenant.EmpresaID) (contratos.DadosDaEmpresa, bool, error) {
+	d, ok, err := a.o.Dados(ctx, empresa)
+	return contratos.DadosDaEmpresa(d), ok, err
 }
 
 // empresasDosOrcamentos dá aos Orçamentos os dados da empresa que vão na proposta.

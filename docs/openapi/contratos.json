@@ -46,6 +46,50 @@
             "format" : "uuid"
           }
         }, {
+          "description" : "true = só os ativos (VIGENTE ou A_VENCER).",
+          "in" : "query",
+          "name" : "ativos",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Só os abertos que terminam entre hoje e hoje + N dias (1 a 365).",
+          "in" : "query",
+          "name" : "venceEmDias",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1,
+            "maximum" : 365
+          }
+        }, {
+          "description" : "true = só os abertos com reajuste que já pode ser aplicado (reajusteDisponivelEm até hoje).",
+          "in" : "query",
+          "name" : "reajusteParaAplicar",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "true = só os que têm medição em rascunho.",
+          "in" : "query",
+          "name" : "medicoesEmRascunho",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "PARCELAS ou MEDICAO.",
+          "in" : "query",
+          "name" : "comoCobra",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "PARCELAS", "MEDICAO" ]
+          }
+        }, {
           "description" : "Página, começando em 0.",
           "in" : "query",
           "name" : "pagina",
@@ -126,6 +170,26 @@
             "description" : "OK"
           }
         },
+        "tags" : [ "contratos-contrato-controller" ]
+      }
+    },
+    "/contratos/visao-geral" : {
+      "get" : {
+        "description" : "Os números da tela Visão geral, calculados na leitura dos contratos da empresa.",
+        "operationId" : "visaoGeral",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosVisaoGeralResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Visão geral dos contratos",
         "tags" : [ "contratos-contrato-controller" ]
       }
     },
@@ -420,6 +484,310 @@
         "tags" : [ "contratos-contas-do-contrato-controller" ]
       }
     },
+    "/contratos/{contratoId}/medicoes" : {
+      "get" : {
+        "description" : "O resumo (valor do contrato, medido, saldo) e as medições em ordem de número, com a situação da conta de cada uma no Financeiro.",
+        "operationId" : "listarMedicoes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicoesDoContratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Medições do contrato",
+        "tags" : [ "contratos-medicao-controller" ]
+      },
+      "post" : {
+        "description" : "Contrato aberto, por medição e com valor (422 CONTRATOS.CONTRATO_POR_PARCELAS, CONTRATOS.SEM_VALOR). O medido aprovado mais esta não pode passar do valor atual do contrato: 422 CONTRATOS.MEDICAO_ACIMA_DO_CONTRATO. Fim do período antes do início: 422 CONTRATOS.PERIODO_INVALIDO.",
+        "operationId" : "criarMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratosMedicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Registra uma medição (rascunho)",
+        "tags" : [ "contratos-medicao-controller" ]
+      }
+    },
+    "/contratos/{contratoId}/medicoes/{medicaoId}" : {
+      "get" : {
+        "description" : "404 CONTRATOS.MEDICAO_NAO_ENCONTRADA.",
+        "operationId" : "buscarMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "medicaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicaoNoBoletimResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Medição com o acumulado (boletim)",
+        "tags" : [ "contratos-medicao-controller" ]
+      },
+      "put" : {
+        "description" : "Só o rascunho (422 CONTRATOS.MEDICAO_NAO_EDITAVEL); mesmas regras da criação.",
+        "operationId" : "editarMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "medicaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratosMedicaoCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Altera a medição em rascunho",
+        "tags" : [ "contratos-medicao-controller" ]
+      },
+      "delete" : {
+        "description" : "Só o rascunho (422 CONTRATOS.MEDICAO_NAO_EDITAVEL).",
+        "operationId" : "excluirMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "medicaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Exclui a medição em rascunho",
+        "tags" : [ "contratos-medicao-controller" ]
+      }
+    },
+    "/contratos/{contratoId}/medicoes/{medicaoId}/aprovar" : {
+      "post" : {
+        "description" : "Congela a medição e, com o Financeiro, lança UMA conta pendente do líquido (a receber do cliente, a pagar ao fornecedor), categoria \"Medições\", centro de custo e parte do contrato, vencimento = data + prazo, ligada ao contrato. Aprovar a aprovada devolve como está, sem outra conta. Confere de novo o limite (422 CONTRATOS.MEDICAO_ACIMA_DO_CONTRATO). Registra MEDICAO_APROVADA no histórico.",
+        "operationId" : "aprovarMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "medicaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratosAprovarMedicaoCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Aprova a medição",
+        "tags" : [ "contratos-medicao-controller" ]
+      }
+    },
+    "/contratos/{contratoId}/medicoes/{medicaoId}/cancelar" : {
+      "post" : {
+        "description" : "Cancela a conta no Financeiro se ainda está pendente e tira a medição do acumulado; conta paga → 422 CONTRATOS.MEDICAO_PAGA; rascunho → 422 CONTRATOS.MEDICAO_NAO_APROVADA (exclua). Registra MEDICAO_CANCELADA no histórico.",
+        "operationId" : "cancelarMedicao",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "medicaoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ContratosCancelarMedicaoCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosMedicaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cancela a medição aprovada",
+        "tags" : [ "contratos-medicao-controller" ]
+      }
+    },
     "/contratos/{contratoId}/reajuste" : {
       "get" : {
         "operationId" : "sugestao",
@@ -699,7 +1067,7 @@
           },
           "tipo" : {
             "type" : "string",
-            "enum" : [ "ADITIVO", "REAJUSTE", "RENOVACAO" ]
+            "enum" : [ "ADITIVO", "REAJUSTE", "RENOVACAO", "MEDICAO_APROVADA", "MEDICAO_CANCELADA" ]
           },
           "usuarioId" : {
             "type" : "string",
@@ -755,6 +1123,28 @@
           }
         },
         "required" : [ "percentual" ]
+      },
+      "ContratosAprovarMedicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "tipo" : {
+            "type" : "string",
+            "description" : "RECEITA ou DESPESA da conta. Ausente: CLIENTE = RECEITA, FORNECEDOR = DESPESA; PARCEIRO e OUTRO exigem informar (com o Financeiro)."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ContratosCancelarMedicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
       },
       "ContratosContasDoContratoResponse" : {
         "type" : "object",
@@ -878,8 +1268,18 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "comoCobra" : {
+            "type" : "string",
+            "enum" : [ "PARCELAS", "MEDICAO" ],
+            "description" : "Como o contrato cobra: PARCELAS (o valor por período, lançado de uma vez no Financeiro) ou MEDICAO (boletim de medição: cada medição aprovada vira uma conta)."
+          },
+          "retencaoPercentual" : {
+            "type" : "number",
+            "description" : "Retenção (caução) de cada medição, em % (0 a 30, 4 casas); nulo = sem retenção."
           }
-        }
+        },
+        "required" : [ "comoCobra" ]
       },
       "ContratosCriarContratoCommand" : {
         "type" : "object",
@@ -941,6 +1341,16 @@
           "valor" : {
             "type" : "number",
             "minimum" : 0
+          },
+          "comoCobra" : {
+            "type" : "string",
+            "description" : "PARCELAS ou MEDICAO; ausente = PARCELAS na criação e o atual na edição. MEDICAO exige valor (422 CONTRATOS.DADOS_INVALIDOS). Sair de MEDICAO com medição em rascunho ou aprovada → 422 CONTRATOS.CONTRATO_COM_MEDICOES."
+          },
+          "retencaoPercentual" : {
+            "type" : "number",
+            "minimum" : 0,
+            "maximum" : 30,
+            "description" : "Retenção (caução) das medições, em % (0 a 30, até 4 casas); só vale com MEDICAO. Ausente na edição = a atual."
           }
         },
         "required" : [ "dataInicio", "parte", "tipo", "titulo" ]
@@ -1009,9 +1419,48 @@
           "versao" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "comoCobra" : {
+            "type" : "string",
+            "description" : "PARCELAS ou MEDICAO; ausente = PARCELAS na criação e o atual na edição. MEDICAO exige valor (422 CONTRATOS.DADOS_INVALIDOS). Sair de MEDICAO com medição em rascunho ou aprovada → 422 CONTRATOS.CONTRATO_COM_MEDICOES."
+          },
+          "retencaoPercentual" : {
+            "type" : "number",
+            "minimum" : 0,
+            "maximum" : 30,
+            "description" : "Retenção (caução) das medições, em % (0 a 30, até 4 casas); só vale com MEDICAO. Ausente na edição = a atual."
           }
         },
         "required" : [ "dataInicio", "parte", "tipo", "titulo" ]
+      },
+      "ContratosEmpresaDoBoletimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "nome" : {
+            "type" : "string",
+            "description" : "Nome fantasia (ou a razão social)."
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "cnpj" : {
+            "type" : "string",
+            "description" : "Formatado; nulo = ainda não informado."
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "endereco" : {
+            "type" : "string",
+            "description" : "Numa linha; nulo = sem endereço."
+          },
+          "logoAtualizadoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Versão do logo (nulo = sem logo); a imagem vem de GET /minha-empresa/logo?v=<isto>."
+          }
+        },
+        "required" : [ "nome", "razaoSocial" ]
       },
       "ContratosEncerrarContratoCommand" : {
         "type" : "object",
@@ -1062,6 +1511,274 @@
             "description" : "RECEITA (a receber) ou DESPESA (a pagar). Ausente: CLIENTE = RECEITA, FORNECEDOR = DESPESA; PARCEIRO e OUTRO exigem informar."
           }
         }
+      },
+      "ContratosMedicaoCommand" : {
+        "type" : "object",
+        "properties" : {
+          "periodoInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodoFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "percentual" : {
+            "type" : "number",
+            "description" : "% executado no período (maior que 0, até 100, 4 casas). Informe este OU valor."
+          },
+          "valor" : {
+            "type" : "number",
+            "description" : "Valor bruto da medição. Informe este OU percentual."
+          },
+          "prazoDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0,
+            "maximum" : 365,
+            "description" : "Prazo de pagamento em dias; ausente = o último usado no contrato (padrão 30)."
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Só no PUT."
+          }
+        },
+        "required" : [ "periodoInicio", "periodoFim", "data" ]
+      },
+      "ContratosMedicaoNoBoletimResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Número da medição no contrato (1, 2, ...)."
+          },
+          "periodoInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodoFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "informadaPor" : {
+            "type" : "string",
+            "enum" : [ "PERCENTUAL", "VALOR" ],
+            "description" : "O que foi digitado; o outro foi calculado contra o valor do contrato."
+          },
+          "percentual" : {
+            "type" : "number",
+            "description" : "% executado no período (4 casas) sobre o valor do contrato."
+          },
+          "valorBruto" : {
+            "type" : "number"
+          },
+          "retencaoPercentual" : {
+            "type" : "number",
+            "description" : "Retenção do contrato quando a medição foi gravada."
+          },
+          "retencao" : {
+            "type" : "number"
+          },
+          "valorLiquido" : {
+            "type" : "number",
+            "description" : "Bruto − retenção: o valor da conta no Financeiro."
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "APROVADA", "CANCELADA" ]
+          },
+          "prazoDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Dias entre a data da medição e o vencimento da conta."
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vencimento da conta (data + prazo), fixado na aprovação; nulo no rascunho."
+          },
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Conta no Financeiro; nulo = rascunho ou aprovada sem o Financeiro."
+          },
+          "situacaoDaConta" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "PAGO", "CANCELADO" ],
+            "description" : "Situação da conta no Financeiro agora; nulo = sem conta ou sem o Financeiro."
+          },
+          "aprovadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "aprovadaPor" : {
+            "type" : "string",
+            "description" : "Nome de quem aprovou."
+          },
+          "canceladaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "medidoAntes" : {
+            "type" : "number",
+            "description" : "Soma do bruto das aprovadas com número menor."
+          },
+          "medidoAcumulado" : {
+            "type" : "number",
+            "description" : "medidoAntes + esta (se não está cancelada)."
+          },
+          "valorDoContrato" : {
+            "type" : "number",
+            "description" : "Valor atual do contrato."
+          },
+          "empresa" : {
+            "$ref" : "#/components/schemas/ContratosEmpresaDoBoletimResponse"
+          }
+        },
+        "required" : [ "id", "numero", "periodoInicio", "periodoFim", "data", "informadaPor", "percentual", "valorBruto", "retencaoPercentual", "retencao", "valorLiquido", "situacao", "prazoDias", "criadoEm", "versao", "medidoAntes", "medidoAcumulado", "valorDoContrato", "empresa" ]
+      },
+      "ContratosMedicaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Número da medição no contrato (1, 2, ...)."
+          },
+          "periodoInicio" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "periodoFim" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "informadaPor" : {
+            "type" : "string",
+            "enum" : [ "PERCENTUAL", "VALOR" ],
+            "description" : "O que foi digitado; o outro foi calculado contra o valor do contrato."
+          },
+          "percentual" : {
+            "type" : "number",
+            "description" : "% executado no período (4 casas) sobre o valor do contrato."
+          },
+          "valorBruto" : {
+            "type" : "number"
+          },
+          "retencaoPercentual" : {
+            "type" : "number",
+            "description" : "Retenção do contrato quando a medição foi gravada."
+          },
+          "retencao" : {
+            "type" : "number"
+          },
+          "valorLiquido" : {
+            "type" : "number",
+            "description" : "Bruto − retenção: o valor da conta no Financeiro."
+          },
+          "situacao" : {
+            "type" : "string",
+            "enum" : [ "RASCUNHO", "APROVADA", "CANCELADA" ]
+          },
+          "prazoDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Dias entre a data da medição e o vencimento da conta."
+          },
+          "vencimento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vencimento da conta (data + prazo), fixado na aprovação; nulo no rascunho."
+          },
+          "contaId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Conta no Financeiro; nulo = rascunho ou aprovada sem o Financeiro."
+          },
+          "situacaoDaConta" : {
+            "type" : "string",
+            "enum" : [ "PENDENTE", "PAGO", "CANCELADO" ],
+            "description" : "Situação da conta no Financeiro agora; nulo = sem conta ou sem o Financeiro."
+          },
+          "aprovadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "aprovadaPor" : {
+            "type" : "string",
+            "description" : "Nome de quem aprovou."
+          },
+          "canceladaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "criadoEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id", "numero", "periodoInicio", "periodoFim", "data", "informadaPor", "percentual", "valorBruto", "retencaoPercentual", "retencao", "valorLiquido", "situacao", "prazoDias", "criadoEm", "versao" ]
+      },
+      "ContratosMedicoesDoContratoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "resumo" : {
+            "$ref" : "#/components/schemas/ContratosResumoDasMedicoesResponse"
+          },
+          "itens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratosMedicaoResponse"
+            },
+            "description" : "Em ordem de número."
+          }
+        },
+        "required" : [ "resumo", "itens" ]
       },
       "ContratosParteCommand" : {
         "type" : "object",
@@ -1143,6 +1860,39 @@
         },
         "required" : [ "novaDataFim" ]
       },
+      "ContratosResumoDasMedicoesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "valorDoContrato" : {
+            "type" : "number",
+            "description" : "Valor atual do contrato (depois de reajustes e aditivos)."
+          },
+          "medidoAcumulado" : {
+            "type" : "number",
+            "description" : "Soma do bruto das medições aprovadas."
+          },
+          "percentualMedido" : {
+            "type" : "number",
+            "description" : "medidoAcumulado em % do valor do contrato (4 casas)."
+          },
+          "saldoAMedir" : {
+            "type" : "number"
+          },
+          "retencaoPercentual" : {
+            "type" : "number"
+          },
+          "prazoDaMedicaoDias" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Último prazo de pagamento usado (padrão 30): o valor inicial do campo na próxima medição."
+          },
+          "rascunhos" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "valorDoContrato", "medidoAcumulado", "percentualMedido", "saldoAMedir", "retencaoPercentual", "prazoDaMedicaoDias", "rascunhos" ]
+      },
       "ContratosSugestaoDeReajusteResponse" : {
         "type" : "object",
         "properties" : {
@@ -1172,6 +1922,61 @@
             "type" : "number"
           }
         }
+      },
+      "ContratosVencemEmResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dias" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "dias", "quantidade" ]
+      },
+      "ContratosVisaoGeralResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ativos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Contratos em vigor hoje (VIGENTE ou A_VENCER)."
+          },
+          "mensalAReceber" : {
+            "type" : "number",
+            "description" : "Soma dos ativos com cliente que cobram em parcelas, com o valor levado ao mês (trimestral ÷ 3, semestral ÷ 6, anual ÷ 12; o valor único e os por medição ficam fora)."
+          },
+          "mensalAPagar" : {
+            "type" : "number",
+            "description" : "O mesmo, dos ativos com fornecedor."
+          },
+          "vencem" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ContratosVencemEmResponse"
+            },
+            "description" : "Abertos que terminam entre hoje e hoje + 30, 60 e 90 dias (acumulados)."
+          },
+          "reajustesParaAplicar" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Abertos com reajusteDisponivelEm até hoje."
+          },
+          "medicoesEmRascunho" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Medições em rascunho de todos os contratos."
+          },
+          "contratosComRascunho" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Em quantos contratos há medição em rascunho."
+          }
+        },
+        "required" : [ "ativos", "mensalAReceber", "mensalAPagar", "vencem", "reajustesParaAplicar", "medicoesEmRascunho", "contratosComRascunho" ]
       },
       "PaginaContratosContratoResponse" : {
         "type" : "object",

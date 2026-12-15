@@ -76,7 +76,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `plataforma` | usuário: acessos (os da empresa de origem), `outrasEmpresas` (conjunto) e `ultimaEmpresaId`; empresa: dados, módulos, `titularId` (vazio = titular) e, na titular, `secundarias` (conjunto) | usuários (GSI1), vínculos da pessoa com outra empresa da conta (`MEMBRO#<usuário>`: acessos e situação ali, cópia do nome/login/e-mail, no GSI1 da lista de usuários), vagas da conta (na titular), sessões (globais, com TTL) | — |
 | `financeiro` | categorias e centros de custo da empresa (se ficarem pequenos); parcelas; as etiquetas da conta; os filtros salvos de cada pessoa (`FILTROS#<usuário>`, até 20) | contas, fornecedores e clientes, centros de custo, comprovantes (metadados), caixa e bancos, transferências, linhas do extrato (`EXTRATO#<banco>#<id>`), regras do extrato por palavra (`REGRAEXTRATO#<id>`, até 200; o casamento com as linhas é feito na leitura) | por mês, por centro de custo, por categoria, por caixa ou banco (saldo), somando o valor líquido (valor − desconto + acréscimo); as etiquetas já usadas pela empresa (`ETIQUETAS`, conjunto com `ADD`, só para sugerir) |
 | `estoque` | itens da requisição da obra e da entrada com nota; custo médio e último custo no material; a obra do local (cópia do id e do nome do centro de custo); as contagens do inventário | materiais, locais (com a marca do nome), movimentos (a saída com a obra: cópia do nome e o valor congelado), marcas de uso, entradas com nota (`ENTRADA#`, com os ids das contas a pagar geradas no Financeiro pela porta), requisições da obra (`REQUISICAO#`, número em `SEQ#REQUISICAO`), saídas de cada obra (`SAIDA_DA_OBRA#<centro>#<data>#<movimento>`), inventários (`INVENTARIO#<data>#<criadoEm>#<id>`) | saldo por material e local (`SALDO#<material>#<local>`, na transação do movimento); o total do material soma os locais na leitura; o custo médio muda na transação da entrada; o consumo de cada obra por material (`CONSUMO#<centro>#<material>`, na transação da saída e do cancelamento) |
-| `contratos` | a parte do contrato; os avisos já enviados | contratos, alterações (histórico), anexos (metadados) | quantidade de anexos por contrato; contratos da rotina (GSI esparso) |
+| `contratos` | a parte do contrato; os avisos já enviados; "como cobra" e a retenção | contratos, alterações (histórico, com a medição aprovada e cancelada), anexos (metadados), medições (`MEDICAO#<contrato>#<id>`) | quantidade de anexos por contrato; contratos da rotina (GSI esparso); resumo das medições por contrato (`MEDICOES#<contrato>`: último número, rascunhos, aprovado e o prazo lembrado) |
 | `orcamentos` | itens do orçamento e o histórico das etapas (até 100 linhas); o próximo contato e a nota; a obra (`centroDeCustoId`) e o contrato ligados; o modelo (textos padrão) num item | orçamentos (`ORCAMENTO#<id>`), o número sequencial (`SEQ#ORCAMENTO`), a marca de retorno do orçamento aberto com próximo contato (`RETORNO#<data>#<id>`, na transação do orçamento) | — (o funil e os ganhos e perdas somam na leitura da partição; o contador "para retornar" conta as marcas até hoje) |
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
 | `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia; revogada pelo operador = `revogadaEm`, fica no histórico e para de contar) | — (o limite de empresas soma as extras vigentes na leitura) |
@@ -154,6 +154,25 @@ grava um AJUSTE por material com diferença, em transações de até 20 materiai
 registro `INVENTARIO#` (com as contagens dentro do item, até 1000) na última; o id do inventário e dos ajustes é
 derivado da `Idempotency-Key`, então um pedido que roda de novo depois de falhar no meio não repete o que já gravou.
 A lista dos inventários é a `Query` do prefixo ao contrário (as 20 mais recentes), sem trazer as contagens.
+
+**Medições do contrato (contratos, `medicoes.go`).** O contrato que cobra por medição (`comoCobra` = `MEDICAO`;
+vazio no item = `PARCELAS`) registra o que foi executado em cada período, em % do valor atual ou em reais (o outro sai
+pela conta do meio para cima), com a retenção (caução, 0 a 30%) do contrato. Cada medição é um item
+`MEDICAO#<contrato>#<id>` (poucas dezenas por contrato: a lista ordena pelo número na leitura) e o contrato tem um
+item de resumo `MEDICOES#<contrato>` (último número, quantas em rascunho, o bruto aprovado em centavos e o último
+prazo de pagamento), somado com `ADD` na mesma transação de cada criação, exclusão, aprovação e cancelamento — fora do
+item do contrato para não brigar com a versão dele. O aprovado mais a medição não passa do valor atual
+(`MEDICAO_ACIMA_DO_CONTRATO`); as aprovações do mesmo contrato passam uma de cada vez (trava) e o resumo só soma se o
+aprovado ainda é o lido. Aprovada, vira UMA conta no Financeiro pela porta `ContasDasMedicoes` (o id da conta é o
+UUID v5 da medição: repetir não duplica), listada nas contas do contrato como as parcelas. Cancelar cancela a conta
+pendente (paga → `MEDICAO_PAGA`).
+
+**Visão geral dos contratos (contratos, `visao_geral.go`).** Calculada na leitura, sem item de resumo novo: os
+contratos da partição (a mesma consulta da lista, centenas por empresa) e os resumos `MEDICOES#` (um por contrato
+que mede). O mensal leva cada valor ao mês pela periodicidade (trimestral ÷ 3, semestral ÷ 6, anual ÷ 12; o único e
+os por medição ficam fora), somado em doze avos e arredondado uma vez. Os mesmos critérios viram filtros da lista
+(`ativos`, `venceEmDias`, `reajusteParaAplicar`, `medicoesEmRascunho`, `comoCobra`). Se a partição crescer demais, o
+próximo passo é um resumo por empresa gravado na transação do contrato.
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e
