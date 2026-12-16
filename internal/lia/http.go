@@ -151,6 +151,14 @@ func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos ma
 	if err != nil {
 		return Proposta{}, err
 	}
+	if m.categorias != nil && repertorio.usaCategorias() {
+		// Sem o cadastro, a Lia ainda lança (deduz a categoria pelo assunto): não derruba o pedido.
+		lista, err := m.categorias.CategoriasAtivas(ctx, e)
+		if err != nil {
+			slog.WarnContext(ctx, "lia: categorias da empresa não lidas", "erro", err.Error())
+		}
+		repertorio.Categorias = lista[:min(len(lista), maximoDeCategorias)]
+	}
 	ctx = context.WithoutCancel(ctx)
 	hoje := m.hoje()
 	if err := m.reservarCota(ctx, e, hoje, repertorio.Licenciado); err != nil {

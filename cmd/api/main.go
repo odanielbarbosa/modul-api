@@ -164,7 +164,7 @@ func rodar() error {
 	}
 	modLia := lia.Novo(lia.Deps{
 		Dynamo: cliente, Relogio: r, Licencas: licencasDaLia{modLicencas}, Empresas: empresasDaLia{modPlataforma},
-		Interpretador: interpretador,
+		Interpretador: interpretador, Categorias: categoriasDaLia{modFinanceiro},
 	}, lia.Config{
 		PedidosPorDia: cc.PedidosPorDia, PedidosDeAjudaPorDia: cc.PedidosDeAjudaPorDia, TamanhoMaximoDoTexto: 1000,
 		FranquiaPadraoPorMes: cc.FranquiaPadraoPorMes, PedidosGlobaisPorDia: cc.PedidosGlobaisPorDia,
@@ -418,6 +418,21 @@ type empresasDaLia struct{ p *plataforma.Modulo }
 
 func (a empresasDaLia) RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error) {
 	return a.p.RazaoSocial(ctx, empresa)
+}
+
+// categoriasDaLia dá à Lia as categorias ativas do Financeiro.
+type categoriasDaLia struct{ f *financeiro.Modulo }
+
+func (a categoriasDaLia) CategoriasAtivas(ctx context.Context, empresa tenant.EmpresaID) ([]lia.Categoria, error) {
+	ativas, err := a.f.CategoriasAtivas(ctx, empresa)
+	if err != nil {
+		return nil, err
+	}
+	lista := make([]lia.Categoria, len(ativas))
+	for i, c := range ativas {
+		lista[i] = lia.Categoria{Nome: c.Nome, Tipo: c.Tipo}
+	}
+	return lista, nil
 }
 
 // pagadorDaPlataforma dá à cobrança a razão social, o CNPJ, o telefone e o endereço da empresa e o e-mail de quem

@@ -104,7 +104,7 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_TEMPO_DA_REQUISICAO_SEGUNDOS` | 20 | prazo de cada requisição |
 | `MODUL_COMERCIAL_EMPRESA_ID` | — | id (UUID) da empresa cujos leads o operador acompanha em `/operacao/comercial` (a do dono); vazio = 404 `COMERCIAL.EMPRESA_NAO_CONFIGURADA` |
 | `MODUL_COMERCIAL_FONTE` / `MODUL_COMERCIAL_FONTE_URL` / `MODUL_COMERCIAL_COTA_DIARIA` | minha-receita / https://minhareceita.org / 300 | base pública do CNPJ do Comercial e a cota diária de buscas |
-| `MODUL_LIA_PROVEDOR` | gemini | provedor da Lia: `gemini` ou `deepseek` (a chave do escolhido liga o assistente) |
+| `MODUL_LIA_PROVEDOR` | — | provedor da Lia: `gemini` ou `deepseek`, sem padrão; vazio = Lia desligada (a chave do escolhido liga o assistente) |
 | `GEMINI_API_KEY` / `DEEPSEEK_API_KEY` | — | chaves dos provedores (só no `.env` da VPS; vazia = Lia desligada) |
 | `MODUL_LIA_MODELO` / `MODUL_LIA_MODELO_RESERVA` | gemini-flash-latest / gemini-flash-lite-latest | modelo do Gemini e o reserva (definida e vazia = sem reserva) |
 | `MODUL_LIA_GEMINI_URL` | https://generativelanguage.googleapis.com/v1beta | base da API do Gemini |

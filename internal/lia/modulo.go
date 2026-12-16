@@ -48,6 +48,11 @@ type Empresas interface {
 	RazaoSocial(ctx context.Context, empresa tenant.EmpresaID) (string, bool, error)
 }
 
+// Categorias dá as categorias ativas do Financeiro da empresa (o main entrega o módulo financeiro).
+type Categorias interface {
+	CategoriasAtivas(ctx context.Context, empresa tenant.EmpresaID) ([]Categoria, error)
+}
+
 // Deps do módulo.
 type Deps struct {
 	Dynamo        *dynamo.Cliente
@@ -55,6 +60,8 @@ type Deps struct {
 	Licencas      Licencas
 	Empresas      Empresas
 	Interpretador Interpretador
+	// Categorias é opcional: sem ele, a Lia deduz a categoria pelo assunto.
+	Categorias Categorias
 }
 
 // Config do módulo (modul.cognitivo do Java).
@@ -97,6 +104,7 @@ type Modulo struct {
 	licencas      Licencas
 	empresas      Empresas
 	interpretador Interpretador
+	categorias    Categorias
 	cfg           Config
 }
 
@@ -110,7 +118,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 		cfg.Precos = padrao.Precos
 	}
 	return &Modulo{c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, licencas: d.Licencas,
-		empresas: d.Empresas, interpretador: d.Interpretador, cfg: cfg}
+		empresas: d.Empresas, interpretador: d.Interpretador, categorias: d.Categorias, cfg: cfg}
 }
 
 // Tabelas do módulo.

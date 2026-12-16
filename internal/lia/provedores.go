@@ -71,7 +71,7 @@ const esperaAntesDeRepetir = time.Second
 
 // ConfigDoProvedor escolhe e configura o provedor do modelo, como o modul.cognitivo do Java.
 type ConfigDoProvedor struct {
-	// Provedor: gemini (padrão) ou deepseek (MODUL_LIA_PROVEDOR).
+	// Provedor: gemini ou deepseek (MODUL_LIA_PROVEDOR), sem padrão; vazio = assistente desligado.
 	Provedor string
 	Gemini   ConfigGemini
 	DeepSeek ConfigDeepSeek
@@ -103,10 +103,12 @@ type ConfigDeepSeek struct {
 	Tempo time.Duration
 }
 
-// NovoInterpretador monta o provedor escolhido; provedor desconhecido é erro de configuração (a API não sobe).
+// NovoInterpretador monta o provedor escolhido; nenhum = nil (desligado); desconhecido é erro de configuração (a API não sobe).
 func NovoInterpretador(c ConfigDoProvedor) (Interpretador, error) {
 	switch strings.ToLower(strings.TrimSpace(c.Provedor)) {
-	case "", "gemini":
+	case "":
+		return nil, nil
+	case "gemini":
 		return NovoGemini(c.Gemini), nil
 	case "deepseek":
 		return NovoDeepSeek(c.DeepSeek), nil

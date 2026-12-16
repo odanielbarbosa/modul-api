@@ -105,6 +105,21 @@ func (m *Modulo) categorias(ctx context.Context, e tenant.EmpresaID) ([]Categori
 	return lista, nil
 }
 
+// CategoriasAtivas da empresa, por nome (a Lia escolhe entre elas).
+func (m *Modulo) CategoriasAtivas(ctx context.Context, e tenant.EmpresaID) ([]Categoria, error) {
+	lista, err := m.categorias(ctx, e)
+	if err != nil {
+		return nil, err
+	}
+	ativas := make([]Categoria, 0, len(lista))
+	for _, c := range lista {
+		if c.Ativa {
+			ativas = append(ativas, c)
+		}
+	}
+	return ativas, nil
+}
+
 // gravarNovaCategoria grava a categoria e o nome único juntos; nome já usado (corrida) → falso.
 func (m *Modulo) gravarNovaCategoria(ctx context.Context, e tenant.EmpresaID, c Categoria) (bool, error) {
 	item, err := m.item(e, skCategoria(c.ID), c, nil)
