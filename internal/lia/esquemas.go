@@ -62,7 +62,8 @@ var esquemaRegistrarConta = json.RawMessage(`{"type":"object","properties":{` +
 	`"dataVencimento":{"type":"string","format":"date","description":"Vencimento; na recorrente e na parcelada, o da primeira."},` +
 	`"repeticao":{"type":"string","description":"NAO (uma vez só), RECORRENTE (repete sem fim marcado) ou PARCELADO ` +
 	`(número certo de parcelas).","enum":["NAO","RECORRENTE","PARCELADO"]},` +
-	`"periodicidade":{"type":"string","description":"Só na recorrente: MENSAL ou ANUAL."},` +
+	`"periodicidade":{"type":"string","description":"Só na recorrente: MENSAL, ANUAL ou, em qualquer outro intervalo, o que a pessoa disse (ex.: SEMANAL)."},` +
+	`"diaDoMes":{"type":"integer","description":"Só se a pessoa disse o dia em que repete (\"todo dia 10\" → 10).","minimum":1,"maximum":31},` +
 	`"repeteAte":{"type":"string","format":"date","description":"Só na recorrente: último dia, se a pessoa disse até quando."},` +
 	`"parcelas":{"type":"integer","description":"Só na parcelada: quantas.","minimum":2,"maximum":120},` +
 	`"valorEhDaParcela":{"type":"boolean","description":"Só na parcelada: true = valor é o de cada parcela; false = é o total."},` +
