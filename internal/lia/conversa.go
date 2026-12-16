@@ -31,6 +31,9 @@ Continuação da conversa: a mensagem do usuário traz um "Contexto" (o que já 
 - false: é outro pedido, uma dúvida ou conversa. Registro NOVO é false mesmo parecido com o anterior: quando diz de ` +
 		`novo o que é e quanto é ("despesa de mercado 100", "recebi 300 de venda"), ou "mais uma", "outra", "também". ` +
 		`O "valoresJson" leva o registro novo inteiro; em "outra igual de 50", repita os do anterior com o que mudou.
+Tipo "DESFAZER": a pessoa desiste da acaoAnterior inteira e não pede nada no lugar ("cancela essa", "apaga isso", ` +
+		`"desfaz", "esquece", "deixa pra lá", "não quero mais"). Tirar só um pedaço ("tira a obra", "cancela a recorrência") ` +
+		`é "ACAO" com "continua": true.
 Com a GRAVADA, "continua": true SUBSTITUI o registro: na dúvida, false. Se o pedido de agora só faz sentido junto com a ` +
 		`acaoAnterior, ele não é "FORA_DO_ESCOPO".
 `

@@ -159,13 +159,17 @@
           "mensagem" : {
             "type" : "string"
           },
+          "resto" : {
+            "type" : "string",
+            "description" : "As outras ações do mesmo pedido (\"75 da padaria e 120 do mercado\" → a do mercado), como um pedido completo para mandar em seguida. Só vem numa ACAO e quando há."
+          },
           "tela" : {
             "$ref" : "#/components/schemas/LiaTelaResponse",
             "description" : "Tela onde fazer o que foi explicado (link do chat); nula quando não há."
           },
           "tipo" : {
             "type" : "string",
-            "description" : "ACAO (proposta de ação: abre o formulário), AJUDA (explicação de uso), ACAO_DA_LICENCA (pedido de ação sem o modo ação: a mensagem diz como conseguir e a tela onde fazer à mão) ou FORA_DO_ESCOPO. Texto, não enum: pode ganhar valores; trate o desconhecido como AJUDA.",
+            "description" : "ACAO (proposta de ação: abre o formulário), AJUDA (explicação de uso), ACAO_DA_LICENCA (pedido de ação sem o modo ação: a mensagem diz como conseguir e a tela onde fazer à mão), DESFAZER (a pessoa desistiu da acaoAnterior do contexto: desfazer o que foi gravado ou largar o incompleto; só com acaoAnterior) ou FORA_DO_ESCOPO. Texto, não enum: pode ganhar valores; trate o desconhecido como AJUDA.",
             "example" : "AJUDA"
           },
           "valores" : {

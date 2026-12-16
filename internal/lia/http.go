@@ -44,11 +44,12 @@ type propostaResposta struct {
 	Tela              *telaResposta `json:"tela"`
 	LicencaNecessaria bool          `json:"licencaNecessaria"`
 	Continua          bool          `json:"continua,omitempty"`
+	Resto             string        `json:"resto,omitempty"`
 }
 
 func respostaDe(p Proposta) propostaResposta {
 	r := propostaResposta{Valores: p.Valores, Faltando: p.Faltando, Mensagem: p.Mensagem, Tipo: p.Tipo,
-		LicencaNecessaria: p.LicencaNecessaria, Continua: p.Continua}
+		LicencaNecessaria: p.LicencaNecessaria, Continua: p.Continua, Resto: p.Resto}
 	if p.Acao != nil {
 		a := acaoDe(*p.Acao)
 		r.Acao = &a

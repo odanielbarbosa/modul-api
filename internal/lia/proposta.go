@@ -13,6 +13,8 @@ const (
 	TipoAjuda         = "AJUDA"
 	TipoAcaoDaLicenca = "ACAO_DA_LICENCA"
 	TipoForaDoEscopo  = "FORA_DO_ESCOPO"
+	// TipoDesfazer: "cancela essa", "esquece": desfaz (GRAVADA) ou larga (INCOMPLETA) a ação anterior; quem faz é o front.
+	TipoDesfazer = "DESFAZER"
 )
 
 const (
@@ -20,7 +22,10 @@ const (
 	tamanhoMaximoDaAjuda    = 1200
 	foraDoEscopoMensagem    = "Só consigo ajudar com o uso do ModuLIA: as telas, as configurações " +
 		"e como fazer as tarefas do sistema. Pergunte, por exemplo, como convidar uma pessoa para a empresa."
-	semResposta = "Não entendi o pedido. Pergunte como fazer algo no ModuLIA, por exemplo: " +
+	desfazerMensagem = "Para cancelar o que acabei de gravar, toque em \"Desfazer\" no comprovante."
+	// O resto volta como pedido: o mesmo limite do texto.
+	tamanhoMaximoDoResto = 1000
+	semResposta          = "Não entendi o pedido. Pergunte como fazer algo no ModuLIA, por exemplo: " +
 		"como convidar uma pessoa para a empresa?"
 )
 
@@ -68,6 +73,8 @@ type RespostaDoModelo struct {
 	TokensSaida   int64
 	// Continua: o pedido completa ou corrige a ação anterior do Contexto (os valores são só os que mudam).
 	Continua bool
+	// Resto: as outras ações do mesmo pedido, como texto.
+	Resto string
 }
 
 // Proposta é a resposta ao front (nunca gravada: quem grava é o formulário do módulo, depois da confirmação).
@@ -81,6 +88,8 @@ type Proposta struct {
 	LicencaNecessaria bool
 	// Continua: completa ou corrige a ação anterior do chat; os Valores já são os dela juntos com os novos.
 	Continua bool
+	// Resto é o que o pedido ainda traz ("75 da padaria e 120 do mercado" → a do mercado): o front pede em seguida.
+	Resto string
 }
 
 // propostaDe limpa a resposta do modelo contra o repertório: ação fora das permitidas vira nenhuma; valores só dos
@@ -92,6 +101,11 @@ func propostaDe(resposta RespostaDoModelo, r Repertorio) Proposta {
 	switch tipo {
 	case TipoForaDoEscopo:
 		return Proposta{Tipo: TipoForaDoEscopo, Valores: Valores{}, Faltando: []string{}, Mensagem: foraDoEscopoMensagem}
+	case TipoDesfazer:
+		if r.Contexto.Anterior == nil {
+			return ajuda("", nil)
+		}
+		return Proposta{Tipo: TipoDesfazer, Valores: Valores{}, Faltando: []string{}, Mensagem: desfazerMensagem}
 	case TipoAjuda:
 		return ajuda(resposta.Mensagem, tela)
 	case TipoAcaoDaLicenca:
@@ -108,6 +122,7 @@ func propostaDe(resposta RespostaDoModelo, r Repertorio) Proposta {
 			}
 			p := comAcao(a, resposta)
 			p.Continua = continua
+			p.Resto = cortar(resposta.Resto, tamanhoMaximoDoResto)
 			return p
 		}
 	}
