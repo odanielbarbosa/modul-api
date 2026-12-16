@@ -237,3 +237,42 @@ func TestRegrasDoPacote(t *testing.T) {
 }
 
 func erroDe(_ pacote, err error) error { return err }
+
+// "despesa recorrente do financiamento do carro, 1.500": os campos novos do lançamento passam para o front.
+func TestLancamentoLevaARecorrenciaEOsOutrosCampos(t *testing.T) {
+	var acao Acao
+	for _, a := range acoes {
+		if a.Codigo == acaoRegistrarConta {
+			acao = a
+		}
+	}
+	valores, err := campos([]byte(`{"tipo":"DESPESA","valor":1500,"descricao":"Financiamento do carro","categoria":"Financiamentos",` +
+		`"dataVencimento":"2026-12-16","repeticao":"RECORRENTE","periodicidade":"MENSAL","centroDeCusto":"Escritório",` +
+		`"formaDePagamento":"PIX","etiquetas":["carro"],"recorrenteId":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := propostaDe(RespostaDoModelo{Tipo: TipoAcao, Acao: acao.Codigo, Valores: valores}, Repertorio{ModoAcao: true, Acoes: []Acao{acao}})
+	j, _ := p.Valores.MarshalJSON()
+	for _, parte := range []string{`"repeticao":"RECORRENTE"`, `"periodicidade":"MENSAL"`, `"centroDeCusto":"Escritório"`,
+		`"formaDePagamento":"PIX"`, `"etiquetas":["carro"]`} {
+		if !strings.Contains(string(j), parte) {
+			t.Errorf("faltou %s em %s", parte, j)
+		}
+	}
+	if strings.Contains(string(j), "recorrenteId") || len(p.Faltando) != 0 {
+		t.Errorf("valores %s, faltando %v", j, p.Faltando)
+	}
+}
+
+func TestInstrucaoLevaAsCategoriasDaEmpresaSoComAAcaoDeLancar(t *testing.T) {
+	lista := []Categoria{{Nome: "Água e luz", Tipo: "DESPESA"}, {Nome: "Outros"}}
+	r := Repertorio{ModoAcao: true, Acoes: []Acao{{Codigo: acaoRegistrarConta, Esquema: esquemaRegistrarConta}}, Categorias: lista}
+	if !r.usaCategorias() || (Repertorio{}).usaCategorias() {
+		t.Fatal("usaCategorias")
+	}
+	instr := instrucao(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC), r)
+	if !strings.HasSuffix(instr, `[{"nome":"Água e luz","tipo":"DESPESA"},{"nome":"Outros"}]`+"\n") {
+		t.Fatalf("fim: %q", instr[len(instr)-300:])
+	}
+}

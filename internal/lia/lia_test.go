@@ -67,6 +67,12 @@ func (f empresasFalsas) RazaoSocial(_ context.Context, e tenant.EmpresaID) (stri
 	return r, ok, nil
 }
 
+type categoriasFalsas struct{}
+
+func (categoriasFalsas) CategoriasAtivas(context.Context, tenant.EmpresaID) ([]Categoria, error) {
+	return []Categoria{{Nome: "Financiamentos", Tipo: "DESPESA"}}, nil
+}
+
 // modeloFalso responde o que o teste mandar e guarda o repertório que recebeu.
 type modeloFalso struct {
 	mu       sync.Mutex
@@ -124,7 +130,7 @@ func montar(t *testing.T) *ambiente {
 	}
 	cfg := ConfigPadrao()
 	cfg.PedidosPorDia, cfg.PedidosDeAjudaPorDia, cfg.FranquiaPadraoPorMes = 3, 2, 2
-	a.m = Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Empresas: a.empresas, Interpretador: a.modelo}, cfg)
+	a.m = Novo(Deps{Dynamo: c, Relogio: r, Licencas: a.licencas, Empresas: a.empresas, Interpretador: a.modelo, Categorias: categoriasFalsas{}}, cfg)
 	a.h = app.Handler(d, app.Opcoes{Conferencia: conferenciaVigente{}}, a.m)
 	return a
 }
@@ -341,6 +347,9 @@ func TestComLicencaEAcessoAAcaoFunciona(t *testing.T) {
 	}
 	if !a.modelo.repertorio().ModoAcao {
 		t.Fatal("devia ser o modo ação")
+	}
+	if c := a.modelo.repertorio().Categorias; len(c) != 1 || c[0].Nome != "Financiamentos" {
+		t.Fatalf("categorias da empresa: %+v", c)
 	}
 }
 

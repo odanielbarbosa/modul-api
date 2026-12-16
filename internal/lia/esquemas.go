@@ -52,16 +52,25 @@ var esquemaCriarMaterial = json.RawMessage(`{"type":"object","properties":{` +
 	`"observacao":{"type":"string","maxLength":500,"minLength":0}},` +
 	`"required":["nome","unidade"]}`)
 
+// esquemaRegistrarConta reúne os campos das três gravações do "Novo lançamento" (conta avulsa, recorrente e parcelada).
+// Centro de custo e fornecedor ou cliente vão pelo NOME: quem acha no cadastro é o front, como no movimento de estoque.
 var esquemaRegistrarConta = json.RawMessage(`{"type":"object","properties":{` +
-	`"tipo":{"type":"string","minLength":1},` +
+	`"tipo":{"type":"string","enum":["DESPESA","RECEITA"]},` +
 	`"valor":{"type":"number","minimum":0},` +
 	`"descricao":{"type":"string","minLength":1},` +
-	`"categoria":{"type":"string","minLength":1},` +
-	`"dataVencimento":{"type":"string","format":"date"},` +
-	`"recorrenteId":{"type":"string","format":"uuid"},` +
-	`"centroDeCustoId":{"type":"string","format":"uuid","description":"Centro de custo da conta (opcional; ausente = geral da empresa; ` +
-	`ao efetivar a ocorrência de um recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 ` +
-	`FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."},` +
-	`"fornecedorOuClienteId":{"type":"string","format":"uuid","description":"Fornecedor ou cliente (opcional; ao efetivar um ` +
-	`recorrente, ausente = o da regra). De outra empresa ou inexistente → 404 FINANCEIRO.FORNECEDOR_OU_CLIENTE_NAO_ENCONTRADO."}},` +
+	`"categoria":{"type":"string","minLength":1,"maxLength":100},` +
+	`"dataVencimento":{"type":"string","format":"date","description":"Vencimento; na recorrente e na parcelada, o da primeira."},` +
+	`"repeticao":{"type":"string","description":"NAO (uma vez só), RECORRENTE (repete sem fim marcado) ou PARCELADO ` +
+	`(número certo de parcelas).","enum":["NAO","RECORRENTE","PARCELADO"]},` +
+	`"periodicidade":{"type":"string","description":"Só na recorrente: MENSAL ou ANUAL."},` +
+	`"repeteAte":{"type":"string","format":"date","description":"Só na recorrente: último dia, se a pessoa disse até quando."},` +
+	`"parcelas":{"type":"integer","description":"Só na parcelada: quantas.","minimum":2,"maximum":120},` +
+	`"valorEhDaParcela":{"type":"boolean","description":"Só na parcelada: true = valor é o de cada parcela; false = é o total."},` +
+	`"centroDeCusto":{"type":"string","description":"Nome da obra, do veículo ou do centro de custo, como a pessoa disse."},` +
+	`"fornecedorOuCliente":{"type":"string","description":"Nome da pessoa ou empresa que recebe ou paga, como a pessoa disse."},` +
+	`"formaDePagamento":{"type":"string","enum":["PIX","BOLETO","DINHEIRO","CARTAO_CREDITO","CARTAO_DEBITO","TRANSFERENCIA","CHEQUE","OUTRA"]},` +
+	`"competencia":{"type":"string","description":"Mês de competência (AAAA-MM), só se a pessoa disse."},` +
+	`"desconto":{"type":"number","minimum":0},` +
+	`"acrescimo":{"type":"number","description":"Juros ou multa.","minimum":0},` +
+	`"etiquetas":{"type":"array","items":{"type":"string","maxLength":30},"maxItems":10}},` +
 	`"required":["tipo","valor","descricao","categoria","dataVencimento"]}`)

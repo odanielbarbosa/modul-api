@@ -97,6 +97,29 @@ type Repertorio struct {
 	AcoesDaLicenca []Acao
 	Topicos        []Topico
 	Contrataveis   []Contratavel
+	// Categorias ativas da empresa, para a Lia usar as que já existem; só quando ela pode lançar conta.
+	Categorias []Categoria
+}
+
+// Categoria do cadastro do Financeiro, como vai para o modelo. Tipo vazio = serve para receita e despesa.
+type Categoria struct {
+	Nome string `json:"nome"`
+	Tipo string `json:"tipo,omitempty"`
+}
+
+// acaoRegistrarConta é a ação que usa as categorias da empresa.
+const acaoRegistrarConta = "FINANCEIRO.REGISTRAR_CONTA"
+
+// maximoDeCategorias no prompt (são poucas; o teto segura o tamanho do pedido).
+const maximoDeCategorias = 150
+
+func (r Repertorio) usaCategorias() bool {
+	for _, a := range r.Acoes {
+		if a.Codigo == acaoRegistrarConta {
+			return true
+		}
+	}
+	return false
 }
 
 // telas que o modelo pode apontar.
