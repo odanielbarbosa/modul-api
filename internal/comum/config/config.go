@@ -122,7 +122,7 @@ type Config struct {
 	// Lia, com as variáveis do Java (modul.cognitivo).
 	Lia Lia
 
-	// Avisos para o log da subida: variáveis lidas pelo nome antigo (ver nomesAntigos).
+	// Avisos para o log da subida: variáveis lidas pelo nome antigo (ver nomesAntigos) e chave de IA sem provedor.
 	Avisos []string
 }
 
@@ -134,7 +134,7 @@ type Config struct {
 //     empresas, contra o abuso de custo com empresas criadas em série;
 //   - preços para o custo estimado (MODUL_LIA_PRECO_ENTRADA_USD 0.30, MODUL_LIA_PRECO_SAIDA_USD 2.50,
 //     MODUL_LIA_COTACAO_DOLAR 5.40), decimais em texto;
-//   - Provedor (MODUL_LIA_PROVEDOR): gemini (padrão) ou deepseek; a chave do escolhido liga o assistente;
+//   - Provedor (MODUL_LIA_PROVEDOR): gemini ou deepseek, sem padrão; vazio = Lia desligada; a chave do escolhido a liga;
 //   - Gemini: GEMINI_API_KEY, MODUL_LIA_MODELO (gemini-flash-latest), MODUL_LIA_MODELO_RESERVA
 //     (gemini-flash-lite-latest; definida e vazia = sem reserva), MODUL_LIA_GEMINI_URL;
 //   - DeepSeek: DEEPSEEK_API_KEY, MODUL_LIA_DEEPSEEK_MODELO (deepseek-chat), MODUL_LIA_DEEPSEEK_URL.
@@ -247,6 +247,9 @@ func Carregar() (Config, error) {
 	c.Lia, err = carregarLia()
 	erros = append(erros, err)
 	c.Avisos = avisosDeNomesAntigos()
+	if c.Lia.Provedor == "" && (c.Lia.GeminiChave != "" || c.Lia.DeepSeekChave != "") {
+		c.Avisos = append(c.Avisos, "há chave de IA, mas MODUL_LIA_PROVEDOR está vazia: a Lia fica desligada; use gemini ou deepseek")
+	}
 
 	if len(c.SegredoDoJWT) < 32 {
 		erros = append(erros, errors.New("JWT_SECRET precisa ter pelo menos 32 caracteres (256 bits)"))
@@ -379,7 +382,7 @@ func lista(nome string) []string {
 // carregarLia lê o modul.cognitivo, com os padrões do application.yml do Java.
 func carregarLia() (Lia, error) {
 	c := Lia{
-		Provedor:            strings.ToLower(texto("MODUL_LIA_PROVEDOR", "gemini")),
+		Provedor:            strings.ToLower(texto("MODUL_LIA_PROVEDOR", "")),
 		GeminiChave:         strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
 		GeminiModelo:        texto("MODUL_LIA_MODELO", "gemini-flash-latest"),
 		GeminiModeloReserva: textoQuePodeSerVazio("MODUL_LIA_MODELO_RESERVA", "gemini-flash-lite-latest"),
@@ -404,7 +407,7 @@ func carregarLia() (Lia, error) {
 	erros = append(erros, err)
 	c.CotacaoDolar, err = decimal("MODUL_LIA_COTACAO_DOLAR", "5.40", true)
 	erros = append(erros, err)
-	if c.Provedor != "gemini" && c.Provedor != "deepseek" {
+	if c.Provedor != "" && c.Provedor != "gemini" && c.Provedor != "deepseek" {
 		erros = append(erros, fmt.Errorf("MODUL_LIA_PROVEDOR deve ser gemini ou deepseek, não %q", c.Provedor))
 	}
 	return c, errors.Join(erros...)

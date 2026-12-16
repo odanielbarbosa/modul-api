@@ -406,9 +406,12 @@ func TestDeepSeekSempreOcupadoErroOuRespostaVaziaEIndisponivel(t *testing.T) {
 }
 
 func TestEscolhaDoProvedor(t *testing.T) {
-	i, err := NovoInterpretador(ConfigDoProvedor{Gemini: ConfigGemini{Modelo: "g"}})
+	if i, err := NovoInterpretador(ConfigDoProvedor{Gemini: ConfigGemini{Chave: "k", Modelo: "g"}}); err != nil || i != nil {
+		t.Fatalf("sem provedor escolhido, desligada: %v %v", i, err)
+	}
+	i, err := NovoInterpretador(ConfigDoProvedor{Provedor: "gemini", Gemini: ConfigGemini{Modelo: "g"}})
 	if err != nil || i.Modelo() != "g" || i.Ativo() {
-		t.Fatalf("padrão: %v %v", i, err)
+		t.Fatalf("gemini: %v %v", i, err)
 	}
 	i, err = NovoInterpretador(ConfigDoProvedor{Provedor: "DeepSeek", DeepSeek: ConfigDeepSeek{Chave: "k", Modelo: "d"}})
 	if err != nil || i.Modelo() != "d" || !i.Ativo() {

@@ -8,6 +8,8 @@ import (
 // ambienteMinimo: o que o Carregar exige, sem depender do ambiente da máquina.
 func ambienteMinimo(t *testing.T, ambiente string) {
 	t.Helper()
+	t.Setenv("GEMINI_API_KEY", "") // as do PC de quem roda não contam
+	t.Setenv("DEEPSEEK_API_KEY", "")
 	t.Setenv("MODUL_AMBIENTE", ambiente)
 	t.Setenv("JWT_SECRET", strings.Repeat("x", 32))
 	t.Setenv("MODUL_APP_URL", "https://modul.ia.br")
@@ -92,4 +94,20 @@ func TestNomesAntigos(t *testing.T) {
 			t.Fatalf("reserva: %q", c.Lia.GeminiModeloReserva)
 		}
 	})
+}
+
+// A Lia não tem provedor padrão: sem escolher, fica desligada (e avisa, se há chave).
+func TestLiaSemProvedorPadrao(t *testing.T) {
+	ambienteMinimo(t, "dev")
+	t.Setenv("MODUL_LIA_PROVEDOR", "")
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("DEEPSEEK_API_KEY", "chave")
+	c, err := Carregar()
+	if err != nil || c.Lia.Provedor != "" || len(c.Avisos) != 1 || !strings.Contains(c.Avisos[0], "MODUL_LIA_PROVEDOR") {
+		t.Fatalf("provedor %q, avisos %v, erro %v", c.Lia.Provedor, c.Avisos, err)
+	}
+	t.Setenv("MODUL_LIA_PROVEDOR", "DeepSeek")
+	if c, err = Carregar(); err != nil || c.Lia.Provedor != "deepseek" || len(c.Avisos) != 0 {
+		t.Fatalf("provedor %q, avisos %v, erro %v", c.Lia.Provedor, c.Avisos, err)
+	}
 }
