@@ -466,7 +466,7 @@ func (m *Modulo) criarAdministrador(w http.ResponseWriter, r *http.Request) erro
 	}
 	var extras []types.TransactWriteItem
 	if u.Email != "" {
-		assunto, html := emailAdministradorCriado(e.RazaoSocial, u.Login, senha, m.cfg.URLDoApp)
+		assunto, html := emailAdministradorCriado(e.RazaoSocial, u.ComoEntra(), senha, m.cfg.URLDoApp)
 		aviso, err := m.emailNaFila(u.Email, assunto, html)
 		if err != nil {
 			return err

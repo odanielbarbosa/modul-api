@@ -43,14 +43,14 @@ func TestCadastroComSenhaEConfirmacaoDeEmail(t *testing.T) {
 		strings.Join(r.Modulos, ",") != "CONTRATOS,ESTOQUE,FINANCEIRO,LIA,ORCAMENTOS" || r.TrialAte != "2027-01-06" {
 		t.Fatalf("resposta: %+v %v", r, cookie)
 	}
-	// Só as boas-vindas (com o usuário): a confirmação do e-mail é a pessoa que pede, pelo aviso no app.
+	// Só as boas-vindas (com o e-mail, que é o login): a confirmação do e-mail é a pessoa que pede, pelo aviso no app.
 	emails := a.emails()
 	if len(emails) != 1 {
 		t.Fatalf("e-mails: %d", len(emails))
 	}
 	boasVindas := a.emailCom(emails, "sua empresa foi criada")
 	if boasVindas.Para != "ana@gmail.com" || !strings.Contains(boasVindas.CorpoHTML, "Ol&aacute;, Ana Gestora!") ||
-		!strings.Contains(boasVindas.CorpoHTML, "ana.gestora") {
+		!strings.Contains(boasVindas.CorpoHTML, "use o e-mail <strong>ana@gmail.com") {
 		t.Fatalf("boas-vindas: %+v", boasVindas)
 	}
 	if rec := a.chamar(pedido{metodo: "POST", caminho: "/auth/confirmar-email/reenviar", token: r.Token}); rec.Code != 204 {
@@ -128,11 +128,11 @@ func TestCadastroAntigoEPrimeiroAcesso(t *testing.T) {
 	}
 	m := a.emailCom(a.emails(), "suas credenciais de acesso")
 	achados := senhaNoEmail.FindAllStringSubmatch(m.CorpoHTML, -1)
-	if m.Para != "contato@artico.com" || len(achados) != 2 || achados[0][1] != "adm.artico" {
+	if m.Para != "contato@artico.com" || len(achados) != 2 || achados[0][1] != "adm@artico.com.br" {
 		t.Fatalf("e-mail: %+v %v", m.Para, achados)
 	}
 	provisoria := achados[1][1]
-	tok, _ := a.entrar("adm.artico", provisoria)
+	tok, _ := a.entrar("adm@artico.com.br", provisoria)
 	if rec := a.chamar(pedido{metodo: "GET", caminho: "/acessos/catalogo", token: tok.Token}); rec.Code != 403 {
 		t.Fatalf("senha provisória: %d", rec.Code)
 	}
@@ -296,7 +296,7 @@ func TestCadastroDoTesteGratis(t *testing.T) {
 	}
 	m := a.emailCom(emails, "teste grátis")
 	achados := senhaNoEmail.FindAllStringSubmatch(m.CorpoHTML, -1)
-	if m.Para != "carla@gmail.com" || len(achados) != 2 || achados[0][1] != "carla.dias" ||
+	if m.Para != "carla@gmail.com" || len(achados) != 2 || achados[0][1] != "carla@gmail.com" ||
 		!strings.Contains(m.CorpoHTML, "Ol&aacute;, Carla Dias!") || !strings.Contains(m.CorpoHTML, `href="`+urlDoApp+`/login"`) ||
 		!strings.Contains(m.CorpoHTML, "30 dias") || !strings.Contains(m.CorpoHTML, "sua pr&oacute;pria senha") {
 		t.Fatalf("e-mail: %s %v", m.Para, achados)
@@ -313,7 +313,7 @@ func TestCadastroDoTesteGratis(t *testing.T) {
 		t.Fatalf("empresa: %+v", e)
 	}
 
-	tok, _ := a.entrar("carla.dias", provisoria)
+	tok, _ := a.entrar("carla@gmail.com", provisoria)
 	if !tok.SenhaProvisoria {
 		t.Fatalf("token: %+v", tok)
 	}

@@ -41,11 +41,11 @@ type Usuario struct {
 	Tipo      string `dynamodbav:"tipo"`
 	EmpresaID string `dynamodbav:"empresaId,omitempty"`
 	Nome      string `dynamodbav:"nome"`
-	// Login é o usuário com que a pessoa entra (ex.: joao.silva), único no sistema todo. Vazio só nas contas de antes
-	// do login por usuário, até o "api logins aplicar" (logins.go).
+	// Login é o usuário (ex.: joao.silva), o login antigo, único no sistema todo: segue aceito, para quem não tem
+	// e-mail (logins.go).
 	Login string `dynamodbav:"login,omitempty"`
-	// Email é o contato, só para redefinir a senha (e só depois de confirmado). Pode ser vazio. Enquanto o login
-	// antigo (pelo e-mail) existir, continua único.
+	// Email é com o que a pessoa entra, único no sistema todo, e para onde vai o link de redefinir a senha (só depois
+	// de confirmado). Vazio só em conta criada sem e-mail, que entra pelo Login.
 	Email                  string   `dynamodbav:"email"`
 	SenhaHash              string   `dynamodbav:"senhaHash"`
 	Acessos                []string `dynamodbav:"acessos"`
@@ -79,6 +79,14 @@ func (u *Usuario) trocouASenhaDoEmail(agora int64) {
 		u.EmailConfirmadoEm = agora
 	}
 	u.SenhaPeloEmail = false
+}
+
+// ComoEntra é o que a pessoa digita para entrar: o e-mail ou, sem ele, o usuário.
+func (u Usuario) ComoEntra() string {
+	if u.Email != "" {
+		return u.Email
+	}
+	return u.Login
 }
 
 // Operador diz se é o operador da plataforma.
@@ -145,8 +153,8 @@ func NormalizarAcessos(acessos []string) []string {
 // usuarios guarda os usuários na tabela plataforma:
 //   - USUARIO#<id> / META: o cadastro; GSI1 = usuários da empresa (ou os operadores), por nome;
 //   - LOGIN#<usuário> / META: aponta para o usuário; garante o login único;
-//   - EMAIL#<email> / META: aponta para o usuário (quando tem e-mail); garante o e-mail único enquanto o login antigo
-//     pelo e-mail existir. Os dois são gravados na mesma transação do usuário.
+//   - EMAIL#<email> / META: aponta para o usuário (quando tem e-mail); garante o e-mail único, o
+//     login. Os dois são gravados na mesma transação do usuário.
 type usuarios struct {
 	c      *dynamo.Cliente
 	tabela string
@@ -249,8 +257,8 @@ func (s usuarios) buscarPorLogin(ctx context.Context, login string) (Usuario, bo
 	return s.buscarPeloApontador(ctx, chaveDoLogin(login))
 }
 
-// buscarPorIdentificacao lê o usuário pelo que a pessoa digitou no login: com @, o login antigo (e-mail); sem, o
-// usuário.
+// buscarPorIdentificacao lê o usuário pelo que a pessoa digitou no login: com @, o e-mail; sem, o usuário
+// (o login antigo).
 func (s usuarios) buscarPorIdentificacao(ctx context.Context, identificacao string) (Usuario, bool, error) {
 	identificacao = strings.ToLower(strings.TrimSpace(identificacao))
 	if strings.Contains(identificacao, "@") {

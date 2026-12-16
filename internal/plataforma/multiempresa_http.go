@@ -414,9 +414,11 @@ func (m *Modulo) sairDaEmpresa(pessoa Usuario, empresa string) types.TransactWri
 }
 
 type pessoaDaConta struct {
-	ID          string `json:"id"`
-	Nome        string `json:"nome"`
-	Usuario     string `json:"usuario"`
+	ID      string `json:"id"`
+	Nome    string `json:"nome"`
+	Usuario string `json:"usuario"`
+	// Email: com o que a pessoa entra ("" = sem e-mail, entra pelo usuário).
+	Email       string `json:"email"`
 	EmpresaID   string `json:"empresaId"`
 	EmpresaNome string `json:"empresaNome"`
 }
@@ -447,7 +449,7 @@ func (m *Modulo) pessoasDaConta(w http.ResponseWriter, r *http.Request) error {
 			if !u.Ativo() || u.Operador() || slices.Contains(u.OutrasEmpresas, atual) {
 				continue
 			}
-			lista = append(lista, pessoaDaConta{ID: u.ID, Nome: u.Nome, Usuario: u.Login, EmpresaID: e.ID,
+			lista = append(lista, pessoaDaConta{ID: u.ID, Nome: u.Nome, Usuario: u.Login, Email: u.Email, EmpresaID: e.ID,
 				EmpresaNome: nomeNoSeletor(e)})
 		}
 	}

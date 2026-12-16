@@ -186,9 +186,9 @@ func chaveDeOrdemDoUsuario(u Usuario, campo string) string {
 type pedidoDeCriarUsuario struct {
 	EmpresaID *string `json:"empresaId" validate:"omitnil,uuid" msg:"uuid:empresaId inválido"`
 	Nome      string  `json:"nome" validate:"naovazio" msg:"naovazio:nome é obrigatório"`
-	// Usuario é o login (ex.: joao.silva); vazio = gerado do nome.
+	// Usuario é o login antigo (ex.: joao.silva); vazio = gerado do nome.
 	Usuario string `json:"usuario"`
-	// Email é opcional: só serve para redefinir a senha, depois de confirmado.
+	// Email é com o que a pessoa entra. As telas exigem; vazio só para o front antigo (a pessoa entra pelo usuário).
 	Email   string   `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
 	Senha   string   `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
 	Acessos []string `json:"acessos"`

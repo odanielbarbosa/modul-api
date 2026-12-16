@@ -50,7 +50,7 @@ func emailBoasVindas(login, senha, urlApp string) (string, string) {
 
 // Cadastro novo: o gestor com o próprio e-mail, sem senha no e-mail.
 func emailBoasVindasDoGestor(nome, login string, viaGoogle bool, urlApp string) (string, string) {
-	comoEntrar := "Para entrar, use o usu&aacute;rio <strong>" + esc(login) + "</strong> e a senha que voc&ecirc; " +
+	comoEntrar := "Para entrar, use o e-mail <strong>" + esc(login) + "</strong> e a senha que voc&ecirc; " +
 		"escolheu no cadastro."
 	if viaGoogle {
 		comoEntrar = "Para entrar, use o bot&atilde;o <strong>Entrar com o Google</strong> com a conta <strong>" +
@@ -90,7 +90,7 @@ func emailPedidoDeAcesso(nome, endereco, empresa, linkUsuarios string) (string, 
 		"<strong>"+esc(nome)+"</strong> ("+esc(endereco)+") pediu acesso &agrave; <strong>"+esc(empresa)+
 			"</strong> pelo link de convite.",
 		"Aprove ou recuse em <strong>Configura&ccedil;&otilde;es &rarr; Usu&aacute;rios</strong>. Ao aprovar, "+
-			"a pessoa ganha um usu&aacute;rio e recebe um e-mail para entrar.",
+			"a pessoa recebe um e-mail para entrar.",
 		"Ver pedidos de acesso", linkUsuarios,
 		"Voc&ecirc; recebeu este e-mail por ser gestor de usu&aacute;rios desta empresa no ModuLIA.")
 }
