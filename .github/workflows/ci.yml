@@ -28,9 +28,18 @@ jobs:
         uses: golangci/golangci-lint-action@v8
         with:
           version: latest
+      # As mesmas imagens, pelo registro público da AWS: o Docker Hub recusa (429) quando o runner estoura o limite dele.
+      # Com a imagem já na máquina, o Testcontainers não a baixa; o Ryuk (só limpeza) também viria do Docker Hub.
+      - name: Imagem do DynamoDB Local
+        run: |
+          imagem=$(sed -n 's/^const Imagem = "\(.*\)"$/\1/p' internal/comum/dynamotest/dynamotest.go)
+          origem="public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local:${imagem##*:}"
+          docker pull -q "$origem"
+          docker tag "$origem" "$imagem"
       - name: Testes (com o DynamoDB Local via Testcontainers)
         env:
           MODUL_TESTE_EXIGE_DOCKER: "1"
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: go test -race -count=1 ./...
 
   # PR: só o build. Main: build e publicação no GHCR (tag = SHA do commit, e latest), como o modul-backend. A VPS faz
@@ -47,6 +56,14 @@ jobs:
       IMAGEM: ghcr.io/odanielbarbosa/modul-api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Imagens do Docker Hub pelo registro público da AWS
+        run: |
+          go=$(sed -n 's/^FROM \(golang:[^ ]*\).*/\1/p' Dockerfile)
+          caddy=$(sed -n 's/^ *image: \(caddy:.*\)$/\1/p' deploy/docker-compose.prod.yml)
+          for imagem in "$go" "$caddy"; do
+            docker pull -q "public.ecr.aws/docker/library/$imagem"
+            docker tag "public.ecr.aws/docker/library/$imagem" "$imagem"
+          done
       - name: Compose de produção válido
         run: |
           printf '%s\n' DOMAIN=exemplo.com.br JWT_SECRET=x SPRING_MAIL_USERNAME=x SPRING_MAIL_PASSWORD=x \
