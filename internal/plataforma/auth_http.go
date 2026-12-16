@@ -115,8 +115,8 @@ var (
 		"Requisição recusada: envie o header "+HeaderAntiCSRF+" (ex.: XMLHttpRequest).")
 )
 
-// pedidoDeLogin: o usuário (joao.silva) e a senha. "email" é o campo do login antigo (o front de antes do login por
-// usuário): vale enquanto as duas versões convivem. Nos dois, com @ é o e-mail; sem, o usuário.
+// pedidoDeLogin: o e-mail e a senha. "usuario" é o campo de quando se entrava por usuário (joao.silva): segue aceito,
+// para o front antigo e para as contas que ainda não têm e-mail. Nos dois, com @ é o e-mail; sem, o usuário.
 type pedidoDeLogin struct {
 	Usuario string `json:"usuario"`
 	Email   string `json:"email"`
@@ -131,8 +131,8 @@ func (p pedidoDeLogin) identificacao() string {
 	return p.Email
 }
 
-var errUsuarioObrigatorio = &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "usuario",
-	Mensagem: "usuário é obrigatório"}}}
+var errEmailObrigatorio = &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "email",
+	Mensagem: "e-mail é obrigatório"}}}
 
 // Anotações do login falho para o Console de Operação (web.Anotar): o e-mail digitado e a empresa da conta, quando
 // a senha não confere num e-mail de membro.
@@ -154,7 +154,7 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if strings.TrimSpace(pedido.identificacao()) == "" {
-		return errUsuarioObrigatorio
+		return errEmailObrigatorio
 	}
 	tentativa, err := m.reservarLogin(ctx, strings.ToLower(pedido.identificacao()), ip)
 	if err != nil {
@@ -200,7 +200,7 @@ func (m *Modulo) abrirSessaoDoLogin(ctx context.Context, w http.ResponseWriter, 
 	return web.JSON(w, http.StatusOK, doToken(token))
 }
 
-// autenticar confere usuário (ou o e-mail do login antigo) e senha. Desconhecido ou inativo também passa por uma
+// autenticar confere e-mail (ou o usuário das contas antigas) e senha. Desconhecido ou inativo também passa por uma
 // comparação BCrypt. A situação da empresa só é revelada a quem acertou a senha.
 func (m *Modulo) autenticar(ctx context.Context, pedido pedidoDeLogin) (Usuario, error) {
 	u, existe, err := m.usuarios.buscarPorIdentificacao(ctx, pedido.identificacao())

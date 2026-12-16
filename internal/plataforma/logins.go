@@ -19,9 +19,9 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 )
 
-// Login por usuário (ex.: joao.silva), no lugar do e-mail. Único no sistema todo: o gestor da empresa escolhe (o
-// front sugere nome.sobrenome) ou, sem escolha, a API gera do nome, com número no fim se já existir (joao.silva2).
-// O e-mail fica só para redefinir a senha.
+// O usuário (ex.: joao.silva) é o login antigo. Desde 16/12/2026 a pessoa entra pelo E-MAIL, e as telas não mostram
+// mais o usuário; ele continua sendo gerado do nome (com número no fim se já existir: joao.silva2) e aceito no login,
+// porque é por ele que entra quem ainda não tem e-mail no cadastro.
 
 const (
 	prefixoDoLogin      = "LOGIN"

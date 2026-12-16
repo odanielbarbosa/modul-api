@@ -339,15 +339,15 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	case g == nil:
 		// Credenciais para o e-mail de contato, só se tudo for gravado.
 		para = strings.TrimSpace(contato)
-		assunto, html = emailBoasVindas(u.Login, senha, m.cfg.URLDoApp)
+		assunto, html = emailBoasVindas(u.ComoEntra(), senha, m.cfg.URLDoApp)
 	case g.senhaPeloEmail:
 		// O e-mail fica confirmado quando a pessoa trocar esta senha no primeiro acesso.
 		para = u.Email
-		assunto, html = emailBoasVindasDoTesteGratis(u.Nome, u.Login, senha, diasDeTrial, m.cfg.URLDoApp)
+		assunto, html = emailBoasVindasDoTesteGratis(u.Nome, u.ComoEntra(), senha, diasDeTrial, m.cfg.URLDoApp)
 	default:
 		// Sem "confirme o seu e-mail" automático: a pessoa confirma depois, pelo aviso no app, quando quiser.
 		para = u.Email
-		assunto, html = emailBoasVindasDoGestor(u.Nome, u.Login, g.viaGoogle, m.cfg.URLDoApp)
+		assunto, html = emailBoasVindasDoGestor(u.Nome, u.ComoEntra(), g.viaGoogle, m.cfg.URLDoApp)
 	}
 	boasVindas, err := m.emailNaFila(para, assunto, html)
 	if err != nil {
@@ -381,7 +381,7 @@ func (m *Modulo) gravarCadastro(ctx context.Context, empresa Empresa, id tenant.
 	}
 }
 
-// pedidoDeEsqueciSenha: o usuário; "email" é o campo do front de antes do login por usuário.
+// pedidoDeEsqueciSenha: o e-mail; "usuario" é o campo do login antigo, ainda aceito.
 type pedidoDeEsqueciSenha struct {
 	Usuario string `json:"usuario"`
 	Email   string `json:"email"`
@@ -404,7 +404,7 @@ func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
 		identificacao = strings.ToLower(strings.TrimSpace(pedido.Email))
 	}
 	if identificacao == "" {
-		return &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "usuario", Mensagem: "usuário é obrigatório"}}}
+		return &web.CamposInvalidos{Campos: []erros.CampoInvalido{{Campo: "email", Mensagem: "e-mail é obrigatório"}}}
 	}
 	if err := m.consumir(ctx, limiteDoEsqueciPorEmail, identificacao); err != nil {
 		if e, ok := erros.Como(err); ok && e.Tipo == erros.MuitasTentativas {

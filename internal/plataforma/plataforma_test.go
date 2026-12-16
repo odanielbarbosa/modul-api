@@ -187,7 +187,7 @@ func TestLoginMeECatalogo(t *testing.T) {
 		t.Fatalf("senha errada: %d %s", errada.Code, errada.Body.String())
 	}
 	semCampos := a.chamar(pedido{metodo: "POST", caminho: "/auth/login", corpo: `{"usuario":"  ","senha":"x"}`})
-	if semCampos.Code != 400 || !strings.Contains(semCampos.Body.String(), "usuário é obrigatório") {
+	if semCampos.Code != 400 || !strings.Contains(semCampos.Body.String(), "e-mail é obrigatório") {
 		t.Fatalf("sem campos: %d %s", semCampos.Code, semCampos.Body.String())
 	}
 

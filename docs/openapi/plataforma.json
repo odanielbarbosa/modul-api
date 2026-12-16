@@ -2669,7 +2669,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "O usuário (login) com que a pessoa entra; a senha provisória foi para o e-mail"
+            "description" : "Usuário (login antigo, ainda aceito); a pessoa entra com o `email`, para onde foi a senha provisória"
           }
         },
         "required" : [ "email", "trialAte", "usuario" ]
@@ -3277,7 +3277,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário de login; vazio = gerado do nome.",
+            "description" : "Login antigo (a pessoa entra com o `email`); vazio = gerado do nome.",
             "maxLength" : 40,
             "minLength" : 3
           }
@@ -3507,11 +3507,11 @@
         "properties" : {
           "email" : {
             "type" : "string",
-            "description" : "Campo antigo: prefira `usuario`."
+            "description" : "E-mail da conta; o link só vai para ele se estiver confirmado."
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário da conta; o link só vai para o e-mail confirmado dela."
+            "description" : "Campo antigo: prefira `email`."
           }
         }
       },
@@ -3548,7 +3548,7 @@
         "properties" : {
           "email" : {
             "type" : "string",
-            "description" : "Login antigo (pelo e-mail): ainda aceito, prefira `usuario`."
+            "description" : "E-mail com que a pessoa entra."
           },
           "senha" : {
             "type" : "string",
@@ -3556,7 +3556,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário (joao.silva). Com @ vale como o e-mail do login antigo."
+            "description" : "Login antigo (joao.silva): ainda aceito, prefira `email`."
           }
         },
         "required" : [ "senha" ]
@@ -3617,7 +3617,7 @@
           "email" : {
             "type" : "string",
             "format" : "email",
-            "description" : "Opcional: só para redefinir a senha, depois de confirmado."
+            "description" : "Com o que a pessoa entra; confirmado, também redefine a senha. Vazio: entra pelo `usuario`."
           },
           "empresaId" : {
             "type" : "string",
@@ -3634,7 +3634,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário de login; vazio = gerado do nome (joao.silva, joao.silva2...).",
+            "description" : "Login antigo (a pessoa entra com o `email`); vazio = gerado do nome (joao.silva, joao.silva2...).",
             "maxLength" : 40,
             "minLength" : 3
           }
@@ -3653,7 +3653,7 @@
           },
           "email" : {
             "type" : "string",
-            "description" : "Novo e-mail de contato (ausente = mantém; vazio = tira); fica sem confirmar."
+            "description" : "Novo e-mail, com que a pessoa passa a entrar (ausente = mantém; vazio = tira); fica sem confirmar."
           },
           "nome" : {
             "type" : "string",
@@ -3661,7 +3661,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Novo usuário de login (ausente = mantém).",
+            "description" : "Novo login antigo (ausente = mantém).",
             "maxLength" : 40,
             "minLength" : 3
           },
@@ -4118,7 +4118,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário de login; vazio = gerado do nome.",
+            "description" : "Login antigo (a pessoa entra com o `email`); vazio = gerado do nome.",
             "maxLength" : 40,
             "minLength" : 3
           }
@@ -4204,7 +4204,7 @@
           },
           "usuario" : {
             "type" : "string",
-            "description" : "Usuário de login; vazio = gerado do nome.",
+            "description" : "Login antigo (a pessoa entra com o `email`); vazio = gerado do nome.",
             "maxLength" : 40,
             "minLength" : 3
           }
@@ -4455,6 +4455,10 @@
           },
           "nome" : {
             "type" : "string"
+          },
+          "email" : {
+            "type" : "string",
+            "description" : "E-mail com que a pessoa entra; vazio = sem e-mail"
           },
           "usuario" : {
             "type" : "string"
