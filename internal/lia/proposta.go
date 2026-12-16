@@ -66,6 +66,8 @@ type RespostaDoModelo struct {
 	Tela          string
 	TokensEntrada int64
 	TokensSaida   int64
+	// Continua: o pedido completa ou corrige a ação anterior do Contexto (os valores são só os que mudam).
+	Continua bool
 }
 
 // Proposta é a resposta ao front (nunca gravada: quem grava é o formulário do módulo, depois da confirmação).
@@ -77,6 +79,8 @@ type Proposta struct {
 	Mensagem          string
 	Tela              *Tela
 	LicencaNecessaria bool
+	// Continua: completa ou corrige a ação anterior do chat; os Valores já são os dela juntos com os novos.
+	Continua bool
 }
 
 // propostaDe limpa a resposta do modelo contra o repertório: ação fora das permitidas vira nenhuma; valores só dos
@@ -98,7 +102,13 @@ func propostaDe(resposta RespostaDoModelo, r Repertorio) Proposta {
 	}
 	for _, a := range r.Acoes {
 		if a.Codigo == resposta.Acao {
-			return comAcao(a, resposta)
+			continua := resposta.Continua && r.Contexto.Anterior != nil && r.Contexto.Anterior.Acao == a.Codigo
+			if continua {
+				resposta.Valores = juntar(a, r.Contexto.Anterior.Valores, resposta.Valores)
+			}
+			p := comAcao(a, resposta)
+			p.Continua = continua
+			return p
 		}
 	}
 	for _, a := range r.AcoesDaLicenca {

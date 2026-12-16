@@ -150,6 +150,7 @@ func instrucao(hoje time.Time, r Repertorio) string {
 		escrever(&b, lista)
 		b.WriteByte('\n')
 	}
+	b.WriteString(instrucaoDoContexto(r.Contexto))
 	return b.String()
 }
 
@@ -175,6 +176,8 @@ type propriedadesDaResposta struct {
 	Faltando    propriedadeDoEsquema `json:"faltando"`
 	Mensagem    propriedadeDoEsquema `json:"mensagem"`
 	Tela        propriedadeDoEsquema `json:"tela"`
+	// Só com ação anterior no contexto.
+	Continua *propriedadeDoEsquema `json:"continua,omitempty"`
 }
 
 type esquemaDaResposta struct {
@@ -207,7 +210,7 @@ func esquemaDe(r Repertorio) esquemaDaResposta {
 	for _, t := range r.telas() {
 		telas = append(telas, t.Codigo)
 	}
-	return esquemaDaResposta{
+	esquema := esquemaDaResposta{
 		Type: "object",
 		Properties: propriedadesDaResposta{
 			Tipo:        propriedadeDoEsquema{Type: "string", Enum: tipos},
@@ -219,6 +222,12 @@ func esquemaDe(r Repertorio) esquemaDaResposta {
 		},
 		Required: []string{"tipo", "acao", "valoresJson", "faltando", "mensagem", "tela"},
 	}
+	if r.Contexto.Anterior != nil {
+		esquema.Properties.Continua = &propriedadeDoEsquema{Type: "boolean",
+			Description: "true = completa ou corrige a acaoAnterior; false = outro pedido"}
+		esquema.Required = append(esquema.Required, "continua")
+	}
+	return esquema
 }
 
 // errFormato: a escolha do modelo não é o JSON esperado (vira indisponível, como o JacksonException do Java).
@@ -262,6 +271,7 @@ func lerEscolha(texto string, entrada, saida int64) (RespostaDoModelo, error) {
 	return RespostaDoModelo{
 		Tipo: comoTexto(escolha["tipo"], ""), Acao: acao, Valores: valores, Faltando: faltando,
 		Mensagem: comoTexto(escolha["mensagem"], ""), Tela: tela, TokensEntrada: entrada, TokensSaida: saida,
+		Continua: comoTexto(escolha["continua"], "") == "true",
 	}, nil
 }
 

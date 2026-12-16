@@ -75,9 +75,60 @@
           }
         }
       },
+      "LiaAcaoAnterior" : {
+        "type" : "object",
+        "description" : "A última ação do chat. O pedido de agora pode completá-la (INCOMPLETA: faltou algo, nada foi gravado) ou corrigi-la (GRAVADA).",
+        "properties" : {
+          "acao" : {
+            "type" : "string",
+            "example" : "FINANCEIRO.REGISTRAR_CONTA"
+          },
+          "situacao" : {
+            "type" : "string",
+            "description" : "INCOMPLETA ou GRAVADA; outra é ignorada."
+          },
+          "valores" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        },
+        "required" : [ "acao", "situacao", "valores" ]
+      },
+      "LiaContexto" : {
+        "type" : "object",
+        "description" : "O que veio antes neste chat (o servidor não guarda a conversa). O que não serve é ignorado, nunca dá erro.",
+        "properties" : {
+          "acaoAnterior" : {
+            "$ref" : "#/components/schemas/LiaAcaoAnterior"
+          },
+          "conversa" : {
+            "type" : "array",
+            "description" : "Da mais antiga para a mais nova; valem as últimas 8, com até 400 caracteres cada.",
+            "items" : {
+              "$ref" : "#/components/schemas/LiaFala"
+            }
+          }
+        }
+      },
+      "LiaFala" : {
+        "type" : "object",
+        "properties" : {
+          "autor" : {
+            "type" : "string",
+            "description" : "PESSOA ou LIA."
+          },
+          "texto" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "autor", "texto" ]
+      },
       "LiaInterpretarPedidoCommand" : {
         "type" : "object",
         "properties" : {
+          "contexto" : {
+            "$ref" : "#/components/schemas/LiaContexto"
+          },
           "texto" : {
             "type" : "string",
             "minLength" : 1
@@ -90,6 +141,10 @@
         "properties" : {
           "acao" : {
             "$ref" : "#/components/schemas/LiaAcaoResponse"
+          },
+          "continua" : {
+            "type" : "boolean",
+            "description" : "true = o pedido completa ou corrige a acaoAnterior do contexto, e os valores já são os dela juntos com os novos; com a GRAVADA, o registro anterior deve ser trocado. Só vem quando true."
           },
           "faltando" : {
             "type" : "array",

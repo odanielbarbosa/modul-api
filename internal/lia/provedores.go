@@ -212,9 +212,13 @@ type pedidoGemini struct {
 
 // Interpretar manda o pedido ao Gemini.
 func (g *Gemini) Interpretar(ctx context.Context, texto string, hoje time.Time, r Repertorio) (RespostaDoModelo, error) {
+	mensagem, err := mensagemDoUsuario(texto, r.Contexto)
+	if err != nil {
+		return RespostaDoModelo{}, err
+	}
 	pedido, err := jsonSemEscaparHTML(pedidoGemini{
 		SystemInstruction: conteudoGemini{Parts: []parteGemini{{instrucao(hoje, r)}}},
-		Contents:          []conteudoGemini{{Role: "user", Parts: []parteGemini{{texto}}}},
+		Contents:          []conteudoGemini{{Role: "user", Parts: []parteGemini{{mensagem}}}},
 		GenerationConfig: configDeGeracao{ResponseMimeType: "application/json",
 			ResponseJSONSchema: esquemaDe(r)},
 	})
@@ -363,9 +367,13 @@ func (d *DeepSeek) Interpretar(ctx context.Context, texto string, hoje time.Time
 	if err != nil {
 		return RespostaDoModelo{}, err
 	}
+	mensagem, err := mensagemDoUsuario(texto, r.Contexto)
+	if err != nil {
+		return RespostaDoModelo{}, err
+	}
 	sistema := instrucao(hoje, r) + "\nResponda SÓ com um objeto JSON (sem texto fora dele) que siga este esquema JSON:\n" +
 		string(esquema) + "\n"
-	p := pedidoDeepSeek{Model: d.cfg.Modelo, Messages: []mensagemDeepSeek{{"system", sistema}, {"user", texto}},
+	p := pedidoDeepSeek{Model: d.cfg.Modelo, Messages: []mensagemDeepSeek{{"system", sistema}, {"user", mensagem}},
 		MaxTokens: 2000}
 	p.ResponseFormat.Type = "json_object"
 	pedido, err := jsonSemEscaparHTML(p)
