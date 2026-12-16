@@ -3,6 +3,7 @@ package lia
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 	"unicode/utf16"
 )
@@ -20,9 +21,12 @@ const (
 const (
 	tamanhoMaximoDaMensagem = 500
 	tamanhoMaximoDaAjuda    = 1200
-	foraDoEscopoMensagem    = "Só consigo ajudar com o uso do ModuLIA: as telas, as configurações " +
-		"e como fazer as tarefas do sistema. Pergunte, por exemplo, como convidar uma pessoa para a empresa."
-	desfazerMensagem = "Para cancelar o que acabei de gravar, toque em \"Desfazer\" no comprovante."
+	foraDoEscopoMensagem    = "Com isso eu não consigo ajudar: eu cuido só do ModuLIA. "
+	foraSoComAjuda          = "Pergunte como usar o sistema. Exemplo: \"como cadastro um usuário?\""
+	foraComLancamento       = "Posso lançar uma despesa ou explicar uma tela. Exemplo: \"despesa de 75 reais da padaria\""
+	foraComOutraAcao        = "Posso fazer tarefas do sistema ou explicar uma tela. Exemplo: \"como cadastro um usuário?\""
+	foraComPendente         = "Se quiser, continue o que estava fazendo: é só me dizer o que falta."
+	desfazerMensagem        = "Para cancelar o que acabei de gravar, toque em \"Desfazer\" no comprovante."
 	// O resto volta como pedido: o mesmo limite do texto.
 	tamanhoMaximoDoResto = 1000
 	semResposta          = "Não entendi o pedido. Pergunte como fazer algo no ModuLIA, por exemplo: " +
@@ -98,9 +102,15 @@ type Proposta struct {
 func propostaDe(resposta RespostaDoModelo, r Repertorio) Proposta {
 	tipo := strings.ToUpper(strings.TrimSpace(resposta.Tipo))
 	tela := r.tela(resposta.Tela)
+	if saiuDoLimite(resposta.Mensagem) {
+		if tipo != TipoAcao {
+			return foraDoEscopo(r)
+		}
+		resposta.Mensagem = "" // a ação vale: os valores dela são conferidos campo a campo
+	}
 	switch tipo {
 	case TipoForaDoEscopo:
-		return Proposta{Tipo: TipoForaDoEscopo, Valores: Valores{}, Faltando: []string{}, Mensagem: foraDoEscopoMensagem}
+		return foraDoEscopo(r)
 	case TipoDesfazer:
 		if r.Contexto.Anterior == nil {
 			return ajuda("", nil)
@@ -132,6 +142,34 @@ func propostaDe(resposta RespostaDoModelo, r Repertorio) Proposta {
 		}
 	}
 	return ajuda(resposta.Mensagem, tela)
+}
+
+// mensagemDeFora é a recusa do que não é do ModuLIA: texto nosso, nunca do modelo, com o que esta pessoa pode pedir.
+func mensagemDeFora(r Repertorio) string {
+	switch {
+	case r.Contexto.Anterior != nil && r.Contexto.Anterior.Situacao == situacaoIncompleta:
+		return foraDoEscopoMensagem + foraComPendente
+	case r.ModoAcao && r.acao("FINANCEIRO.REGISTRAR_CONTA") != nil:
+		return foraDoEscopoMensagem + foraComLancamento
+	case r.ModoAcao && len(r.Acoes) > 0:
+		return foraDoEscopoMensagem + foraComOutraAcao
+	}
+	return foraDoEscopoMensagem + foraSoComAjuda
+}
+
+// sinaisDeFora são o que nunca aparece numa ajuda de verdade: bloco ou trecho de código e as palavras da nossa instrução.
+var sinaisDeFora = []string{"```", "<script", "<html", "<!doctype", "#include", "console.log(", "print(", "public static",
+	"valoresjson", "acaoanterior", "fora_do_escopo", "acao_da_licenca"}
+
+// saiuDoLimite é a trava que não depende do modelo: se ele foi convencido a escrever código ou a mostrar as regras dele,
+// a resposta não chega à pessoa.
+func saiuDoLimite(mensagem string) bool {
+	m := strings.ToLower(mensagem)
+	return slices.ContainsFunc(sinaisDeFora, func(s string) bool { return strings.Contains(m, s) })
+}
+
+func foraDoEscopo(r Repertorio) Proposta {
+	return Proposta{Tipo: TipoForaDoEscopo, Valores: Valores{}, Faltando: []string{}, Mensagem: mensagemDeFora(r)}
 }
 
 func comAcao(a Acao, resposta RespostaDoModelo) Proposta {

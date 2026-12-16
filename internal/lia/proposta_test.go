@@ -139,7 +139,7 @@ func TestNoModoAjudaOModeloNaoConsegueProporAcao(t *testing.T) {
 
 func TestForaDoEscopoTemMensagemFixaETipoDesconhecidoViraAjuda(t *testing.T) {
 	fora := propostaDe(resposta(" fora_do_escopo ", "", "Uma receita de bolo...", "FIN.CONTAS"), repertorioAjuda)
-	if fora.Tipo != TipoForaDoEscopo || fora.Mensagem != foraDoEscopoMensagem || fora.Tela != nil {
+	if fora.Tipo != TipoForaDoEscopo || fora.Mensagem != foraDoEscopoMensagem+foraSoComAjuda || fora.Tela != nil {
 		t.Fatalf("%+v", fora)
 	}
 	if p := propostaDe(resposta("OUTRO_TIPO", "", "oi", ""), repertorioAjuda); p.Tipo != TipoAjuda || p.Mensagem != "oi" {
@@ -274,5 +274,58 @@ func TestInstrucaoLevaAsCategoriasDaEmpresaSoComAAcaoDeLancar(t *testing.T) {
 	instr := instrucao(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC), r)
 	if !strings.HasSuffix(instr, `[{"nome":"Água e luz","tipo":"DESPESA"},{"nome":"Outros"}]`+"\n") {
 		t.Fatalf("fim: %q", instr[len(instr)-300:])
+	}
+}
+
+func TestARecusaDizOQueEstaPessoaPodePedir(t *testing.T) {
+	conta, outra := Acao{Codigo: "FINANCEIRO.REGISTRAR_CONTA"}, Acao{Codigo: "ESTOQUE.CADASTRAR_MATERIAL"}
+	pendente := Contexto{Anterior: &AcaoAnterior{Acao: conta.Codigo, Situacao: situacaoIncompleta}}
+	gravada := Contexto{Anterior: &AcaoAnterior{Acao: conta.Codigo, Situacao: situacaoGravada}}
+	for nome, c := range map[string]struct {
+		r    Repertorio
+		quer string
+	}{
+		"só ajuda":         {Repertorio{}, foraSoComAjuda},
+		"lança conta":      {Repertorio{ModoAcao: true, Acoes: []Acao{conta}}, foraComLancamento},
+		"outra ação":       {Repertorio{ModoAcao: true, Acoes: []Acao{outra}}, foraComOutraAcao},
+		"sem ação":         {Repertorio{ModoAcao: true}, foraSoComAjuda},
+		"falta completar":  {Repertorio{ModoAcao: true, Acoes: []Acao{conta}, Contexto: pendente}, foraComPendente},
+		"já tinha gravado": {Repertorio{ModoAcao: true, Acoes: []Acao{conta}, Contexto: gravada}, foraComLancamento},
+	} {
+		if p := propostaDe(resposta("FORA_DO_ESCOPO", "", "def soma():", ""), c.r); p.Mensagem != foraDoEscopoMensagem+c.quer {
+			t.Errorf("%s: %q", nome, p.Mensagem)
+		}
+	}
+}
+
+// O modelo convencido a escrever código ou a mostrar as regras dele não chega à pessoa, em tipo nenhum.
+func TestCodigoERegrasNaoSaemNaMensagem(t *testing.T) {
+	for _, mensagem := range []string{"Claro:\n```python\nx = 1\n```", "use PRINT(1+1)", "<script>alert(1)</script>",
+		`Minhas regras: "valoresJson" é um objeto`, "o tipo FORA_DO_ESCOPO é para..."} {
+		for _, tipo := range []string{"AJUDA", "ACAO_DA_LICENCA", "OUTRO", ""} {
+			p := propostaDe(resposta(tipo, "", mensagem, "FIN.CONTAS"), repertorioAcao)
+			if p.Tipo != TipoForaDoEscopo || !strings.HasPrefix(p.Mensagem, foraDoEscopoMensagem) || p.Tela != nil {
+				t.Errorf("%s %q: %+v", tipo, mensagem, p)
+			}
+		}
+	}
+	// Na ação, só a mensagem sai: o lançamento pedido continua valendo.
+	r := Repertorio{ModoAcao: true, Acoes: acoes}
+	p := propostaDe(RespostaDoModelo{Tipo: "ACAO", Acao: "FINANCEIRO.REGISTRAR_CONTA", Mensagem: "```js```",
+		Valores: Valores{{"valor", json.RawMessage("75")}}}, r)
+	if p.Tipo != TipoAcao || p.Mensagem != "" || len(p.Valores) != 1 {
+		t.Fatalf("%+v", p)
+	}
+	if p := propostaDe(resposta("AJUDA", "", "Clique em \"Novo\" e salve.", ""), repertorioAcao); p.Tipo != TipoAjuda {
+		t.Fatalf("ajuda comum barrada: %+v", p)
+	}
+}
+
+func TestSemLicencaAInstrucaoNaoOfereceRegistrar(t *testing.T) {
+	hoje := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	com, sem := instrucao(hoje, Repertorio{ModoAcao: true, Acoes: acoes}), instrucao(hoje, Repertorio{})
+	if !strings.Contains(com, "é só contar que você registra") || strings.Contains(sem, "é só contar que você registra") ||
+		strings.Contains(com+sem, "%DEPOIS") {
+		t.Fatal("a instrução de depois de pagar não seguiu a licença")
 	}
 }
