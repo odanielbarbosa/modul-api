@@ -43,11 +43,12 @@ type propostaResposta struct {
 	Tipo              string        `json:"tipo"`
 	Tela              *telaResposta `json:"tela"`
 	LicencaNecessaria bool          `json:"licencaNecessaria"`
+	Continua          bool          `json:"continua,omitempty"`
 }
 
 func respostaDe(p Proposta) propostaResposta {
 	r := propostaResposta{Valores: p.Valores, Faltando: p.Faltando, Mensagem: p.Mensagem, Tipo: p.Tipo,
-		LicencaNecessaria: p.LicencaNecessaria}
+		LicencaNecessaria: p.LicencaNecessaria, Continua: p.Continua}
 	if p.Acao != nil {
 		a := acaoDe(*p.Acao)
 		r.Acao = &a
@@ -97,6 +98,8 @@ func (m *Modulo) status(w http.ResponseWriter, r *http.Request) error {
 
 type pedidoDeInterpretar struct {
 	Texto string `json:"texto" validate:"naovazio" msg:"naovazio:escreva o pedido"`
+	// Contexto é opcional: a conversa e a última ação do chat (conversa.go).
+	Contexto *contextoDoPedido `json:"contexto"`
 }
 
 // interpretar: texto → resposta (ajuda ou proposta de ação). Desligado: 422 LIA.DESLIGADO; texto grande: 422
@@ -108,7 +111,7 @@ func (m *Modulo) interpretar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	e, acessos := quem(r)
-	p, err := m.Interpretar(r.Context(), e, acessos, corpo.Texto)
+	p, err := m.Interpretar(r.Context(), e, acessos, corpo.Texto, corpo.Contexto.contexto())
 	var falha *Indisponivel
 	if errors.As(err, &falha) {
 		w.Header().Set("Retry-After", strconv.Itoa(segundosParaTentarDeNovo))
@@ -138,7 +141,8 @@ func indisponivelProblema(caminho string) erros.Problema {
 // Da reserva em diante o contexto não é cancelado pelo tempo limite da requisição (20 s): o Gemini pode levar
 // 12 s + 1 s + 12 s (principal e reserva, como no Java, abaixo dos 30 s do front) e a cota e o saldo precisam ser
 // devolvidos mesmo se a requisição passar do tempo.
-func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos map[string]bool, texto string) (Proposta, error) {
+func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos map[string]bool, texto string,
+	contexto Contexto) (Proposta, error) {
 	if m.interpretador == nil || !m.interpretador.Ativo() {
 		return Proposta{}, regra("DESLIGADO", "A Lia não está ligada neste ambiente.")
 	}
@@ -159,6 +163,7 @@ func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos ma
 		}
 		repertorio.Categorias = lista[:min(len(lista), maximoDeCategorias)]
 	}
+	repertorio.Contexto = contexto.limpar(repertorio)
 	ctx = context.WithoutCancel(ctx)
 	hoje := m.hoje()
 	if err := m.reservarCota(ctx, e, hoje, repertorio.Licenciado); err != nil {

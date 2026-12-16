@@ -99,6 +99,8 @@ type Repertorio struct {
 	Contrataveis   []Contratavel
 	// Categorias ativas da empresa, para a Lia usar as que já existem; só quando ela pode lançar conta.
 	Categorias []Categoria
+	// Contexto é a conversa até aqui (conversa.go); vazio = pedido solto.
+	Contexto Contexto
 }
 
 // Categoria do cadastro do Financeiro, como vai para o modelo. Tipo vazio = serve para receita e despesa.
