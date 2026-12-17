@@ -40,7 +40,7 @@ func TestCadastroComSenhaEConfirmacaoDeEmail(t *testing.T) {
 	a := montar(t)
 	r, cookie := a.cadastrar(corpoDoCadastro)
 	if r.Tipo != "Bearer" || r.SenhaProvisoria || r.Email != "ana@gmail.com" || r.Usuario != "ana.gestora" || cookie == nil ||
-		strings.Join(r.Modulos, ",") != "CONTRATOS,ESTOQUE,FINANCEIRO,LIA,ORCAMENTOS" || r.TrialAte != "2027-01-06" {
+		strings.Join(r.Modulos, ",") != "COMPRAS,CONTRATOS,ESTOQUE,FINANCEIRO,LIA,ORCAMENTOS" || r.TrialAte != "2027-01-06" {
 		t.Fatalf("resposta: %+v %v", r, cookie)
 	}
 	// Só as boas-vindas (com o e-mail, que é o login): a confirmação do e-mail é a pessoa que pede, pelo aviso no app.

@@ -178,7 +178,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 		codigos = append(codigos, m.Codigo)
 	}
 	ordem := "AUDITORIA CONTRATO_LICENCA EMPRESA IDENTIDADE_ACESSO OPERACAO PLATAFORMA " +
-		"ATIVIDADE CONTRATOS ESTOQUE FINANCEIRO LIA ORCAMENTOS"
+		"ATIVIDADE COMPRAS CONTRATOS ESTOQUE FINANCEIRO LIA ORCAMENTOS"
 	if strings.Join(codigos, " ") != ordem {
 		t.Fatalf("ordem do catálogo: %v", codigos)
 	}
@@ -201,7 +201,7 @@ func TestModulosDaPlataforma(t *testing.T) {
 	a.erro(a.chamar("GET", "/estoque/materiais", a.membroA, ""), 404, "COMUM.NAO_ENCONTRADO")
 	invalido := a.erro(a.chamar("POST", a.licencas(a.empresaA), a.operador, `{"modulo":"ESTOQUE"}`), 422,
 		"CONTRATO_LICENCA.MODULO_INVALIDO")
-	if invalido.Detail != "Módulo inválido: ESTOQUE. Valores aceitos: ATIVIDADE, CONTRATOS, FINANCEIRO, LIA, ORCAMENTOS." {
+	if invalido.Detail != "Módulo inválido: ESTOQUE. Valores aceitos: ATIVIDADE, COMPRAS, CONTRATOS, FINANCEIRO, LIA, ORCAMENTOS." {
 		t.Fatalf("mensagem: %s", invalido.Detail)
 	}
 
@@ -253,6 +253,8 @@ func TestMeusModulosECatalogo(t *testing.T) {
 	a.exigir(a.chamar("GET", "/modulos", a.membroA, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.",
 		 "licenciavel":false,"disponivel":true,"status":null,"validade":null,"incluidoNoPlano":false},
+		{"codigo":"COMPRAS","nome":"Compras","descricao":"Cotação de preços com vários fornecedores, pedido de compra com aprovação e o recebimento, que dá entrada no estoque e gera a conta a pagar.",
+		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, reajuste, medição com retenção, aviso de vencimento por e-mail e PDF anexado.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.",
@@ -279,6 +281,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 
 	a.exigir(a.chamar("GET", "/modulos/catalogo", a.operador, ""), 200, `[
 		{"codigo":"ATIVIDADE","nome":"Atividade da empresa","descricao":"Quem mudou o quê, acessos, uso e plano e os erros que afetaram a empresa.","licenciavel":false},
+		{"codigo":"COMPRAS","nome":"Compras","descricao":"Cotação de preços com vários fornecedores, pedido de compra com aprovação e o recebimento, que dá entrada no estoque e gera a conta a pagar.","licenciavel":true},
 		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, reajuste, medição com retenção, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
 		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Contas a pagar e a receber, caixa e bancos, centros de custo (obras), DRE e resumo do mês.","licenciavel":true},
