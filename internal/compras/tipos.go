@@ -417,17 +417,6 @@ func cnpjValido(d string) bool {
 	return d[12] == digito(12) && d[13] == digito(13)
 }
 
-// documentoFormatado escreve CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00).
-func documentoFormatado(d string) string {
-	switch len(d) {
-	case 11:
-		return d[:3] + "." + d[3:6] + "." + d[6:9] + "-" + d[9:]
-	case 14:
-		return d[:2] + "." + d[2:5] + "." + d[5:8] + "/" + d[8:12] + "-" + d[12:]
-	}
-	return d
-}
-
 var padraoDeEmail = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 
 // emailValido normaliza (sem espaços nas pontas, minúsculo) e confere.

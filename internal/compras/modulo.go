@@ -48,7 +48,7 @@ const (
 	AcessoEditarEstoque = ModuloEstoque + "_EDITAR"
 )
 
-// AcessoEditarFinanceiro: gerar a conta a pagar ao receber exige editar o Financeiro.
+// AcessoEditarFinanceiro é o acesso que gerar a conta a pagar ao receber exige: editar o Financeiro.
 const AcessoEditarFinanceiro = "FINANCEIRO_EDITAR"
 
 // Tabela do módulo.
