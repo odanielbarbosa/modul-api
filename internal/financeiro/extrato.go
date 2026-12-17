@@ -24,6 +24,7 @@ import (
 // espera de uma decisão (a conciliação):
 //
 //   - conciliar com uma conta em aberto de mesmo tipo e valor (a conta fica paga na data do extrato, nesse banco);
+//   - ligar a uma conta que já estava paga, com a baixa feita à mão (conciliar_pagas.go): não soma de novo;
 //   - lançar uma conta nova, já paga, com o que o extrato diz (descrição, valor, data) mais a categoria;
 //   - ignorar (tarifa já lançada de outro jeito, transferência entre contas da empresa...), que dá para desfazer.
 //
@@ -31,7 +32,7 @@ import (
 //
 // O id da linha sai do FITID do banco (UUID v5 da conta bancária com o FITID): importar o mesmo arquivo de novo, ou
 // um período que se sobrepõe, não repete linha. As sugestões de conciliação são calculadas na leitura, a partir das
-// contas em aberto (índice dos pendentes).
+// contas em aberto (índice dos pendentes) e das já pagas perto da data.
 
 // Situações da linha do extrato.
 const (
@@ -73,6 +74,11 @@ func erroLinhaNaoEncontrada(id string) error {
 
 func erroLinhaJaResolvida() error {
 	return regra("LINHA_DO_EXTRATO_JA_RESOLVIDA", "Este lançamento do extrato já foi conciliado ou ignorado.")
+}
+
+func erroConciliacaoDiferente() error {
+	return regra("CONCILIACAO_DIFERENTE", "A conta precisa ser do mesmo tipo (entrada ou saída) e do mesmo "+
+		"valor do lançamento do extrato.")
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -230,6 +236,12 @@ func valorAbsoluto(v Dinheiro) Dinheiro {
 // sugerir escolhe as contas em aberto do mesmo tipo e valor, com vencimento até diasDaSugestao da data do extrato,
 // as mais próximas primeiro.
 func sugerir(l LinhaDoExtrato, abertas []Conta) []Conta {
+	return maisProximas(l, abertas, func(c Conta) string { return c.DataVencimento })
+}
+
+// maisProximas são as contas do tipo e do valor da linha com a data até diasDaSugestao da dela, as mais próximas
+// primeiro, até sugestoesPorLinha.
+func maisProximas(l LinhaDoExtrato, contas []Conta, dataDe func(Conta) string) []Conta {
 	data := dataGravada(l.Data)
 	tipo, valor := tipoDaLinha(l), valorAbsoluto(l.Valor)
 	type candidata struct {
@@ -237,11 +249,11 @@ func sugerir(l LinhaDoExtrato, abertas []Conta) []Conta {
 		dias float64
 	}
 	var achadas []candidata
-	for _, c := range abertas {
+	for _, c := range contas {
 		if c.Tipo != tipo || c.liquido() != valor {
 			continue
 		}
-		v := dataGravada(c.DataVencimento)
+		v := dataGravada(dataDe(c))
 		dias := math.Abs(v.t.Sub(data.t).Hours() / 24)
 		if dias <= diasDaSugestao {
 			achadas = append(achadas, candidata{c, dias})
@@ -347,13 +359,16 @@ type respostaDaLinha struct {
 	Situacao  string               `json:"situacao"`
 	ContaID   *string              `json:"contaId"`
 	Sugestoes []respostaDaSugestao `json:"sugestoes"`
+	// JaPagas são as contas já pagas que podem ser a linha pendente (conciliar_pagas.go).
+	JaPagas []respostaDaJaPaga `json:"jaPagas"`
 	// Regra que bate na linha pendente sem sugestão (regras_do_extrato.go): "Lançar como <categoria>".
 	Regra *respostaDaRegra `json:"regra"`
 }
 
 func deLinha(l LinhaDoExtrato, sugestoes []Conta) respostaDaLinha {
 	r := respostaDaLinha{ID: l.ID, Data: dataGravada(l.Data), Valor: l.Valor, Descricao: l.Descricao,
-		Situacao: l.Situacao, ContaID: nulo(l.ContaID), Sugestoes: []respostaDaSugestao{}}
+		Situacao: l.Situacao, ContaID: nulo(l.ContaID), Sugestoes: []respostaDaSugestao{},
+		JaPagas: []respostaDaJaPaga{}}
 	for _, c := range sugestoes {
 		r.Sugestoes = append(r.Sugestoes, respostaDaSugestao{ID: c.ID, Numero: c.Numero, Descricao: c.Descricao,
 			Valor: c.liquido(), DataVencimento: dataGravada(c.DataVencimento), Categoria: c.Categoria,
@@ -363,7 +378,8 @@ func deLinha(l LinhaDoExtrato, sugestoes []Conta) respostaDaLinha {
 }
 
 // listarExtrato devolve as linhas do extrato do caixa ou banco (situacao=PENDENTE, o padrão, CONCILIADA, IGNORADA
-// ou TODAS), da mais recente à mais antiga; as pendentes vêm com as sugestões de conciliação.
+// ou TODAS), da mais recente à mais antiga; as pendentes vêm com as sugestões de conciliação e
+// as contas já pagas que podem ser a linha.
 func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 	conta, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -390,7 +406,7 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	var abertas []Conta
+	var abertas, pagas []Conta
 	var regras []RegraDoExtrato
 	if situacao == LinhaPendente || situacao == "TODAS" {
 		if abertas, err = m.contasEmAberto(ctx, e); err != nil {
@@ -399,6 +415,11 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 		if regras, err = m.regrasDoExtrato(ctx, e); err != nil {
 			return err
 		}
+		if banco.Tipo != TipoCartao {
+			if pagas, err = m.contasJaPagas(ctx, e, linhas); err != nil {
+				return err
+			}
+		}
 	}
 	sort.SliceStable(linhas, func(i, j int) bool {
 		if linhas[i].Data != linhas[j].Data {
@@ -406,17 +427,20 @@ func (m *Modulo) listarExtrato(w http.ResponseWriter, r *http.Request) error {
 		}
 		return linhas[i].ID < linhas[j].ID
 	})
+	ligadas := contasLigadas(linhas)
 	resposta := make([]respostaDaLinha, 0, len(linhas))
 	for _, l := range linhas {
 		if situacao != "TODAS" && l.Situacao != situacao {
 			continue
 		}
-		var sugestoes []Conta
+		var sugestoes, jaPagas []Conta
 		if l.Situacao == LinhaPendente && banco.Tipo != TipoCartao {
-			sugestoes = sugerir(l, abertas)
+			sugestoes, jaPagas = sugerir(l, abertas), sugerirPagas(l, pagas, ligadas)
 		}
 		linha := deLinha(l, sugestoes)
-		if l.Situacao == LinhaPendente && len(sugestoes) == 0 && l.Valor != 0 {
+		linha.JaPagas = deJaPagas(jaPagas)
+		// com uma conta que pode ser a linha, a regra não oferece o "Lançar como" de um toque (lançaria em dobro)
+		if l.Situacao == LinhaPendente && len(sugestoes)+len(jaPagas) == 0 && l.Valor != 0 {
 			if regra := regraDaLinha(l, regras); regra != nil {
 				resposta := deRegra(*regra)
 				linha.Regra = &resposta
@@ -505,11 +529,9 @@ func (m *Modulo) conciliarLinha(w http.ResponseWriter, r *http.Request) error {
 		case atual.Situacao == Pago:
 			return regra("CONTA_JA_PAGA", "Lançamento já está pago.")
 		case atual.Tipo != tipoDaLinha(l) || atual.liquido() != valorAbsoluto(l.Valor):
-			return regra("CONCILIACAO_DIFERENTE", "A conta precisa ser do mesmo tipo (entrada ou saída) e do mesmo "+
-				"valor do lançamento do extrato.")
+			return erroConciliacaoDiferente()
 		}
-		novo := atual
-		novo.Situacao, novo.DataPagamento, novo.ContaBancariaID = Pago, l.Data, l.ContaBancariaID
+		novo := darBaixa(atual, l.Data, l.ContaBancariaID)
 		novo.Versao = atual.Versao + 1
 		t := m.novaTransacao()
 		if err := m.trocarConta(ctx, t, e, &atual, novo); err != nil {
@@ -602,8 +624,8 @@ func (m *Modulo) ignorarLinha(w http.ResponseWriter, r *http.Request) error {
 	return m.trocarSituacaoDaLinha(w, r, LinhaPendente, LinhaIgnorada)
 }
 
-// desfazerIgnorar volta a linha ignorada para a conciliação. Linha conciliada não volta por aqui: a conta paga se
-// desfaz nas Contas.
+// desfazerIgnorar volta a linha ignorada para a conciliação. A conciliada volta quando se
+// desfaz o pagamento da conta (estorno.go).
 func (m *Modulo) desfazerIgnorar(w http.ResponseWriter, r *http.Request) error {
 	return m.trocarSituacaoDaLinha(w, r, LinhaIgnorada, LinhaPendente)
 }

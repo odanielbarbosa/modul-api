@@ -8,6 +8,7 @@
 //	SK = CONTAID#<id>                   aponta o vencimento da conta (o front só manda o id)
 //	SK = PARCELAMENTO#<id>              os ids das parcelas, em ordem
 //	SK = RECORRENTE#<id>                regra de conta recorrente
+//	SK = OCORRENCIA#<data>#<regra>      a ocorrência da regra que já virou conta (lançada ou dispensada)
 //	SK = CATEGORIA#<id>, CATNOME#<nome minúsculo>          categoria e o nome único
 //	SK = FORNECEDORCLIENTE#<id>, FORNECEDORCLIENTENOME#<nome minúsculo>
 //	SK = CENTRO#<id>, CENTRONOME#<nome minúsculo>, ORCAMENTO#<id do centro de custo>
@@ -236,10 +237,12 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/contas/parcelamentos/{parcelamentoId}/cancelar", m.cancelarParcelamento)
 	r("PUT", "/contas/{id}", m.editarConta)
 	r("POST", "/contas/{id}/pagar", m.pagarConta)
+	r("POST", "/contas/{id}/estornar", m.estornarConta)
 	r("POST", "/contas/{id}/cancelar", m.cancelarConta)
 
 	r("POST", "/contas-recorrentes", m.registrarRecorrente)
 	r("POST", "/contas-recorrentes/{id}/cancelar", m.cancelarRecorrente)
+	r("POST", "/contas-recorrentes/{id}/dispensar", m.dispensarOcorrencia)
 
 	r("GET", "/contas/{contaId}/comprovantes", m.listarComprovantes)
 	r("POST", "/contas/{contaId}/comprovantes", m.anexarComprovante)
@@ -255,6 +258,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("POST", "/contas-bancarias/{id}/extrato", m.importarExtrato)
 	r("GET", "/contas-bancarias/{id}/extrato", m.listarExtrato)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/conciliar", m.conciliarLinha)
+	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/ligar", m.ligarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/lancar", m.lancarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/ignorar", m.ignorarLinha)
 	r("POST", "/contas-bancarias/{id}/extrato/{linhaId}/desfazer", m.desfazerIgnorar)

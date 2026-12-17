@@ -34,6 +34,14 @@ type linhaDeTeste struct {
 		Numero int64   `json:"numero"`
 		Valor  float64 `json:"valor"`
 	} `json:"sugestoes"`
+	JaPagas []struct {
+		ID            string `json:"id"`
+		DataPagamento string `json:"dataPagamento"`
+		SemBanco      bool   `json:"semBanco"`
+	} `json:"jaPagas"`
+	Regra *struct {
+		Texto string `json:"texto"`
+	} `json:"regra"`
 }
 
 func (a *ambiente) extrato(token, conta, situacao string) []linhaDeTeste {

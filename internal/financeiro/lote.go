@@ -120,8 +120,7 @@ func (m *Modulo) pagarEmLote(w http.ResponseWriter, r *http.Request) error {
 		case Pago:
 			return atual, false, regra("CONTA_JA_PAGA", "Lançamento já está pago.")
 		}
-		novo := atual
-		novo.Situacao, novo.DataPagamento, novo.ContaBancariaID = Pago, data.String(), banco
+		novo := darBaixa(atual, data.String(), banco)
 		if forma != "" {
 			novo.FormaDePagamento = forma
 		}

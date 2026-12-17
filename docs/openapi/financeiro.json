@@ -836,6 +836,53 @@
         "tags" : [ "financeiro-conta-recorrente-controller" ]
       }
     },
+    "/financeiro/contas-recorrentes/{id}/dispensar" : {
+      "post" : {
+        "description" : "Dispensa UMA ocorrência em aberto da recorrente (a que não vai ser paga): grava a conta dela já CANCELADO e ela sai das projeções; as outras continuam. 409 OCORRENCIA_JA_LANCADA; 422 OCORRENCIA_INVALIDA (a regra não vence nesta data), RECORRENTE_DESATIVADO; 404 RECORRENTE_NAO_ENCONTRADO.",
+        "operationId" : "dispensarOcorrencia",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroDispensarOcorrenciaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-recorrente-controller" ]
+      }
+    },
     "/financeiro/contas/exportar" : {
       "get" : {
         "operationId" : "exportar",
@@ -1262,6 +1309,52 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/FinanceiroPagarContaCommand"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroContaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-conta-controller" ]
+      }
+    },
+    "/financeiro/contas/{id}/estornar" : {
+      "post" : {
+        "description" : "Desfaz o pagamento: a conta PAGO volta a PENDENTE, sem data de pagamento nem caixa ou banco; os totais, o saldo do caixa ou banco e o do cartão (na fatura) voltam ao que eram, o desconto, o acréscimo e a forma postos na baixa saem, e a linha do extrato conciliada com ela volta a PENDENTE. Os comprovantes ficam. 422 CONTA_NAO_PAGA, CONTA_DO_CARTAO (compra no cartão: desfaça o da fatura); 409 COMUM.CONFLITO_DE_VERSAO; 404 CONTA_NAO_ENCONTRADA.",
+        "operationId" : "estornarConta",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroEstornarContaCommand"
               }
             }
           }
@@ -1906,6 +1999,61 @@
       "post" : {
         "description" : "Liga a linha a uma conta em aberto do mesmo tipo e valor: a conta fica paga na data do extrato, neste caixa ou banco. 422 LINHA_DO_EXTRATO_JA_RESOLVIDA, CONCILIACAO_DIFERENTE, CONTA_JA_PAGA, CONTA_CANCELADA; 404 LINHA_DO_EXTRATO_NAO_ENCONTRADA, CONTA_NAO_ENCONTRADA.",
         "operationId" : "conciliarLinhaDoExtrato",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "path",
+          "name" : "linhaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FinanceiroConciliarLinhaCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FinanceiroLinhaDoExtratoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "financeiro-extrato-controller" ]
+      }
+    },
+    "/financeiro/contas-bancarias/{id}/extrato/{linhaId}/ligar" : {
+      "post" : {
+        "description" : "Liga a linha a uma conta que JÁ ESTAVA PAGA, do mesmo tipo e valor, sem mexer no pagamento nem na data. A paga sem caixa ou banco passa a ser a deste extrato (e entra no saldo dele uma vez). 422 LINHA_DO_EXTRATO_JA_RESOLVIDA, CONTA_NAO_PAGA, CONCILIACAO_DIFERENTE, CONTA_PAGA_EM_OUTRO_BANCO, CONTA_JA_CONCILIADA, CONTA_DO_CARTAO; 404 LINHA_DO_EXTRATO_NAO_ENCONTRADA, CONTA_NAO_ENCONTRADA.",
+        "operationId" : "ligarLinhaDoExtrato",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3756,6 +3904,26 @@
           }
         }
       },
+      "FinanceiroEstornarContaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "FinanceiroDispensarOcorrenciaCommand" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Vencimento da ocorrência"
+          }
+        },
+        "required" : [ "data" ]
+      },
       "FinanceiroRegistrarContaCommand" : {
         "type" : "object",
         "properties" : {
@@ -3810,6 +3978,11 @@
             "type" : "string",
             "format" : "uuid",
             "description" : "Centro de custo da conta (opcional; ausente = geral da empresa; ao efetivar a ocorrência de um recorrente, ausente = o centro de custo da regra). Centro de custo de outra empresa ou inexistente → 404 FINANCEIRO.CENTRO_DE_CUSTO_NAO_ENCONTRADO."
+          },
+          "dataDaOcorrencia" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Com recorrenteId: o vencimento original da ocorrência, quando a conta é lançada com outra data. Ausente = o próprio vencimento. 422 OCORRENCIA_INVALIDA; 409 OCORRENCIA_JA_LANCADA."
           },
           "recorrenteId" : {
             "type" : "string",
@@ -4268,6 +4441,40 @@
         },
         "required" : [ "categoria", "dataVencimento", "descricao", "id", "numero", "valor" ]
       },
+      "FinanceiroContaJaPagaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "categoria" : {
+            "type" : "string"
+          },
+          "dataPagamento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "descricao" : {
+            "type" : "string"
+          },
+          "fornecedorOuClienteNome" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "numero" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "semBanco" : {
+            "type" : "boolean",
+            "description" : "Paga sem caixa ou banco: ligar põe o deste extrato"
+          },
+          "valor" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "categoria", "dataPagamento", "descricao", "id", "numero", "semBanco", "valor" ]
+      },
       "FinanceiroLinhaDoExtratoResponse" : {
         "type" : "object",
         "properties" : {
@@ -4286,6 +4493,13 @@
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "jaPagas" : {
+            "type" : "array",
+            "description" : "Na linha pendente: contas já pagas do mesmo tipo e valor, com pagamento em data próxima, que podem ser ela (POST .../ligar)",
+            "items" : {
+              "$ref" : "#/components/schemas/FinanceiroContaJaPagaResponse"
+            }
           },
           "situacao" : {
             "type" : "string",
@@ -4310,7 +4524,7 @@
             } ]
           }
         },
-        "required" : [ "data", "descricao", "id", "regra", "situacao", "sugestoes", "valor" ]
+        "required" : [ "data", "descricao", "id", "jaPagas", "regra", "situacao", "sugestoes", "valor" ]
       },
       "FinanceiroConciliarLinhaCommand" : {
         "type" : "object",

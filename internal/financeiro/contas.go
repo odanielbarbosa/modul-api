@@ -71,8 +71,13 @@ type Conta struct {
 	// SemRegua: a conta a receber desligou a régua de cobrança (regua.go).
 	SemRegua bool  `dynamodbav:"semRegua,omitempty"`
 	Versao   int64 `dynamodbav:"versao"`
+	// Ocorrencia é a data original da ocorrência da regra (RecorrenteID) que a conta efetivou; o vencimento pode
+	// mudar depois. Vazia na conta de antes do campo: vale o vencimento (ocorrencias.go).
+	Ocorrencia string `dynamodbav:"ocorrencia,omitempty"`
+	// AntesDaBaixa é o que a baixa pode ter trocado, para o estorno devolver (estorno.go); só na conta paga.
+	AntesDaBaixa *Baixa `dynamodbav:"antesDaBaixa,omitempty"`
 
-	// projetada = ocorrência futura de uma regra recorrente, montada na leitura (não existe no banco).
+	// projetada = ocorrência em aberto de uma regra recorrente, montada na leitura (não existe no banco).
 	projetada bool
 }
 
@@ -194,6 +199,9 @@ func (m *Modulo) trocarConta(ctx context.Context, t *transacao, e tenant.Empresa
 		}
 	}
 	d.somar(novo, 1)
+	if err := m.marcarOcorrencia(t, e, atual, novo); err != nil {
+		return err
+	}
 	if err := m.trocarPonteirosDoRateio(t, e, atual, novo, sk); err != nil {
 		return err
 	}
@@ -261,6 +269,12 @@ func (m *Modulo) gravarNovos(ctx context.Context, e tenant.EmpresaID, novos []Co
 // mudança (que confere de novo a versão informada e a situação); sem gravar = devolve o lido.
 func (m *Modulo) alterarConta(ctx context.Context, e tenant.EmpresaID, id string,
 	mudar func(atual Conta) (Conta, bool, error)) (Conta, error) {
+	return m.alterarContaCom(ctx, e, id, mudar, nil)
+}
+
+// alterarContaCom é o alterarConta que põe algo mais na transação (junto, com a conta como foi lida na tentativa).
+func (m *Modulo) alterarContaCom(ctx context.Context, e tenant.EmpresaID, id string,
+	mudar func(atual Conta) (Conta, bool, error), junto func(t *transacao, atual Conta) error) (Conta, error) {
 	for tentativa := 1; ; tentativa++ {
 		atual, ok, err := m.conta(ctx, e, id)
 		if err != nil {
@@ -277,6 +291,11 @@ func (m *Modulo) alterarConta(ctx context.Context, e tenant.EmpresaID, id string
 		t := m.novaTransacao()
 		if err := m.trocarConta(ctx, t, e, &atual, novo); err != nil {
 			return Conta{}, err
+		}
+		if junto != nil {
+			if err := junto(t, atual); err != nil {
+				return Conta{}, err
+			}
 		}
 		err = m.executar(ctx, t)
 		if dynamo.CondicaoFalhou(err) {
@@ -423,6 +442,9 @@ type pedidoDeConta struct {
 	CentroDeCustoID       *idJSON         `json:"centroDeCustoId"`
 	FornecedorOuClienteID *idJSON         `json:"fornecedorOuClienteId"`
 	Rateio                []pedidoDeParte `json:"rateio"`
+	// DataDaOcorrencia é o vencimento original da ocorrência (com recorrenteId), quando a conta é lançada com outro
+	// vencimento; ausente = o próprio vencimento.
+	DataDaOcorrencia Data `json:"dataDaOcorrencia"`
 	complementosDoPedido
 }
 
@@ -465,7 +487,13 @@ func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
 		if !ok {
 			return erroRecorrenteNaoEncontrado(id)
 		}
-		l.RecorrenteID = id
+		l.RecorrenteID, l.Ocorrencia = id, l.DataVencimento
+		if !p.DataDaOcorrencia.Zero() {
+			if !regra.venceEm(p.DataDaOcorrencia) {
+				return erroOcorrenciaInvalida()
+			}
+			l.Ocorrencia = p.DataDaOcorrencia.String()
+		}
 		if l.CentroDeCustoID == "" {
 			l.CentroDeCustoID, l.CentroDeCustoNome = regra.CentroDeCustoID, regra.CentroDeCustoNome
 		}
@@ -487,12 +515,18 @@ func (m *Modulo) registrarConta(w http.ResponseWriter, r *http.Request) error {
 	if err := m.aplicarRateio(ctx, e, &l, p.Rateio); err != nil {
 		return err
 	}
-	novos := []Conta{l}
-	if err := m.gravarNovos(ctx, e, novos, nil); err != nil {
+	if l.RecorrenteID != "" {
+		err = m.gravarOcorrencia(ctx, e, &l)
+	} else {
+		novos := []Conta{l}
+		err = m.gravarNovos(ctx, e, novos, nil)
+		l = novos[0]
+	}
+	if err != nil {
 		return err
 	}
 	w.Header().Set("Location", raiz+"/contas/"+l.ID)
-	return web.JSON(w, http.StatusCreated, deConta(e, novos[0]))
+	return web.JSON(w, http.StatusCreated, deConta(e, l))
 }
 
 // pedidoDeEdicao é o EditarContaCommand (sem mensagens próprias: as padrão do Bean Validation).
@@ -561,6 +595,7 @@ func (m *Modulo) editarConta(w http.ResponseWriter, r *http.Request) error {
 		novo.Tipo, novo.Valor, novo.Descricao = tipo, p.Valor.centavos, strings.TrimSpace(p.Descricao)
 		novo.CategoriaID, novo.Categoria = c.ID, c.Nome
 		novo.DataVencimento = p.DataVencimento.String()
+		lembrarOcorrencia(atual, &novo)
 		if err := p.aplicar(&novo); err != nil {
 			return atual, false, err
 		}
@@ -622,8 +657,7 @@ func (m *Modulo) pagarConta(w http.ResponseWriter, r *http.Request) error {
 		case Pago:
 			return atual, false, regra("CONTA_JA_PAGA", "Lançamento já está pago.")
 		}
-		novo := atual
-		novo.Situacao, novo.DataPagamento, novo.ContaBancariaID = Pago, data.String(), conta
+		novo := darBaixa(atual, data.String(), conta)
 		desconto, acrescimo := p.Desconto, p.Acrescimo
 		if !desconto.presente {
 			desconto = valorInformado{presente: true, centavos: atual.Desconto}

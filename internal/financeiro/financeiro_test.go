@@ -565,6 +565,11 @@ func TestRecorrenteEListagem(t *testing.T) {
 		pagina.Itens[0].Numero != nil || pagina.Itens[0].Versao != nil || *pagina.Itens[0].CentroDeCustoNome != "Galpão" {
 		t.Fatalf("dezembro: %+v", pagina)
 	}
+	// a vigência é de janeiro, mas a regra foi criada em dezembro: os meses de antes não viram atrasados
+	a.ok(200, a.a, "GET", "/contas?fim=2026-11-30", "", &pagina)
+	if pagina.TotalItens != 1 || pagina.Itens[0].Descricao != "Antigo" {
+		t.Fatalf("antes da criação: %+v", pagina)
+	}
 	// até o fim da vigência: dez, jan, fev (28), mar
 	a.ok(200, a.a, "GET", "/contas?tipo=DESPESA&centroDeCustoId="+centroDeCusto+"&ordenar=dataVencimento,asc", "", &pagina)
 	datas := []string{}
@@ -784,8 +789,10 @@ func TestIsolamento(t *testing.T) {
 		{"PUT", "/contas/" + l.ID, edicao, "CONTA_NAO_ENCONTRADA"},
 		{"POST", "/contas/" + l.ID + "/pagar", "", "CONTA_NAO_ENCONTRADA"},
 		{"POST", "/contas/" + l.ID + "/cancelar", "", "CONTA_NAO_ENCONTRADA"},
+		{"POST", "/contas/" + l.ID + "/estornar", "", "CONTA_NAO_ENCONTRADA"},
 		{"POST", "/contas/parcelamentos/" + *parcelas[0].ParcelamentoID + "/cancelar", "", "PARCELAMENTO_NAO_ENCONTRADO"},
 		{"POST", "/contas-recorrentes/" + regra.ID + "/cancelar", "", "RECORRENTE_NAO_ENCONTRADO"},
+		{"POST", "/contas-recorrentes/" + regra.ID + "/dispensar", `{"data":"2027-01-31"}`, "RECORRENTE_NAO_ENCONTRADO"},
 		{"GET", "/contas/" + l.ID + "/comprovantes", "", "CONTA_NAO_ENCONTRADA"},
 		{"GET", "/contas/" + l.ID + "/comprovantes/" + uuid.NewString(), "", "ANEXO_NAO_ENCONTRADO"},
 		{"DELETE", "/contas/" + l.ID + "/comprovantes/" + uuid.NewString(), "", "ANEXO_NAO_ENCONTRADO"},

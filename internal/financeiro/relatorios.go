@@ -476,7 +476,7 @@ func (m *Modulo) secaoResumo(ctx context.Context, e tenant.EmpresaID, hoje Data)
 	if err != nil {
 		return secaoDoRelatorio{}, err
 	}
-	abertas, err := m.pendentesAte(ctx, e, hoje.MaisDias(-1), 1000)
+	abertas, err := m.emAbertoAte(ctx, e, hoje.MaisDias(-1), 1000)
 	if err != nil {
 		return secaoDoRelatorio{}, err
 	}
@@ -518,7 +518,7 @@ func (m *Modulo) secaoResumo(ctx context.Context, e tenant.EmpresaID, hoje Data)
 
 // secaoDaSemana: as contas em aberto do tipo até daqui a 6 dias, as atrasadas primeiro.
 func (m *Modulo) secaoDaSemana(ctx context.Context, e tenant.EmpresaID, hoje Data, tipo string) (secaoDoRelatorio, error) {
-	todas, err := m.pendentesAte(ctx, e, hoje.MaisDias(6), 2000)
+	todas, err := m.emAbertoAte(ctx, e, hoje.MaisDias(6), 2000)
 	if err != nil {
 		return secaoDoRelatorio{}, err
 	}

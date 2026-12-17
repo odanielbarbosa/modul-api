@@ -11,7 +11,8 @@ import (
 )
 
 // Quem me deve: as receitas em aberto já vencidas, agrupadas por cliente (as sem cliente num grupo só), do maior total
-// para o menor. Lê o índice das pendentes (GSI3) até ontem: nada de varrer as contas pagas.
+// para o menor. Lê o índice das pendentes (GSI3), nada de varrer as contas pagas, e soma as ocorrências vencidas dos
+// recorrentes que ninguém lançou (ocorrencias.go).
 
 type respostaDoDevedor struct {
 	FornecedorOuClienteID *string  `json:"fornecedorOuClienteId"`
@@ -41,9 +42,13 @@ func (m *Modulo) devedores(ctx context.Context, e tenant.EmpresaID) ([]respostaD
 	if err != nil {
 		return nil, err
 	}
+	projetadas, err := m.projetar(ctx, e, filtro{tipo: Receita, situacao: Pendente, fim: hoje.MaisDias(-1)})
+	if err != nil {
+		return nil, err
+	}
 	grupos := map[string]*respostaDoDevedor{}
 	var ordem []string
-	for _, c := range abertas {
+	for _, c := range append(abertas, projetadas...) {
 		if c.Tipo != Receita || c.Situacao != Pendente || c.ehFatura() {
 			continue
 		}
