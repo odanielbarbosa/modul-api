@@ -177,6 +177,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 
 	r("POST", "/entradas", m.registrarEntradaComNota)
 	r("GET", "/entradas/{id}", m.buscarEntrada)
+	r("POST", "/entradas/{id}/cancelar", m.cancelarEntrada)
 	r("POST", "/entradas/xml", m.lerXMLDaNota)
 
 	r("GET", "/requisicoes", m.listarRequisicoes)

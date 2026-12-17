@@ -161,6 +161,44 @@
         "tags" : [ "estoque-entrada-controller" ]
       }
     },
+    "/estoque/entradas/{id}/cancelar" : {
+      "post" : {
+        "operationId" : "cancelarEntrada",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EstoqueCancelamentoDaEntradaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "estoque-entrada-controller" ],
+        "summary" : "Cancela a entrada inteira da nota",
+        "description" : "Cancela todos os movimentos da entrada que ainda valem (o saldo sai do local) e as contas a pagar PENDENTES que ela gerou no Financeiro. 422 ESTOQUE.SALDO_INSUFICIENTE = algum material já saiu (nada é cancelado); 422 ESTOQUE.ENTRADA_COM_CONTA_PAGA = a nota tem conta já paga (nada é cancelado); 409 ESTOQUE.ENTRADA_JA_CANCELADA = não há mais o que cancelar; 404 ESTOQUE.ENTRADA_NAO_ENCONTRADA."
+      }
+    },
     "/estoque/inventarios" : {
       "get" : {
         "description" : "Os 20 inventários mais recentes (do local, com localId), sem as contagens.",
@@ -958,7 +996,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "estoque-movimento-controller" ]
+        "tags" : [ "estoque-movimento-controller" ],
+        "description" : "Só este movimento. Se ele veio de uma nota que gerou conta a pagar, a conta não muda: para cancelar tudo, POST /estoque/entradas/{id}/cancelar."
       }
     },
     "/estoque/requisicoes" : {
@@ -1345,6 +1384,22 @@
         },
         "required" : [ "localOrigemId" ]
       },
+      "EstoqueCancelamentoDaEntradaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contasCanceladas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "entrada" : {
+            "$ref" : "#/components/schemas/EstoqueEntradaResponse"
+          },
+          "movimentosCancelados" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "EstoqueCancelarRequisicaoCommand" : {
         "type" : "object",
         "properties" : {
@@ -1425,6 +1480,19 @@
           }
         },
         "required" : [ "parcelas" ]
+      },
+      "EstoqueContasDaEntradaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "pagas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pendentes" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "EstoqueCriarLocalCommand" : {
         "type" : "object",
@@ -1577,6 +1645,11 @@
       "EstoqueEntradaResponse" : {
         "type" : "object",
         "properties" : {
+          "canceladoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando a entrada inteira foi cancelada; null = não foi (os materiais podem ter sido cancelados um a um)."
+          },
           "centroDeCustoId" : {
             "type" : "string",
             "format" : "uuid"
@@ -1588,6 +1661,10 @@
               "format" : "uuid"
             },
             "description" : "Contas a pagar geradas no Financeiro (vazio = não gerou)."
+          },
+          "contas" : {
+            "$ref" : "#/components/schemas/EstoqueContasDaEntradaResponse",
+            "description" : "As contas a pagar vivas que a nota gerou (na leitura e no cancelamento); null = não gerou nenhuma."
           },
           "criadoEm" : {
             "type" : "string",

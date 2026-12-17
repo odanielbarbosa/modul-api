@@ -139,6 +139,12 @@ obra no Financeiro pela porta `ObrasDoOrcamento` com um id fixo (UUID v5 do orç
 nunca duas) e cria o contrato já com o `centroDeCustoId`; o orçamento guarda o id da obra. "Abrir a obra" depois do
 contrato liga o contrato pela porta dos Contratos (`LigarCentroDeCusto`, só se ele ainda não tem centro).
 
+**Cancelar a entrada inteira (estoque, `entradas_cancelar.go`).** Uma transação marca os movimentos da nota que ainda
+valem, tira o saldo deles (condicionado), põe `canceladoEm` na `ENTRADA#` e cancela as contas a pagar pendentes (as
+gravações vêm prontas da porta `CancelamentoDoEstoque` do Financeiro, com a versão lida). Se não couber em 100 itens
+(muitas parcelas), o estoque vai primeiro e as contas em seguida; chamar de novo termina o que faltou. Conta já paga
+recusa tudo.
+
 **Material na obra (estoque, `obra.go`).** A saída pode levar a obra (um centro de custo do Financeiro, conferido
 pela porta `NomeDoCentroDeCusto`; cópia do nome) e grava o valor congelado: quantidade × custo médio do material
 naquele momento (o médio muda depois; a saída já gravada não). Com a obra, a mesma transação grava a cópia da saída

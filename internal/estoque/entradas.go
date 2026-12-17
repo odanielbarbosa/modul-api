@@ -21,7 +21,7 @@ import (
 //
 // Gerar conta a pagar (opcional): as parcelas são lançadas no Financeiro ANTES da gravação do estoque (a porta é
 // idempotente pela entrada); se a gravação do estoque falhar de vez, as contas lançadas são canceladas. A entrada
-// guarda os ids das contas e cada conta guarda o id da entrada.
+// guarda os ids das contas e cada conta guarda o id da entrada. Cancelar a entrada inteira: entradas_cancelar.go.
 
 // maximoDeItensNaEntrada cabe numa transação: 4 itens por material (custo, uso, saldo, movimento) + local, uso do
 // local e a entrada.
@@ -51,6 +51,8 @@ type Entrada struct {
 	ContaIDs            []string        `dynamodbav:"contaIds,omitempty"`
 	CentroDeCustoID     string          `dynamodbav:"centroDeCustoId,omitempty"`
 	CriadoEm            int64           `dynamodbav:"criadoEm"`
+	// CanceladoEm de quem cancelou a entrada inteira (entradas_cancelar.go); cancelar item por item não o grava.
+	CanceladoEm int64 `dynamodbav:"canceladoEm,omitempty"`
 }
 
 // ItemDaEntrada é um material da entrada (o movimento que ele gerou).
@@ -126,6 +128,14 @@ type respostaDaEntrada struct {
 	ContaIDs            []string                  `json:"contaIds"`
 	CentroDeCustoID     *string                   `json:"centroDeCustoId"`
 	CriadoEm            Instante                  `json:"criadoEm"`
+	CanceladoEm         *Instante                 `json:"canceladoEm"`
+	// Contas a pagar vivas que a nota gerou (só na leitura e no cancelamento; null = não gerou nenhuma).
+	Contas *respostaDasContasDaEntrada `json:"contas"`
+}
+
+type respostaDasContasDaEntrada struct {
+	Pendentes int `json:"pendentes"`
+	Pagas     int `json:"pagas"`
 }
 
 func (c cadastrosLidos) entrada(en Entrada) respostaDaEntrada {
@@ -137,6 +147,10 @@ func (c cadastrosLidos) entrada(en Entrada) respostaDaEntrada {
 		CentroDeCustoID: nulo(en.CentroDeCustoID), CriadoEm: Instante(en.CriadoEm)}
 	if r.ContaIDs == nil {
 		r.ContaIDs = []string{}
+	}
+	if en.CanceladoEm != 0 {
+		quando := Instante(en.CanceladoEm)
+		r.CanceladoEm = &quando
 	}
 	if l, ok := c.locais[en.LocalID]; ok {
 		r.LocalNome = l.Nome
@@ -476,17 +490,13 @@ func (m *Modulo) buscarEntrada(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	ctx, e := r.Context(), empresa(r)
-	var en Entrada
-	ok, err := m.obter(ctx, e, skEntrada(id), &en)
+	en, err := m.entradaExistente(ctx, e, id)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return naoEncontrado("ENTRADA_NAO_ENCONTRADA", "Entrada "+id+" não existe.")
-	}
-	c, err := m.lerCadastros(ctx, e)
+	resp, err := m.responderEntrada(ctx, e, en)
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, c.entrada(en))
+	return web.JSON(w, http.StatusOK, resp)
 }
