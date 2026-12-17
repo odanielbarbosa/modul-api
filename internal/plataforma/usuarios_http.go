@@ -333,7 +333,8 @@ type pedidoDeEditarUsuario struct {
 }
 
 // editarUsuario: nome, acessos e, quando vierem, o usuário e o e-mail; versao = trava otimista. Trocar o usuário não
-// derruba as sessões (o token leva o id, não o login).
+// derruba as sessões (o token leva o id, não o login). O e-mail e o usuário só mudam pela empresa de origem da pessoa, e
+// ninguém tira da empresa o último que gerencia usuários (protecoes.go).
 func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 	var pedido pedidoDeEditarUsuario
 	if err := web.LerJSON(r, &pedido); err != nil {
@@ -371,14 +372,24 @@ func (m *Modulo) editarUsuario(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	if depois.Email != u.Email || depois.Login != u.Login {
+		if err := m.exigirPodeMudarOLogin(r.Context(), ch, u); err != nil {
+			return err
+		}
+	}
+	conferencia, err := m.garantirQuemGerencie(r.Context(), ch, u, &depois)
+	if err != nil {
+		return err
+	}
+	salvo, err := m.salvarUsuario(r.Context(), u, depois, conferencia...)
 	if err != nil {
 		return err
 	}
 	return web.JSON(w, http.StatusOK, m.comEmpresaDeOrigem(r.Context(), salvo))
 }
 
-// inativarUsuario: não entra mais e todas as sessões caem.
+// inativarUsuario: não entra mais e todas as sessões caem. Ninguém inativa a si mesmo, nem o último que gerencia os
+// usuários da empresa (protecoes.go).
 func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	u, ch, err := m.usuarioAlvo(r)
 	if err != nil {
@@ -387,6 +398,9 @@ func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if err := ch.exigirPodeGerenciar(u); err != nil {
 		return err
 	}
+	if u.ID == ch.id {
+		return errInativarASiMesmo
+	}
 	depois := u
 	depois.Situacao = UsuarioInativo
 	if !u.DeOutraEmpresa() {
@@ -394,7 +408,11 @@ func (m *Modulo) inativarUsuario(w http.ResponseWriter, r *http.Request) error {
 		// inativo (a versão nova derruba o token de lá; as sessões das outras empresas seguem).
 		depois.GeracaoDeSessoes++
 	}
-	salvo, err := m.salvarUsuario(r.Context(), u, depois)
+	conferencia, err := m.garantirQuemGerencie(r.Context(), ch, u, &depois)
+	if err != nil {
+		return err
+	}
+	salvo, err := m.salvarUsuario(r.Context(), u, depois, conferencia...)
 	if err != nil {
 		return err
 	}
@@ -436,13 +454,16 @@ type respostaDoReset struct {
 }
 
 // resetarSenha gera uma senha provisória (9 bytes em base64url, como o Java), devolvida uma vez; as sessões caem e
-// o usuário troca a senha no próximo login.
+// o usuário troca a senha no próximo login. A senha vale em todas as empresas da pessoa: ver exigirPodeMudarOLogin.
 func (m *Modulo) resetarSenha(w http.ResponseWriter, r *http.Request) error {
 	u, ch, err := m.usuarioAlvo(r)
 	if err != nil {
 		return err
 	}
 	if err := ch.exigirPodeGerenciar(u); err != nil {
+		return err
+	}
+	if err := m.exigirPodeMudarOLogin(r.Context(), ch, u); err != nil {
 		return err
 	}
 	b := make([]byte, 9)
@@ -511,7 +532,7 @@ func (m *Modulo) administradoresPorEmpresa(w http.ResponseWriter, r *http.Reques
 		}
 		var ativos int64
 		for _, u := range usuarios {
-			if u.Ativo() && contem(u.Acessos, acessoUsuariosEditar) {
+			if gerenciaUsuarios(u) {
 				ativos++
 			}
 		}

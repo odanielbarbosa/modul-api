@@ -92,7 +92,10 @@ pessoa tem a empresa de ORIGEM no próprio cadastro e, em cada outra empresa da 
 partição dela (o que não existe = o caso de antes do multiempresa: nada a migrar). O plano e as licenças da
 secundária são os da titular (licencas resolve a titular pela porta da plataforma); o limite de empresas é o do plano
 (`limiteDeEmpresas`, nulo = 1) mais as empresas extras vigentes e não revogadas (`EMPRESA_EXTRA#`, na titular); o de usuários conta
-as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga).
+as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga) e é também o número de Uso e plano. A senha e o
+e-mail valem em todas as empresas da pessoa: só mudam pela de origem, por quem tem os acessos dela também nas outras
+(ou administra a titular). Inativar, editar acessos e remover vínculo nunca deixam a empresa sem ninguém ativo com
+`USUARIOS_EDITAR`: a transação confere a `versao` do outro que fica.
 
 **Quem me deve (financeiro, `devedores.go`).** Lê só o índice das contas em aberto (GSI3, `PENDENTE`, por
 vencimento), fica com as receitas vencidas antes de hoje e agrupa por cliente na memória; o nome, o telefone e o e-mail

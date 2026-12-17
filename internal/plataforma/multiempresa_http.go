@@ -560,6 +560,10 @@ func (m *Modulo) excluirVinculo(w http.ResponseWriter, r *http.Request) error {
 	if err := ch.exigirPodeGerenciar(u); err != nil {
 		return err
 	}
+	conferencia, err := m.garantirQuemGerencie(ctx, ch, u, nil)
+	if err != nil {
+		return err
+	}
 	trilha, err := m.itensDaTrilha(m.registroDoUsuario(ctx, &u, nil))
 	if err != nil {
 		return err
@@ -568,8 +572,11 @@ func (m *Modulo) excluirVinculo(w http.ResponseWriter, r *http.Request) error {
 		{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: chaveDoVinculo(idDaEmpresa(u.EmpresaID), u.ID),
 			ConditionExpression: aws.String("attribute_exists(PK)")}},
 		m.sairDaEmpresa(u, u.EmpresaID),
-	}, trilha...)
+	}, append(conferencia, trilha...)...)
 	_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: itens})
+	if conferenciaRecusada(err, itens) {
+		return erros.VersaoDesatualizada
+	}
 	switch indiceRecusado(err) {
 	case 0:
 		return errUsuarioNaoEncontrado(u.ID)

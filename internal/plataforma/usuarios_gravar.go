@@ -79,6 +79,8 @@ func (m *Modulo) salvarUsuario(ctx context.Context, antes, depois Usuario, extra
 	switch i := indiceRecusado(err); {
 	case vagaDisputada(err, itens):
 		return Usuario{}, errVagaDisputada
+	case conferenciaRecusada(err, itens):
+		return Usuario{}, erros.VersaoDesatualizada
 	case i == 0, i >= unicos && i < doUsuario:
 		return Usuario{}, erros.VersaoDesatualizada
 	case i > 0 && i < unicos:

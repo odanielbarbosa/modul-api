@@ -45,6 +45,9 @@ type Usuario struct {
 // Usuarios lê os usuários de uma empresa (dono: módulo plataforma).
 type Usuarios interface {
 	UsuariosComUltimoAcesso(ctx context.Context, empresa tenant.EmpresaID) ([]Usuario, error)
+	// UsuariosNoLimite é quantas pessoas ativas contam no limite do plano: as da conta inteira (a empresa titular e as
+	// outras), cada uma uma vez.
+	UsuariosNoLimite(ctx context.Context, empresa tenant.EmpresaID) (int, error)
 }
 
 // LoginFalho são os logins falhos numa conta da empresa numa hora, de um IP, com o e-mail já mascarado.

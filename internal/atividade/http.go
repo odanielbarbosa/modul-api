@@ -483,7 +483,8 @@ type usoEPlanoResposta struct {
 	Licencas         []licencaDaEmpresa `json:"licencas"`
 }
 
-// usoEPlano: plano, módulos (do plano e avulsos), licenças e vencimentos, usuários ativos × limite do plano.
+// usoEPlano: plano, módulos (do plano e avulsos), licenças e vencimentos, usuários ativos × limite do plano (os da
+// conta inteira: a contagem que o limite usa).
 func (m *Modulo) usoEPlano(w http.ResponseWriter, r *http.Request) error {
 	c := &consulta{valores: r.URL.Query()}
 	empresa, err := empresaDaConsulta(r, c)
@@ -494,16 +495,11 @@ func (m *Modulo) usoEPlano(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	usuarios, err := m.d.Usuarios.UsuariosComUltimoAcesso(r.Context(), empresa)
+	usuarios, err := m.d.Usuarios.UsuariosNoLimite(r.Context(), empresa)
 	if err != nil {
 		return err
 	}
-	resp := usoEPlanoResposta{Modulos: []moduloLiberado{}, Licencas: []licencaDaEmpresa{}}
-	for _, u := range usuarios {
-		if u.Ativo {
-			resp.UsuariosAtivos++
-		}
-	}
+	resp := usoEPlanoResposta{UsuariosAtivos: int64(usuarios), Modulos: []moduloLiberado{}, Licencas: []licencaDaEmpresa{}}
 	if p := contratado.Plano; p != nil {
 		resp.Plano = &planoDaEmpresa{Codigo: p.Codigo, Nome: p.Nome, LimiteDeUsuarios: p.LimiteDeUsuarios,
 			Modulos: p.Modulos}
