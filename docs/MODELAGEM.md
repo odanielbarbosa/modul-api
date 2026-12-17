@@ -138,6 +138,8 @@ filtram `contato=RETORNAR` na memória. Ganhou: "Criar contrato" com `abrirObra`
 obra no Financeiro pela porta `ObrasDoOrcamento` com um id fixo (UUID v5 do orçamento: repetir devolve a mesma obra,
 nunca duas) e cria o contrato já com o `centroDeCustoId`; o orçamento guarda o id da obra. "Abrir a obra" depois do
 contrato liga o contrato pela porta dos Contratos (`LigarCentroDeCusto`, só se ele ainda não tem centro).
+O orçamento que já virou contrato ou abriu a obra não é excluído nem muda de etapa ou de valor; a exclusão confere a
+`versao` lida (ele pode ter virado contrato no meio).
 
 **Parcelas do contrato (contratos, `parcelas_lancadas.go`).** Nada novo é gravado: o que falta lançar sai das contas
 vivas do contrato no Financeiro (`CONTRATOCONTA#`, porta `VencimentosDosContratos`). Continua da parcela seguinte à

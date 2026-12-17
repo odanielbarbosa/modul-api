@@ -475,7 +475,8 @@
             "description" : "No Content"
           }
         },
-        "tags" : [ "orcamentos-orcamento-controller" ]
+        "tags" : [ "orcamentos-orcamento-controller" ],
+        "description" : "422 ORCAMENTOS.ORCAMENTO_COM_CONTRATO = já virou contrato; 422 ORCAMENTOS.ORCAMENTO_COM_OBRA = já abriu a obra no Financeiro."
       },
       "get" : {
         "operationId" : "buscar",
@@ -535,7 +536,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "orcamentos-orcamento-controller" ]
+        "tags" : [ "orcamentos-orcamento-controller" ],
+        "description" : "Mudando o total: 422 ORCAMENTOS.ORCAMENTO_COM_CONTRATO = já virou contrato; 422 ORCAMENTOS.ORCAMENTO_COM_OBRA = já abriu a obra no Financeiro."
       }
     },
     "/orcamentos/{id}/contrato" : {
@@ -624,7 +626,7 @@
     },
     "/orcamentos/{id}/etapa" : {
       "post" : {
-        "description" : "Muda a etapa do funil e anota no histórico. 422 ORCAMENTOS.ORCAMENTO_COM_CONTRATO.",
+        "description" : "Muda a etapa do funil e anota no histórico. 422 ORCAMENTOS.ORCAMENTO_COM_CONTRATO = já virou contrato; 422 ORCAMENTOS.ORCAMENTO_COM_OBRA = já abriu a obra no Financeiro.",
         "operationId" : "mudarEtapa",
         "parameters" : [ {
           "in" : "path",
