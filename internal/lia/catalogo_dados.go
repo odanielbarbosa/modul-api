@@ -39,7 +39,7 @@ var ajudas = []Ajuda{
 		Modulo: "EMPRESA", Codigo: "EMPRESA.MINHA_EMPRESA",
 		Titulo:  "Minha empresa",
 		Caminho: "/minha-empresa", Acesso: "MINHA_EMPRESA_VISUALIZAR",
-		Texto: "Configurações › Minha empresa (tela do administrador).\n- Dados da empresa: altere Razão social e Nome fantasia e clique em \"Salvar alterações\". O CNPJ não pode ser alterado.\n- Domínio de e-mail da equipe: os e-mails de login de todos os usuários usam este domínio. \"Alterar domínio\" → Novo domínio (ex.: suaempresa.com.br) → \"Salvar domínio\": o e-mail de login de TODOS os usuários, o seu também, passa para o novo domínio.",
+		Texto: "Configurações › Minha empresa (tela do administrador).\n- Dados da empresa: Razão social, Nome fantasia, Telefone e Endereço (digite o CEP e o resto vem preenchido); clique em \"Salvar alterações\".\n- CNPJ: quem começou pelo teste grátis informa o CNPJ aqui, e ele é obrigatório para assinar um plano. Depois de salvo, o CNPJ não muda.\n- Logo: o logo da empresa sai nas propostas, nos boletins e nos recibos.",
 	},
 	{
 		Modulo: "ESTOQUE", Codigo: "ESTOQUE.MATERIAIS",
@@ -105,19 +105,13 @@ var ajudas = []Ajuda{
 		Modulo: "IDENTIDADE_ACESSO", Codigo: "IDENTIDADE_ACESSO.USUARIOS",
 		Titulo:  "Usuários",
 		Caminho: "/configuracoes/usuarios", Acesso: "USUARIOS_VISUALIZAR",
-		Texto: "Configurações › Usuários (menu Configurações, embaixo no menu lateral; tela do administrador).\n- Criar: botão \"Novo usuário\" → Nome completo, E-mail (é com ele que a pessoa entra) e Senha inicial; escolha o perfil (Administrador, Financeiro ou Só consulta) ou \"Personalizado\" para marcar Ver ou Editar em cada tela (\"Editar\" já marca \"Ver\") → salvar. Repasse o e-mail e a senha à pessoa.\n- Na lista, cada pessoa aparece com o perfil (ou \"Personalizado\" e quantas telas).\n- Mudar acessos, nome ou e-mail: botão Editar na linha da pessoa → altere → salvar. Se trocar o e-mail, a pessoa passa a entrar com o novo. Os acessos novos valem em até 15 minutos (ou no próximo login).\n- Inativar: botão Inativar na linha (a pessoa perde o acesso em até 1 minuto); \"Ativar\" devolve. O plano pode limitar quantos usuários ativos a empresa tem.\n- Resetar senha: botão Resetar senha na linha → aparece uma senha provisória uma única vez (\"Copiar senha\"); repasse à pessoa, que define a dela no próximo login.\n- Buscar por nome ou e-mail e filtrar pela Situação.\n- Para a pessoa criar a própria senha por um link, veja \"Convite por link\".",
-	},
-	{
-		Modulo: "IDENTIDADE_ACESSO", Codigo: "IDENTIDADE_ACESSO.CONVITE",
-		Titulo:  "Convite por link",
-		Caminho: "/configuracoes/usuarios", Acesso: "USUARIOS_EDITAR",
-		Texto: "Configurações › Usuários, cartão \"Convite por link\" (para quem pode editar usuários).\n1. No cartão \"Convite por link\", clique em \"Gerar link\".\n2. Copie o link e envie às pessoas (e-mail, WhatsApp...).\n3. Quem abre o link se identifica com a conta Google ou com nome e e-mail.\n4. O pedido aparece em \"Pedidos de acesso\", na tela Usuários: o administrador aprova ou recusa.\n- Gerar um novo link invalida o anterior (use se o link foi parar onde não devia).\n- Para criar a conta você mesmo, com e-mail e senha, use \"Convidar pessoa\".",
+		Texto: "Configurações › Usuários (menu Configurações, embaixo no menu lateral; tela do administrador).\n- Criar: botão \"Novo usuário\" → Nome completo, E-mail (é com ele que a pessoa entra) e Senha inicial; escolha o perfil (Administrador, Financeiro ou Só consulta) ou \"Personalizado\" para marcar Ver ou Editar em cada tela (\"Editar\" já marca \"Ver\") → salvar. Repasse o e-mail e a senha à pessoa.\n- Na lista, cada pessoa aparece com o perfil (ou \"Personalizado\" e quantas telas).\n- Mudar acessos, nome ou e-mail: botão Editar na linha da pessoa → altere → salvar. Se trocar o e-mail, a pessoa passa a entrar com o novo. Os acessos novos valem em até 15 minutos (ou no próximo login).\n- Inativar: botão Inativar na linha (a pessoa perde o acesso em até 1 minuto); \"Ativar\" devolve. O plano pode limitar quantos usuários ativos a empresa tem.\n- Resetar senha: botão Resetar senha na linha → aparece uma senha provisória uma única vez (\"Copiar senha\"); repasse à pessoa, que define a dela no próximo login.\n- Buscar por nome ou e-mail e filtrar pela Situação.",
 	},
 	{
 		Modulo: "IDENTIDADE_ACESSO", Codigo: "IDENTIDADE_ACESSO.PERFIL",
 		Titulo:  "Meu perfil",
 		Caminho: "/perfil", Acesso: "",
-		Texto: "Meu perfil: clique no seu nome, no alto da tela.\n- Seus dados: nome, e-mail de login e perfil.\n- Aparência: escolha a paleta de cores (fica guardada neste navegador).\n- Sessões: \"Sair de todos os dispositivos\" encerra todas as suas sessões, inclusive esta (use se deixou o sistema aberto em outro aparelho ou suspeita de acesso indevido); depois, entre de novo em cada aparelho.\n- Para sair só deste navegador, use o botão \"Sair\", no alto da tela.\n- A sessão termina depois de 1 hora sem uso ou 8 horas depois de entrar, o que vier primeiro; aí é preciso entrar de novo.",
+		Texto: "Meu perfil: clique no seu nome, no pé do menu lateral.\n- Seus dados: nome, e-mail com que você entra (dá para trocar; o novo precisa ser confirmado pelo link que chega nele) e perfil.\n- Aparência: escolha entre claro e escuro (fica guardado neste navegador).\n- Sessões: \"Sair de todos os dispositivos\" encerra todas as suas sessões, inclusive esta (use se deixou o sistema aberto em outro aparelho ou suspeita de acesso indevido); depois, entre de novo em cada aparelho.\n- Para sair só deste navegador, use o botão \"Sair\", ao lado do seu nome.\n- A sessão termina depois de 1 hora sem uso ou 8 horas depois de entrar, o que vier primeiro; aí é preciso entrar de novo.",
 	},
 	{
 		Modulo: "IDENTIDADE_ACESSO", Codigo: "IDENTIDADE_ACESSO.SENHA",
@@ -126,10 +120,28 @@ var ajudas = []Ajuda{
 		Texto: "- Esqueceu: na tela de entrada, clique em \"Esqueceu a senha?\", informe o e-mail com que você entra e abra o link que chega nele (vale 30 minutos e uma vez só; o e-mail precisa estar confirmado em Meu perfil) para definir a nova senha. Não chegou? Confira o spam.\n- Trocar estando logado: saia e use \"Esqueceu a senha?\" na tela de entrada.\n- Sem acesso ao e-mail: o administrador da empresa usa \"Resetar senha\" em Configurações › Usuários e passa uma senha provisória; no próximo login você define a sua.",
 	},
 	{
+		Modulo: "ORCAMENTOS", Codigo: "ORCAMENTOS.FUNIL",
+		Titulo:  "Orçamentos › Funil",
+		Caminho: "/orcamentos/funil", Acesso: "ORCAMENTOS_VISUALIZAR",
+		Texto: "Orçamentos: os orçamentos que a empresa manda aos clientes, do rascunho ao ganho ou à perda.\n- Novo: botão \"Novo orçamento\" → Cliente, título ou obra, itens (descrição, unidade, quantidade e valor unitário; o total sai sozinho), desconto em reais, validade, condições e observações.\n- Quadro: as etapas Rascunho, Enviado, Em negociação, Ganho e Perdido. Arraste o cartão ou use \"Mover\". Em Perdido, informe o motivo. \"Lista\" mostra os mesmos orçamentos em tabela.\n- Próximo contato: marque a data para retornar ao cliente; o filtro Contato mostra os de hoje e os atrasados.\n- Duplicar: copia um orçamento para fazer outro parecido.\n- Proposta: abra o orçamento e clique em \"Proposta\" para imprimir ou salvar em PDF, com o logo e os dados da empresa.\n- Ganhou: no orçamento, \"Criar contrato\" cria o contrato com os dados dele e, com o Financeiro, pode abrir também a obra.\n- A Lia não cria orçamento: é nesta tela.",
+	},
+	{
+		Modulo: "ORCAMENTOS", Codigo: "ORCAMENTOS.RESULTADOS",
+		Titulo:  "Orçamentos › Ganhos e perdas",
+		Caminho: "/orcamentos/resultados", Acesso: "ORCAMENTOS_VISUALIZAR",
+		Texto: "Orçamentos › Ganhos e perdas: quantos orçamentos a empresa ganhou e perdeu no período, a taxa de conversão, por que perdeu e para quais concorrentes.",
+	},
+	{
+		Modulo: "ORCAMENTOS", Codigo: "ORCAMENTOS.MODELO",
+		Titulo:  "Orçamentos › Modelo",
+		Caminho: "/orcamentos/modelo", Acesso: "ORCAMENTOS_VISUALIZAR",
+		Texto: "Orçamentos › Modelo: os textos que já vêm em todo orçamento novo (condições, observações e os dias de validade) e o rodapé da proposta.",
+	},
+	{
 		Modulo: "LIA", Codigo: "LIA.ASSISTENTE",
 		Titulo:  "Lia, a assistente",
 		Caminho: "", Acesso: "",
-		Texto: "A Lia é a assistente do ModuLIA: o botão flutuante no canto da tela abre a conversa com ela.\n- Sem licença: qualquer pessoa da empresa pergunta como usar o sistema (telas, configurações, passo a passo), com um limite diário de pedidos por empresa.\n- Com a licença, cada pedido gasta 1 do saldo da Lia: o plano dá um saldo de pedidos por mês, que renova todo dia 1º e não acumula. Quem gastar tudo compra um pacote extra de pedidos, que soma no saldo e vale 12 meses. O saldo aparece na conversa com a Lia.\n- Com a licença da Lia, quem tem o acesso \"Lia\" também pede ações em texto (ex.: \"lançar uma despesa de R$ 130 para fevereiro\", \"cadastrar um contrato com a ACME\"): a Lia abre o formulário do módulo já preenchido; a pessoa revisa, completa e salva. Ela nunca grava nada sozinha.\n- A licença é contratada pelo gestor da empresa; o administrador concede o acesso em Configurações › Usuários (Editar a pessoa). Sem a licença vale o limite diário da ajuda.\n- O texto dos pedidos não é guardado.",
+		Texto: "A Lia é a assistente do ModuLIA: o botão flutuante no canto da tela abre a conversa com ela.\n- Sem licença: qualquer pessoa da empresa pergunta como usar o sistema (telas, configurações, passo a passo), com um limite diário de pedidos por empresa.\n- Com a licença, cada pedido gasta 1 do saldo da Lia: o plano dá um saldo de pedidos por mês, que renova todo dia 1º e não acumula. Quem gastar tudo compra um pacote extra de pedidos, que soma no saldo e vale 12 meses. O saldo aparece na conversa com a Lia.\n- Com a licença da Lia, quem tem o acesso \"Lia\" também pede ações em texto (ex.: \"lançar uma despesa de R$ 130 para fevereiro\", \"cadastrar um contrato com a ACME\"): conta, movimentação de estoque e material ela lança na hora e mostra o que gravou, com o botão \"Desfazer\"; no contrato, ela abre o formulário preenchido para a pessoa revisar e salvar. Confira sempre o que ela lançou.\n- A licença é contratada pelo gestor da empresa; o administrador concede o acesso em Configurações › Usuários (Editar a pessoa). Sem a licença vale o limite diário da ajuda.\n- O texto dos pedidos não é guardado.",
 	},
 }
 
