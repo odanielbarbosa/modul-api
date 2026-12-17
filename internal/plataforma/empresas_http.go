@@ -93,6 +93,8 @@ type respostaDaEmpresa struct {
 	// TitularID: a titular da conta (null = esta é a titular). Secundarias só na titular.
 	TitularID   *string  `json:"titularId"`
 	Secundarias []string `json:"secundarias"`
+	// Origem do cadastro (anúncio ou link); só nas leituras do operador.
+	Origem *OrigemDoCadastro `json:"origem,omitempty"`
 }
 
 func daEmpresa(e Empresa) respostaDaEmpresa {
@@ -145,7 +147,17 @@ func (m *Modulo) buscarEmpresa(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if quem, _ := auth.UsuarioDoContexto(r.Context()); quem.Operador() {
+		return web.JSON(w, http.StatusOK, doOperador(e))
+	}
 	return web.JSON(w, http.StatusOK, daEmpresa(e))
+}
+
+// doOperador é a empresa com o que só o operador vê: de onde veio o cadastro.
+func doOperador(e Empresa) respostaDaEmpresa {
+	r := daEmpresa(e)
+	r.Origem = e.Origem
+	return r
 }
 
 // listarEmpresas: todas as empresas (inclusive em exclusão), com ?situacao=, ?busca= (razão social, nome fantasia ou
@@ -180,7 +192,7 @@ func (m *Modulo) listarEmpresas(w http.ResponseWriter, r *http.Request) error {
 		filtradas = append(filtradas, e)
 	}
 	return web.JSON(w, http.StatusOK, paginar(filtradas, p, chaveDeOrdemDaEmpresa,
-		func(e Empresa) string { return e.ID }, daEmpresa))
+		func(e Empresa) string { return e.ID }, doOperador))
 }
 
 func chaveDeOrdemDaEmpresa(e Empresa, campo string) string {

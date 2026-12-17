@@ -111,7 +111,7 @@ Os testes de banco sobem o DynamoDB Local via Testcontainers e pulam se não hou
 | `MODUL_LIA_DEEPSEEK_MODELO` / `MODUL_LIA_DEEPSEEK_URL` | deepseek-chat / https://api.deepseek.com | modelo e base da DeepSeek |
 | `MODUL_LIA_COTA_DIARIA` / `MODUL_LIA_AJUDA_POR_DIA` | 200 / 20 | pedidos à Lia por dia e empresa, com e sem a licença |
 | `MODUL_LIA_TETO_DIARIO` | 3000 | pedidos à Lia por dia somando todas as empresas (0 = sem teto); estourou, 422 `LIA.TETO_DIARIO` até o dia virar |
-| `MODUL_LIA_FRANQUIA_PADRAO` | 150 | saldo da Lia por mês da empresa cujo plano não diz |
+| `MODUL_LIA_FRANQUIA_PADRAO` | 300 | saldo da Lia por mês da empresa cujo plano não diz |
 | `MODUL_LIA_PRECO_ENTRADA_USD` / `MODUL_LIA_PRECO_SAIDA_USD` / `MODUL_LIA_COTACAO_DOLAR` | 0.30 / 2.50 / 5.40 | preço por milhão de tokens e cotação, para o custo estimado |
 
 ## Estrutura

@@ -2612,9 +2612,46 @@
         },
         "required" : [ "empresa" ]
       },
+      "CadastroOrigem": {
+        "description": "De onde veio o cadastro do site: os parâmetros do anúncio ou link. Texto grande é cortado em 255 caracteres.",
+        "properties": {
+          "campanha": {
+            "type": "string",
+            "description": "utm_campaign"
+          },
+          "conteudo": {
+            "type": "string",
+            "description": "utm_content"
+          },
+          "fbclid": {
+            "type": "string",
+            "description": "Clique da Meta"
+          },
+          "fonte": {
+            "type": "string",
+            "description": "utm_source"
+          },
+          "gclid": {
+            "type": "string",
+            "description": "Clique do Google Ads"
+          },
+          "midia": {
+            "type": "string",
+            "description": "utm_medium"
+          },
+          "termo": {
+            "type": "string",
+            "description": "utm_term"
+          }
+        },
+        "type": "object"
+      },
       "CadastroTesteGratisRequest" : {
         "type" : "object",
         "properties" : {
+          "origem" : {
+            "$ref" : "#/components/schemas/CadastroOrigem"
+          },
           "email" : {
             "type" : "string",
             "format" : "email",
@@ -3408,6 +3445,9 @@
       "EmpresaResponse" : {
         "type" : "object",
         "properties" : {
+          "origem" : {
+            "$ref" : "#/components/schemas/CadastroOrigem"
+          },
           "cnpj" : {
             "type" : "string",
             "description" : "Formatado (12.345.678/0001-95); \"\" enquanto a empresa não informou (cadastro do teste grátis)"

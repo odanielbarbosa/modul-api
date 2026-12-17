@@ -40,7 +40,9 @@ type Empresa struct {
 	CriadaEm        int64     `dynamodbav:"criadaEm"`
 	TermosVersao    string    `dynamodbav:"termosVersao,omitempty"`
 	TermosAceitosEm int64     `dynamodbav:"termosAceitosEm,omitempty"`
-	Versao          int64     `dynamodbav:"versao"`
+	// Origem: de qual anúncio ou link a empresa veio (cadastro do site); nil = não se sabe.
+	Origem *OrigemDoCadastro `dynamodbav:"origem,omitempty"`
+	Versao int64             `dynamodbav:"versao"`
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão definitiva (situação EXCLUINDO).
 	ExclusaoPedidaEm int64 `dynamodbav:"exclusaoPedidaEm,omitempty"`
 	// Logo (opcional): o tipo da imagem guardada no serviço de arquivos e quando ela mudou (ver logo.go).
@@ -51,6 +53,37 @@ type Empresa struct {
 	TitularID string `dynamodbav:"titularId,omitempty"`
 	// Secundarias: as outras empresas da conta (só na titular). Poucas (o limite do plano): ficam no item.
 	Secundarias []string `dynamodbav:"secundarias,stringset,omitempty"`
+}
+
+// OrigemDoCadastro é de onde veio quem criou a empresa pelo site: os parâmetros do link (utm_*, gclid do Google e
+// fbclid da Meta). Só o operador vê. Nunca recusa o cadastro: texto grande é cortado.
+type OrigemDoCadastro struct {
+	Fonte    string `json:"fonte,omitempty" dynamodbav:"fonte,omitempty"`
+	Midia    string `json:"midia,omitempty" dynamodbav:"midia,omitempty"`
+	Campanha string `json:"campanha,omitempty" dynamodbav:"campanha,omitempty"`
+	Termo    string `json:"termo,omitempty" dynamodbav:"termo,omitempty"`
+	Conteudo string `json:"conteudo,omitempty" dynamodbav:"conteudo,omitempty"`
+	Gclid    string `json:"gclid,omitempty" dynamodbav:"gclid,omitempty"`
+	Fbclid   string `json:"fbclid,omitempty" dynamodbav:"fbclid,omitempty"`
+}
+
+const maximoDaOrigem = 255
+
+// limpa corta e apara os textos; sem nada, devolve nil.
+func (o *OrigemDoCadastro) limpa() *OrigemDoCadastro {
+	if o == nil {
+		return nil
+	}
+	curto := func(s string) string {
+		letras := []rune(umaLinha(s))
+		return string(letras[:min(len(letras), maximoDaOrigem)])
+	}
+	c := OrigemDoCadastro{Fonte: curto(o.Fonte), Midia: curto(o.Midia), Campanha: curto(o.Campanha), Termo: curto(o.Termo),
+		Conteudo: curto(o.Conteudo), Gclid: curto(o.Gclid), Fbclid: curto(o.Fbclid)}
+	if c == (OrigemDoCadastro{}) {
+		return nil
+	}
+	return &c
 }
 
 // empresas guarda as empresas na tabela plataforma:

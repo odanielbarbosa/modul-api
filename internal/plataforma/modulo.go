@@ -62,6 +62,8 @@ type Deps struct {
 	Fila *fila.Fila
 	// Licencas grava o contrato e as licenças da empresa nova (setup, provisionamento). Nil nos testes da plataforma.
 	Licencas licencasapi.Licencas
+	// Planos diz o plano e o fim do teste de cada empresa (aviso_do_teste.go). Nil = sem os avisos do fim do teste.
+	Planos situacaoDosPlanos
 	// Auditoria grava a trilha das mudanças em empresa e usuário, na mesma transação. Nil = desligada (não grava).
 	Auditoria auditoriaapi.Trilha
 	// Arquivos guarda o logo da empresa. Nil = sem envio de logo (503 EMPRESA.ARQUIVOS_INDISPONIVEIS).
@@ -84,6 +86,7 @@ type Modulo struct {
 	google   *verificadorGoogle
 	limpezas []limpezaRegistrada
 	licencas licencasapi.Licencas
+	planos   situacaoDosPlanos
 	trilha   auditoriaapi.Trilha
 	arquivos arquivos.Arquivos
 
@@ -114,6 +117,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 	}
 	m.fila = d.Fila
 	m.licencas = d.Licencas
+	m.planos = d.Planos
 	m.trilha = d.Auditoria
 	m.arquivos = d.Arquivos
 	if m.trilha == nil {

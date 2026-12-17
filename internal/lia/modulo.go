@@ -72,7 +72,7 @@ type Config struct {
 	PedidosDeAjudaPorDia int
 	// TamanhoMaximoDoTexto do pedido (1000).
 	TamanhoMaximoDoTexto int
-	// FranquiaPadraoPorMes: saldo da Lia por mês da empresa cujo plano não diz (MODUL_LIA_FRANQUIA_PADRAO, 150).
+	// FranquiaPadraoPorMes: saldo da Lia por mês da empresa cujo plano não diz (MODUL_LIA_FRANQUIA_PADRAO, 300).
 	FranquiaPadraoPorMes int
 	// PedidosGlobaisPorDia: teto de pedidos ao provedor por dia somando TODAS as empresas (MODUL_LIA_TETO_DIARIO,
 	// padrão 3000). Os limites acima são por empresa; sem este, um script criando empresas em trial faria a conta do
@@ -92,7 +92,7 @@ type Precos struct {
 
 // ConfigPadrao são os valores padrão do Java.
 func ConfigPadrao() Config {
-	return Config{PedidosPorDia: 200, PedidosDeAjudaPorDia: 20, TamanhoMaximoDoTexto: 1000, FranquiaPadraoPorMes: 150,
+	return Config{PedidosPorDia: 200, PedidosDeAjudaPorDia: 20, TamanhoMaximoDoTexto: 1000, FranquiaPadraoPorMes: 300,
 		PedidosGlobaisPorDia: 3000, Precos: Precos{EntradaPorMilhaoUSD: "0.30", SaidaPorMilhaoUSD: "2.50", CotacaoDolar: "5.40"}}
 }
 
