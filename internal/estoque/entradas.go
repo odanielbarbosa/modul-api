@@ -452,16 +452,27 @@ func (m *Modulo) registrarEntradaComNota(w http.ResponseWriter, r *http.Request)
 	if err := lerCorpo(r, &corpo); err != nil {
 		return err
 	}
-	ctx, e := r.Context(), empresa(r)
 	id := uuid.NewString()
-	p, err := m.prepararEntrada(ctx, e, id, corpo)
+	p, err := m.gravarEntradaComNota(r.Context(), empresa(r), id, corpo)
 	if err != nil {
 		return err
+	}
+	c := cadastrosLidos{materiais: p.materiais, locais: map[string]Local{p.local.ID: p.local}}
+	w.Header().Set("Location", raiz+"/entradas/"+id)
+	return web.JSON(w, http.StatusCreated, c.entrada(p.entrada))
+}
+
+// gravarEntradaComNota valida, lança as contas a pagar (se pedidas) e grava a entrada com o ID dado. Se o estoque não
+// grava, as contas lançadas são canceladas.
+func (m *Modulo) gravarEntradaComNota(ctx context.Context, e tenant.EmpresaID, id string, corpo corpoDaEntradaComNota) (*entradaPreparada, error) {
+	p, err := m.prepararEntrada(ctx, e, id, corpo)
+	if err != nil {
+		return nil, err
 	}
 	var contas []string
 	if p.conta != nil {
 		if contas, err = m.financeiro.LancarContasDaEntrada(ctx, e, *p.conta); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	_, err = comTentativas(func() (respostaDoMovimento, error) {
@@ -476,11 +487,9 @@ func (m *Modulo) registrarEntradaComNota(w http.ResponseWriter, r *http.Request)
 			// o estoque não gravou: as contas lançadas não valem (canceladas; se falhar, ficam no Financeiro)
 			_, _ = m.financeiro.CancelarContasDaEntrada(context.WithoutCancel(ctx), e, id)
 		}
-		return err
+		return nil, err
 	}
-	c := cadastrosLidos{materiais: p.materiais, locais: map[string]Local{p.local.ID: p.local}}
-	w.Header().Set("Location", raiz+"/entradas/"+id)
-	return web.JSON(w, http.StatusCreated, c.entrada(p.entrada))
+	return p, nil
 }
 
 // buscarEntrada: GET /estoque/entradas/{id}.

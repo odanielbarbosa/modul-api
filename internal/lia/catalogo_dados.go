@@ -18,6 +18,18 @@ var ajudas = []Ajuda{
 		Texto: "Configurações › Minhas licenças (todo usuário da empresa vê).\n- Cada módulo comercial aparece como Disponível ou Bloqueado, com o plano da empresa (Incluído ou Fora do plano), a licença avulsa e a validade.\n- Para contratar um módulo bloqueado (inclusive a Lia) ou mudar de plano, o gestor da empresa fala com a equipe do ModuLIA.\n- O plano pode limitar quantos usuários ativos a empresa tem.\n- Com o módulo disponível, cada pessoa ainda precisa do acesso à tela, que o administrador concede em Configurações › Usuários.",
 	},
 	{
+		Modulo: "COMPRAS", Codigo: "COMPRAS.PEDIDOS",
+		Titulo:  "Compras › Pedidos",
+		Caminho: "/compras/pedidos", Acesso: "COMPRAS_VISUALIZAR",
+		Texto: "Compras › Pedidos: os pedidos de compra aos fornecedores, do rascunho ao recebimento.\n- Novo: botão \"Novo pedido\" → Fornecedor (com o Financeiro, sugere os fornecedores cadastrados), itens (com o Estoque, escolha o material; o total sai sozinho), frete, desconto, previsão de entrega, obra (centro de custo), local de entrega e condições de pagamento.\n- Situações: Rascunho (dá para editar e excluir) → Aprovado (\"Aprovar\": pronto para mandar ao fornecedor) → Recebido; Cancelado a partir do rascunho ou do aprovado.\n- Imprimir: no pedido, \"Imprimir pedido\" abre a folha com o logo e os dados da empresa para mandar ao fornecedor (ou salvar em PDF).\n- Receber: no pedido aprovado, \"Receber\" → data em que chegou e nº da nota. Com o Estoque, \"Dar entrada no Estoque\" grava a entrada com nota no local escolhido (todos os itens precisam estar ligados a um material) e, com o Financeiro, \"Gerar conta a pagar\" cria as parcelas. Sem isso, o pedido só fica como recebido.\n- Atrasado: o aprovado com a previsão de entrega vencida aparece em destaque; o filtro \"Só os atrasados\" mostra só eles.\n- Duplicar copia um pedido para fazer outro parecido.\n- A Lia não cria pedido de compra: é nesta tela.",
+	},
+	{
+		Modulo: "COMPRAS", Codigo: "COMPRAS.COTACOES",
+		Titulo:  "Compras › Cotações",
+		Caminho: "/compras/cotacoes", Acesso: "COMPRAS_VISUALIZAR",
+		Texto: "Compras › Cotações: pedir preço a vários fornecedores (até 6) e comparar.\n- Nova: botão \"Nova cotação\" → o que está sendo cotado, os itens com a quantidade, os fornecedores e, se quiser, até quando eles respondem.\n- Preços: na cotação, digite o preço de cada item que cada fornecedor mandou, o frete e o prazo de entrega. O comparativo marca o menor preço de cada item e o fornecedor mais barato no total (só conta quem cotou todos os itens).\n- Gerar pedido: escolha o fornecedor e clique em \"Gerar pedido\": vira um pedido em rascunho com os preços dele, e a cotação fecha.\n- O ModuLIA não manda a cotação ao fornecedor: peça o preço por e-mail ou WhatsApp e digite a resposta aqui.",
+	},
+	{
 		Modulo: "CONTRATOS", Codigo: "CONTRATOS.CONTRATOS",
 		Titulo:  "Contratos › Contratos",
 		Caminho: "/contratos/contratos", Acesso: "CONTRATOS_VISUALIZAR",

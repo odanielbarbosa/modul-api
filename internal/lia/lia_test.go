@@ -295,7 +295,7 @@ func TestSemLicencaTodoMembroRecebeAjuda(t *testing.T) {
 	}
 	contem(t, "restritos", restritos, "IDENTIDADE_ACESSO.USUARIOS", "FINANCEIRO.CONTAS")
 	contrataveis := codigos(r.Contrataveis, func(c Contratavel) string { return c.Codigo })
-	if strings.Join(contrataveis, ",") != "CONTRATOS,ESTOQUE,LIA,ORCAMENTOS" {
+	if strings.Join(contrataveis, ",") != "COMPRAS,CONTRATOS,ESTOQUE,LIA,ORCAMENTOS" {
 		t.Fatalf("contratáveis: %v", contrataveis)
 	}
 	if !a.modelo.hoje.Equal(time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)) {
