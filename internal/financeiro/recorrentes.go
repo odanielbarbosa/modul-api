@@ -20,8 +20,8 @@ const (
 	Anual  = "ANUAL"
 )
 
-// Recorrente é a regra de uma conta que se repete (aluguel, salário). As ocorrências futuras aparecem na
-// listagem como projeção; pagar uma ocorrência é registrá-la (POST /contas com recorrenteId).
+// Recorrente é a regra de uma conta que se repete (aluguel, salário). As ocorrências em aberto (as
+// futuras e as vencidas que ninguém lançou nem dispensou) aparecem na listagem como projeção; pagar uma ocorrência é registrá-la (POST /contas com recorrenteId).
 type Recorrente struct {
 	ID                      string   `dynamodbav:"id"`
 	Tipo                    string   `dynamodbav:"tipo"`

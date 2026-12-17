@@ -126,7 +126,7 @@ func (m *Modulo) definirMeuAviso(w http.ResponseWriter, r *http.Request) error {
 // Rotina diária
 
 // EnviarAvisos é a rotina das 7h10: para cada aviso ligado que ainda não saiu hoje, manda as contas pendentes até
-// hoje + a antecedência (atrasadas inclusive) a quem ainda pode ver o Financeiro. Devolve quantos e-mails.
+// hoje + a antecedência (atrasadas e recorrentes inclusive) a quem ainda pode ver o Financeiro. Devolve quantos e-mails.
 func (m *Modulo) EnviarAvisos(ctx context.Context) (int, error) {
 	itens, err := m.doIndice(ctx, 5, pkDasRotinas("AVISOS"), "", 0)
 	if err != nil {
@@ -171,7 +171,7 @@ func (m *Modulo) enviarAviso(ctx context.Context, e tenant.EmpresaID, usuario st
 	if err != nil {
 		return false, err
 	}
-	contas, err := m.pendentesAte(ctx, e, hoje.MaisDias(a.DiasDeAntecedencia), itensNoEmail+1)
+	contas, err := m.emAbertoAte(ctx, e, hoje.MaisDias(a.DiasDeAntecedencia), itensNoEmail+1)
 	if err != nil {
 		return false, err
 	}
