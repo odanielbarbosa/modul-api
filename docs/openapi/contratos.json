@@ -236,7 +236,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ],
+        "description" : "No contrato por medição, 422 CONTRATOS.VALOR_ABAIXO_DO_MEDIDO = o valor novo ficaria abaixo do já medido e aprovado."
       }
     },
     "/contratos/{contratoId}/alteracoes" : {
@@ -439,7 +440,7 @@
         "tags" : [ "contratos-contas-do-contrato-controller" ]
       },
       "post" : {
-        "description" : "Uma conta pendente por parcela (a receber de cliente, a pagar a fornecedor), com o centro de custo do contrato e a parte como fornecedor ou cliente.",
+        "description" : "Uma conta pendente por parcela (a receber de cliente, a pagar a fornecedor), com o centro de custo do contrato e a parte como fornecedor ou cliente. Sem primeiroVencimento e quantidade, continua da parcela seguinte à última já lançada (GET .../contas/sugestao). 422 CONTRATOS.PARCELA_JA_LANCADA = já há conta do contrato, paga ou pendente, num dos vencimentos; 422 CONTRATOS.PARCELAS_JA_LANCADAS = não falta nenhuma; 422 CONTRATOS.CONTAS_JA_LANCADAS = há contas pendentes e o pedido não é a continuação delas até o fim do contrato.",
         "operationId" : "lancar",
         "parameters" : [ {
           "in" : "path",
@@ -482,6 +483,35 @@
         },
         "summary" : "Lança as parcelas do contrato no financeiro",
         "tags" : [ "contratos-contas-do-contrato-controller" ]
+      }
+    },
+    "/contratos/{contratoId}/contas/sugestao" : {
+      "get" : {
+        "operationId" : "sugerirParcelas",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "contratoId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ContratosParcelasQueFaltamResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "contratos-contas-do-contrato-controller" ],
+        "summary" : "O que falta lançar do contrato no financeiro",
+        "description" : "As parcelas que vêm depois da última já lançada e não cancelada (o 1º vencimento e quantas cabem até o fim do contrato) e quantas já foram lançadas e pagas. quantidade 0 = nada a lançar. São também os padrões do POST .../contas."
       }
     },
     "/contratos/{contratoId}/medicoes" : {
@@ -858,7 +888,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "contratos-alteracao-controller" ]
+        "tags" : [ "contratos-alteracao-controller" ],
+        "description" : "No contrato por medição, 422 CONTRATOS.VALOR_ABAIXO_DO_MEDIDO = o valor novo ficaria abaixo do já medido e aprovado."
       }
     },
     "/contratos/{id}" : {
@@ -938,7 +969,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ],
+        "description" : "No contrato por medição, 422 CONTRATOS.VALOR_ABAIXO_DO_MEDIDO = o valor novo ficaria abaixo do já medido e aprovado."
       }
     },
     "/contratos/{id}/encerrar" : {
@@ -1030,7 +1062,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "contratos-contrato-controller" ]
+        "tags" : [ "contratos-contrato-controller" ],
+        "description" : "No contrato por medição, 422 CONTRATOS.VALOR_ABAIXO_DO_MEDIDO = o valor novo ficaria abaixo do já medido e aprovado."
       }
     }
   },
@@ -1779,6 +1812,42 @@
           }
         },
         "required" : [ "resumo", "itens" ]
+      },
+      "ContratosParcelasQueFaltamResponse" : {
+        "type" : "object",
+        "properties" : {
+          "lancadas" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Contas do contrato no financeiro, sem as canceladas"
+          },
+          "pagas" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pendentes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "primeiroVencimento" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "quantidade" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Quantas parcelas faltam; 0 = nada a lançar"
+          },
+          "ultimoVencimento" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "Da última já lançada; null = nenhuma"
+          },
+          "valorQueFalta" : {
+            "type" : "number",
+            "description" : "Só no valor único que já teve parte lançada"
+          }
+        }
       },
       "ContratosParteCommand" : {
         "type" : "object",

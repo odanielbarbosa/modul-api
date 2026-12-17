@@ -116,25 +116,25 @@ func TestCronograma(t *testing.T) {
 	v := Dinheiro(120_000)
 	c := Contrato{Numero: 1, Valor: &v, Periodicidade: Trimestral, DataInicio: "2026-01-31", DataFim: "2026-12-31",
 		IndiceDeReajuste: Nenhum}
-	parcelas, err := cronograma(c, nil, Data{}, nil)
+	parcelas, err := cronograma(c, nil, nil, Data{}, nil)
 	if err != nil || len(parcelas) != 4 || parcelas[1].Vencimento != "2026-04-30" || parcelas[3].Vencimento != "2026-10-31" {
 		t.Fatalf("trimestral: %+v %v", parcelas, err)
 	}
 	c.DataFim = ""
-	if parcelas, _ := cronograma(c, nil, Data{}, nil); len(parcelas) != 4 {
+	if parcelas, _ := cronograma(c, nil, nil, Data{}, nil); len(parcelas) != 4 {
 		t.Fatalf("sem fim: um ano (%d)", len(parcelas))
 	}
 	c.Periodicidade = Anual
-	if parcelas, _ := cronograma(c, nil, Data{}, nil); len(parcelas) != 1 {
+	if parcelas, _ := cronograma(c, nil, nil, Data{}, nil); len(parcelas) != 1 {
 		t.Fatalf("anual sem fim: %d", len(parcelas))
 	}
 	zero := Dinheiro(0)
 	c.Valor = &zero
-	if _, err := cronograma(c, nil, Data{}, nil); err == nil || err.Error() != "CONTRATOS.PARCELAS_INVALIDAS: O valor do contrato não dá um centavo por parcela." {
+	if _, err := cronograma(c, nil, nil, Data{}, nil); err == nil || err.Error() != "CONTRATOS.PARCELAS_INVALIDAS: O valor do contrato não dá um centavo por parcela." {
 		t.Fatalf("zero: %v", err)
 	}
 	c.Valor = nil
-	if _, err := cronograma(c, nil, Data{}, nil); err == nil || err.Error() != "CONTRATOS.SEM_VALOR: O contrato 1 não tem valor: informe o valor antes de lançar no financeiro." {
+	if _, err := cronograma(c, nil, nil, Data{}, nil); err == nil || err.Error() != "CONTRATOS.SEM_VALOR: O contrato 1 não tem valor: informe o valor antes de lançar no financeiro." {
 		t.Fatalf("sem valor: %v", err)
 	}
 }

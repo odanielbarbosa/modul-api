@@ -203,6 +203,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	r("DELETE", "/{contratoId}/anexos/{anexoId}", m.excluirAnexo)
 
 	r("GET", "/{contratoId}/contas", m.contas)
+	r("GET", "/{contratoId}/contas/sugestao", m.sugerirParcelas)
 	r("POST", "/{contratoId}/contas", m.lancar)
 
 	r("GET", "/{contratoId}/medicoes", m.listarMedicoes)

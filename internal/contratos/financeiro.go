@@ -79,8 +79,9 @@ type corpoDaConta struct {
 }
 
 // lancar lança as parcelas do contrato como contas pendentes no financeiro (201): cada parcela com o valor que valia
-// no vencimento dela. Dois "lançar" do mesmo contrato passam um de cada vez (trava), e o segundo vê as contas do
-// primeiro (422 CONTRATOS.CONTAS_JA_LANCADAS).
+// no vencimento dela. Continua da parcela seguinte à última já lançada e não repete vencimento (422
+// CONTRATOS.PARCELA_JA_LANCADA). Dois "lançar" do mesmo contrato passam um de cada vez (trava), e o segundo vê as
+// contas do primeiro (422 CONTRATOS.CONTAS_JA_LANCADAS).
 func (m *Modulo) lancar(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "contratoId")
 	if err != nil {
@@ -115,17 +116,13 @@ func (m *Modulo) lancar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	parcelas, err := cronograma(c, historico, corpo.PrimeiroVencimento, corpo.Quantidade)
+	jaLancadas, err := m.contasVivas(ctx, e, c.ID)
 	if err != nil {
 		return err
 	}
-	atuais, err := m.financeiro.ContasDoContrato(ctx, e, c.ID)
+	parcelas, err := parcelasALancar(c, historico, jaLancadas, corpo.PrimeiroVencimento, corpo.Quantidade)
 	if err != nil {
 		return err
-	}
-	if atuais.Pendentes > 0 {
-		return regra("CONTAS_JA_LANCADAS", "O contrato "+strconv.FormatInt(c.Numero, 10)+
-			" já tem contas pendentes no financeiro. Cancele-as lá para lançar de novo.")
 	}
 	categoria := categoriaPadrao
 	if !vazio(corpo.Categoria) {
@@ -244,21 +241,44 @@ func mesesDoPeriodo(periodicidade string) int {
 	return 1
 }
 
+// parcelasALancar é o cronograma do que falta, conferido contra o que o contrato já tem no Financeiro.
+func parcelasALancar(c Contrato, historico []Alteracao, l lancadas, primeiro Data, quantidade *int) ([]financeiroapi.Parcela, error) {
+	parcelas, err := cronograma(c, historico, l, primeiro, quantidade)
+	if err == nil && len(parcelas) > 0 {
+		err = l.exigirSemRepetir(parcelas, l.proximoVencimento(c.inicio(), mesesDoPeriodo(c.Periodicidade)))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(l) > l.pagas() && !l.podeComPendentes(c, parcelas) {
+		return nil, regra("CONTAS_JA_LANCADAS", "O contrato "+strconv.FormatInt(c.Numero, 10)+
+			" já tem contas pendentes no financeiro. Cancele-as lá para lançar de novo.")
+	}
+	if len(parcelas) == 0 {
+		return nil, erroTudoLancado()
+	}
+	return parcelas, nil
+}
+
 // cronograma é o CronogramaDoContrato do Java: os vencimentos (a partir do primeiro, de período em período) e o
-// valor de cada parcela (o ÚNICO rateado; os outros, o valor que valia no vencimento, pelo histórico).
-func cronograma(c Contrato, historico []Alteracao, primeiro Data, quantidade *int) ([]financeiroapi.Parcela, error) {
+// valor de cada parcela (o ÚNICO rateado; os outros, o valor que valia no vencimento, pelo histórico). Com contas já
+// lançadas, começa depois da última e vai até o fim do contrato; no ÚNICO, rateia o que falta do valor. Vazio = não
+// falta nada.
+func cronograma(c Contrato, historico []Alteracao, l lancadas, primeiro Data, quantidade *int) ([]financeiroapi.Parcela, error) {
 	if err := c.exigirLancavel(); err != nil {
 		return nil, err
 	}
-	if primeiro.Zero() {
-		primeiro = c.inicio()
-	}
 	passo := mesesDoPeriodo(c.Periodicidade)
-	total := 0
+	if primeiro.Zero() {
+		primeiro = l.proximoVencimento(c.inicio(), passo)
+	}
+	falta := quantidadeQueFalta(c, l, primeiro, passo)
+	if falta == 0 && (quantidade == nil || c.Periodicidade == Unico) {
+		return nil, nil
+	}
+	total := falta
 	if quantidade != nil {
 		total = *quantidade
-	} else {
-		total = quantidadePadrao(c, primeiro, passo)
 	}
 	if total < 1 || total > maximoDeParcelas {
 		return nil, regra("PARCELAS_INVALIDAS", "Informe de 1 a "+strconv.Itoa(maximoDeParcelas)+" parcelas.")
@@ -269,7 +289,7 @@ func cronograma(c Contrato, historico []Alteracao, primeiro Data, quantidade *in
 	}
 	valores := make([]Dinheiro, total)
 	if c.Periodicidade == Unico {
-		valores = ratear(*c.Valor, total)
+		valores = ratear(*c.Valor-l.total(), total)
 	} else {
 		mudancas := mudancasDeValor(historico)
 		for i, v := range vencimentos {
