@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/google/uuid"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
@@ -20,6 +21,9 @@ type financeiroFalso struct {
 	contas     map[string][]string // entrada → ids
 	pedidos    []financeiroapi.ContasDaEntrada
 	canceladas []string
+	// pagas e gravacoes: ver entradas_cancelar_test.go.
+	pagas     int
+	gravacoes []types.TransactWriteItem
 	// aoLancar roda depois de lançar (para simular uma mudança no meio).
 	aoLancar func()
 }

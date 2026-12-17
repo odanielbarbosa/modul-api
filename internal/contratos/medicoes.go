@@ -173,6 +173,53 @@ func exigirDentroDoContrato(c Contrato, aprovado int64, bruto Dinheiro) error {
 	return nil
 }
 
+// exigirValorDoMedido: no contrato por medição, o valor novo não fica abaixo do que já foi medido e aprovado. Valor
+// que não mudou passa (contrato de antes desta regra continua editável).
+func exigirValorDoMedido(antes, depois Contrato, aprovado int64) error {
+	if !depois.porMedicao() || !depois.temValor() || (antes.temValor() && *antes.Valor == *depois.Valor) ||
+		int64(*depois.Valor) >= aprovado {
+		return nil
+	}
+	return regra("VALOR_ABAIXO_DO_MEDIDO", "O contrato já tem "+Dinheiro(aprovado).reais()+" medidos e aprovados: o valor "+
+		"não pode ficar em "+depois.Valor.reais()+". Informe um valor a partir do medido ou cancele medições antes.")
+}
+
+// conferirMedido aplica exigirValorDoMedido e devolve a conferência para a transação que grava o contrato: nenhuma
+// medição foi aprovada depois da leitura.
+func (m *Modulo) conferirMedido(ctx context.Context, e tenant.EmpresaID, antes, depois Contrato) (func(*transacao) error, error) {
+	nada := func(*transacao) error { return nil }
+	if !depois.porMedicao() || !depois.temValor() || (antes.temValor() && *antes.Valor == *depois.Valor) {
+		return nada, nil
+	}
+	resumo, existe, err := m.resumoDasMedicoes(ctx, e, depois.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := exigirValorDoMedido(antes, depois, resumo.Aprovado); err != nil {
+		return nil, err
+	}
+	return func(t *transacao) error {
+		cond, valores := naoExiste, map[string]types.AttributeValue(nil)
+		if existe {
+			cond, valores = "aprovado = :aprovadoLido", map[string]types.AttributeValue{":aprovadoLido": n(resumo.Aprovado)}
+		}
+		t.conferir(m.chave(e, skResumoDasMedicoes(depois.ID)), cond, valores)
+		return nil
+	}, nil
+}
+
+// juntar soma itens extras numa transação do contrato.
+func juntar(extras ...func(*transacao) error) func(*transacao) error {
+	return func(t *transacao) error {
+		for _, extra := range extras {
+			if err := extra(t); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Corpo
 
@@ -734,6 +781,9 @@ func (m *Modulo) aprovarMedicao(w http.ResponseWriter, r *http.Request) error {
 	}
 	t.atualizar(m.chave(e, skResumoDasMedicoes(c.ID)), "ADD aprovado :bruto, rascunhos :menos", "aprovado = :lido",
 		map[string]types.AttributeValue{":bruto": n(int64(med.Bruto)), ":menos": n(-1), ":lido": n(resumo.Aprovado)})
+	// o valor do contrato ainda é o que foi conferido (um aditivo ou a edição pode ter reduzido no meio)
+	cond, valores := versaoIgual(c.Versao)
+	t.conferir(m.chave(e, skContrato(c.ID)), cond, valores)
 	if err := m.gravarAlteracao(ctx, e, m.alteracaoDaMedicao(c, MedicaoAprovada, depois, a))(t); err != nil {
 		return err
 	}

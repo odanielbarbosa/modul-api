@@ -3,6 +3,7 @@ package contratos
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -54,7 +55,7 @@ func (m *Modulo) Rodar(ctx context.Context) {
 // ProcessarVencimentos é a rotina diária (ProcessarVencimentosUseCase do Java), empresa por empresa (só as com a
 // licença do módulo): renova os contratos com renovação automática cujo fim passou, manda o aviso de vencimento
 // (uma vez por data de fim) e o de reajuste (uma vez por data-base) a quem edita contratos e ao e-mail extra do
-// contrato. Devolve quantos contratos mudaram. Cada contrato numa transação (o contrato, o histórico e os e-mails).
+// contrato. Devolve quantos contratos mudaram; o erro de uma empresa não para as outras. Cada contrato numa transação (o contrato, o histórico e os e-mails).
 func (m *Modulo) ProcessarVencimentos(ctx context.Context) (int, error) {
 	nome, _, _ := dynamo.Indice(1)
 	_, pk, _ := dynamo.Indice(1)
@@ -84,27 +85,36 @@ func (m *Modulo) ProcessarVencimentos(ctx context.Context) (int, error) {
 		}
 		porEmpresa[empresaTexto] = append(porEmpresa[empresaTexto], contrato)
 	}
-	alterados := 0
-	for _, texto := range ordem {
+	return porCadaEmpresa(ctx, ordem, func(e tenant.EmpresaID) (int, error) {
+		licenciada, err := m.licencas.Vigente(ctx, e, Codigo)
+		if err != nil || !licenciada {
+			return 0, err
+		}
+		return m.processarEmpresa(ctx, e, porEmpresa[e.String()])
+	})
+}
+
+// porCadaEmpresa soma o que processar fez em cada empresa. O erro de uma fica no log e não para as outras (só o fim do
+// contexto para); no fim, voltam todos juntos.
+func porCadaEmpresa(ctx context.Context, empresas []string, processar func(tenant.EmpresaID) (int, error)) (int, error) {
+	total := 0
+	var falhas []error
+	for _, texto := range empresas {
+		if err := ctx.Err(); err != nil {
+			return total, errors.Join(append(falhas, err)...)
+		}
 		id, err := uuid.Parse(texto)
 		if err != nil {
 			continue
 		}
-		e := tenant.DaRotina(id)
-		licenciada, err := m.licencas.Vigente(ctx, e, Codigo)
+		n, err := processar(tenant.DaRotina(id))
+		total += n
 		if err != nil {
-			return alterados, err
-		}
-		if !licenciada {
-			continue
-		}
-		n, err := m.processarEmpresa(ctx, e, porEmpresa[texto])
-		alterados += n
-		if err != nil {
-			return alterados, err
+			slog.ErrorContext(ctx, "contratos: rotina diária falhou numa empresa", "empresaId", id.String(), "erro", err)
+			falhas = append(falhas, fmt.Errorf("empresa %s: %w", id, err))
 		}
 	}
-	return alterados, nil
+	return total, errors.Join(falhas...)
 }
 
 func (m *Modulo) processarEmpresa(ctx context.Context, e tenant.EmpresaID, contratos []string) (int, error) {

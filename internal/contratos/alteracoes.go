@@ -190,7 +190,11 @@ func (m *Modulo) aditivo(w http.ResponseWriter, r *http.Request) error {
 		data = m.hoje()
 	}
 	a := m.novaAlteracao(antes, depois, Aditivo, data, corpo.Descricao, nil, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
+	medido, err := m.conferirMedido(ctx, e, antes, depois)
+	if err != nil {
+		return err
+	}
+	if err := m.salvar(ctx, e, antes, &depois, juntar(medido, m.gravarAlteracao(ctx, e, a))); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)
@@ -319,7 +323,11 @@ func (m *Modulo) reajustar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	a := m.novaAlteracao(antes, depois, Reajuste, dataBase, descricao, &p, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
+	medido, err := m.conferirMedido(ctx, e, antes, depois)
+	if err != nil {
+		return err
+	}
+	if err := m.salvar(ctx, e, antes, &depois, juntar(medido, m.gravarAlteracao(ctx, e, a))); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)

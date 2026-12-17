@@ -12,6 +12,7 @@ import (
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
+	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 )
 
 // Limite de usuários ATIVOS do plano (o LimiteDeUsuarios do Java): criar, ativar ou aprovar um membro além dele →
@@ -62,16 +63,11 @@ func (m *Modulo) vagaNoPlano(ctx context.Context, empresa string) ([]types.Trans
 	if m.licencas == nil || empresa == "" {
 		return nil, nil
 	}
-	titular, todas, err := m.conta(ctx, empresa)
+	titular, todas, err := m.contaDoLimite(ctx, empresa)
 	if err != nil {
 		return nil, err
 	}
-	e := idDaEmpresa(empresa)
-	if titular.ID != "" {
-		e = idDaEmpresa(titular.ID)
-	} else {
-		todas = []Empresa{{ID: empresa}}
-	}
+	e := idDaEmpresa(titular)
 	limite, err := m.licencas.LimiteDeUsuarios(ctx, e)
 	if err != nil || limite == nil {
 		return nil, err
@@ -87,17 +83,9 @@ func (m *Modulo) vagaNoPlano(ctx context.Context, empresa string) ([]types.Trans
 	if v, ok := out.Item[atributoDaMarca].(*types.AttributeValueMemberN); ok {
 		marca, _ = strconv.ParseInt(v.Value, 10, 64)
 	}
-	ativos := 0
-	for _, da := range todas {
-		usuarios, err := m.usuarios.deOrigem(ctx, idDaEmpresa(da.ID))
-		if err != nil {
-			return nil, err
-		}
-		for _, u := range usuarios {
-			if u.Ativo() && !u.Operador() {
-				ativos++
-			}
-		}
+	ativos, err := m.ocupantesDoPlano(ctx, todas)
+	if err != nil {
+		return nil, err
 	}
 	if ativos >= *limite {
 		return nil, errLimiteDeUsuarios(*limite)
@@ -114,6 +102,53 @@ func (m *Modulo) vagaNoPlano(ctx context.Context, empresa string) ([]types.Trans
 		TableName: aws.String(m.tabela), Item: item, ConditionExpression: aws.String(condicao),
 		ExpressionAttributeValues: valores,
 	}}}, nil
+}
+
+// contaDoLimite são a titular e todas as empresas (os ids) que dividem o limite do plano com a empresa. Empresa que não
+// existe (testes da plataforma): só ela.
+func (m *Modulo) contaDoLimite(ctx context.Context, empresa string) (string, []string, error) {
+	titular, todas, err := m.conta(ctx, empresa)
+	if err != nil || titular.ID == "" {
+		return empresa, []string{empresa}, err
+	}
+	ids := make([]string, 0, len(todas))
+	for _, e := range todas {
+		ids = append(ids, e.ID)
+	}
+	return titular.ID, ids, nil
+}
+
+// ocupantesDoPlano conta as pessoas ativas das empresas, cada uma na de origem: o número que o limite compara.
+func (m *Modulo) ocupantesDoPlano(ctx context.Context, empresas []string) (int, error) {
+	ativos := 0
+	for _, e := range empresas {
+		usuarios, err := m.usuarios.deOrigem(ctx, idDaEmpresa(e))
+		if err != nil {
+			return 0, err
+		}
+		ativos += contarOcupantes(usuarios)
+	}
+	return ativos, nil
+}
+
+func contarOcupantes(usuarios []Usuario) int {
+	n := 0
+	for _, u := range usuarios {
+		if u.Ativo() && !u.Operador() && !u.DeOutraEmpresa() {
+			n++
+		}
+	}
+	return n
+}
+
+// UsuariosNoLimite é quantas pessoas ativas contam no limite do plano da conta da empresa (a titular e as
+// secundárias; quem está em duas conta uma vez): o "usuários ativos" de Uso e plano.
+func (m *Modulo) UsuariosNoLimite(ctx context.Context, empresa tenant.EmpresaID) (int, error) {
+	_, todas, err := m.contaDoLimite(ctx, empresa.String())
+	if err != nil {
+		return 0, err
+	}
+	return m.ocupantesDoPlano(ctx, todas)
 }
 
 // vagaDisputada diz se a transação caiu na condição do item da vaga.

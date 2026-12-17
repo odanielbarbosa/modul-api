@@ -40,6 +40,12 @@ func TestPortaDosContratos(t *testing.T) {
 		t.Fatalf("resumo: %+v", r)
 	}
 
+	vivas, err := a.m.ContasVivasDoContrato(ctx, e, contrato)
+	if err != nil || len(vivas) != 5 || vivas[0] != (api.ContaViva{Vencimento: "2030-01-10", Centavos: 100_000}) ||
+		vivas[4].Vencimento != "2030-05-10" {
+		t.Fatalf("contas vivas: %+v %v", vivas, err)
+	}
+
 	var pagina Pagina[lanc]
 	a.ok(200, a.a, "GET", "/contas?contratoId="+contrato+"&ordenar=dataVencimento,asc", "", &pagina)
 	if pagina.TotalItens != 5 || pagina.Itens[0].Descricao != "Contrato nº 1 — Locação de andaime (1/5)" ||

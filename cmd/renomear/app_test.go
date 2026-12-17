@@ -480,6 +480,10 @@ func (c correioPelaFila) Enviar(ctx context.Context, para, assunto, _ string) er
 
 type usuariosDaAtividade struct{ p *plataforma.Modulo }
 
+func (a usuariosDaAtividade) UsuariosNoLimite(ctx context.Context, empresa tenant.EmpresaID) (int, error) {
+	return a.p.UsuariosNoLimite(ctx, empresa)
+}
+
 func (a usuariosDaAtividade) UsuariosComUltimoAcesso(ctx context.Context, empresa tenant.EmpresaID) ([]atividade.Usuario, error) {
 	usuarios, err := a.p.UsuariosDaEmpresa(ctx, empresa)
 	if err != nil {

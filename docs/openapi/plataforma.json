@@ -2003,7 +2003,7 @@
           }
         },
         "tags" : [ "identidade-acesso-usuario-controller" ],
-        "description" : "Quem veio de outra empresa (vínculo) não fica sem nenhum acesso: 422 IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS (para tirar todos, DELETE /usuarios/{id}/vinculo)."
+        "description" : "Quem veio de outra empresa (vínculo) não fica sem nenhum acesso: 422 IDENTIDADE_ACESSO.VINCULO_SEM_ACESSOS (para tirar todos, DELETE /usuarios/{id}/vinculo). Trocando o e-mail ou o usuário: 403 IDENTIDADE_ACESSO.CONTA_DE_OUTRA_EMPRESA = a pessoa veio de outra empresa (empresaDeOrigemId): a senha e o e-mail dela só mudam na empresa de origem; 403 IDENTIDADE_ACESSO.CONTA_COM_MAIS_ACESSOS_EM_OUTRA_EMPRESA = ela tem, noutra empresa da conta, acessos que quem pede não tem lá (quem administra a titular pode). 422 IDENTIDADE_ACESSO.EMPRESA_SEM_ADMINISTRADOR = é a última pessoa ativa que pode gerenciar os usuários da empresa."
       }
     },
     "/usuarios/{id}/ativar" : {
@@ -2075,7 +2075,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "identidade-acesso-usuario-controller" ]
+        "tags" : [ "identidade-acesso-usuario-controller" ],
+        "description" : "422 IDENTIDADE_ACESSO.INATIVAR_A_SI_MESMO = ninguém inativa o próprio usuário. 422 IDENTIDADE_ACESSO.EMPRESA_SEM_ADMINISTRADOR = é a última pessoa ativa que pode gerenciar os usuários da empresa."
       }
     },
     "/usuarios/{id}/resetar-senha" : {
@@ -2111,7 +2112,8 @@
             "description" : "OK"
           }
         },
-        "tags" : [ "identidade-acesso-usuario-controller" ]
+        "tags" : [ "identidade-acesso-usuario-controller" ],
+        "description" : "403 IDENTIDADE_ACESSO.CONTA_DE_OUTRA_EMPRESA = a pessoa veio de outra empresa (empresaDeOrigemId): a senha e o e-mail dela só mudam na empresa de origem; 403 IDENTIDADE_ACESSO.CONTA_COM_MAIS_ACESSOS_EM_OUTRA_EMPRESA = ela tem, noutra empresa da conta, acessos que quem pede não tem lá (quem administra a titular pode)."
       }
     },
     "/site/planos" : {
@@ -2347,7 +2349,7 @@
       "delete" : {
         "operationId" : "excluirVinculo",
         "summary" : "Tirar desta empresa o acesso de quem veio de outra empresa da conta",
-        "description" : "422 IDENTIDADE_ACESSO.VINCULO_DE_ORIGEM = a pessoa é desta empresa (inative-a); 422 IDENTIDADE_ACESSO.REMOVER_O_PROPRIO_VINCULO.",
+        "description" : "422 IDENTIDADE_ACESSO.VINCULO_DE_ORIGEM = a pessoa é desta empresa (inative-a); 422 IDENTIDADE_ACESSO.REMOVER_O_PROPRIO_VINCULO. 422 IDENTIDADE_ACESSO.EMPRESA_SEM_ADMINISTRADOR = é a última pessoa ativa que pode gerenciar os usuários da empresa.",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

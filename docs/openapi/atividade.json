@@ -522,7 +522,8 @@
           },
           "usuariosAtivos" : {
             "type" : "integer",
-            "format" : "int64"
+            "format" : "int64",
+            "description" : "Pessoas ativas que contam no limite de usuários do plano: as de todas as empresas da conta, cada uma uma vez"
           }
         }
       },

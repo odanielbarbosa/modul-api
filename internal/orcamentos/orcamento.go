@@ -515,8 +515,14 @@ func (m *Modulo) editar(w http.ResponseWriter, r *http.Request) error {
 	if err := exigirVersao(corpo.Versao, o.Versao); err != nil {
 		return err
 	}
+	total := o.Total
 	if err := corpo.aplicar(&o); err != nil {
 		return err
+	}
+	if o.Total != total {
+		if err := o.exigirSemContratoNemObra("muda mais de valor"); err != nil {
+			return err
+		}
 	}
 	if strings.TrimSpace(corpo.ResponsavelID) != o.ResponsavelID {
 		resp, err := m.responsavel(ctx, e, corpo.ResponsavelID, m.quem(r).ID)
@@ -531,6 +537,19 @@ func (m *Modulo) editar(w http.ResponseWriter, r *http.Request) error {
 	return web.JSON(w, http.StatusOK, deOrcamento(o, m.hoje()))
 }
 
+// exigirSemContratoNemObra: o orçamento que já virou contrato, ou que já abriu a obra, fica como está: é dele que saíram
+// o cliente e o valor de lá. oQue completa a frase ("... e não <oQue>.").
+func (o Orcamento) exigirSemContratoNemObra(oQue string) error {
+	switch {
+	case o.ContratoID != "":
+		return regra("ORCAMENTO_COM_CONTRATO", "Este orçamento já virou contrato e não "+oQue+".")
+	case o.CentroDeCustoID != "":
+		return regra("ORCAMENTO_COM_OBRA", "Este orçamento já abriu a obra no Financeiro e não "+oQue+".")
+	}
+	return nil
+}
+
+// excluir apaga o orçamento (o que já virou contrato ou obra, não). Quem mudou no meio → 409: ele pode ter virado contrato.
 func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 	id, err := idDoCaminho(r, "id")
 	if err != nil {
@@ -541,14 +560,22 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if err := o.exigirSemContratoNemObra("pode ser excluído"); err != nil {
+		return err
+	}
+	cond, valores := versaoIgual(o.Versao)
 	if o.MarcaDeRetorno == "" {
 		_, err = m.c.Excluir(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(m.tabela),
-			Key: m.chave(e, skOrcamento(id))})
+			Key: m.chave(e, skOrcamento(id)), ConditionExpression: aws.String(cond), ExpressionAttributeValues: valores})
 	} else {
 		_, err = m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: []types.TransactWriteItem{
-			{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: m.chave(e, skOrcamento(id))}},
+			{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: m.chave(e, skOrcamento(id)),
+				ConditionExpression: aws.String(cond), ExpressionAttributeValues: valores}},
 			{Delete: &types.Delete{TableName: aws.String(m.tabela), Key: m.chave(e, o.MarcaDeRetorno)}},
 		}})
+	}
+	if dynamo.CondicaoFalhou(err) {
+		return erros.VersaoDesatualizada
 	}
 	if err != nil {
 		return err
@@ -596,8 +623,8 @@ func (m *Modulo) mudarEtapa(w http.ResponseWriter, r *http.Request) error {
 	if o.Etapa == etapa && etapa != Perdido {
 		return web.JSON(w, http.StatusOK, deOrcamento(o, m.hoje()))
 	}
-	if o.ContratoID != "" {
-		return regra("ORCAMENTO_COM_CONTRATO", "Este orçamento já virou contrato e não muda mais de etapa.")
+	if err := o.exigirSemContratoNemObra("muda mais de etapa"); err != nil {
+		return err
 	}
 	descricao := "Mudou para " + nomesDasEtapas[etapa]
 	o.MotivoDaPerda, o.DetalheDaPerda, o.Concorrente = "", "", ""

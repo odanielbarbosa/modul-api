@@ -38,6 +38,20 @@ func (u usuariosFalsos) UsuariosComUltimoAcesso(_ context.Context, e tenant.Empr
 	return append([]Usuario(nil), u[e]...), nil
 }
 
+// UsuariosNoLimite: os ativos da empresa e os das outras da conta (contaFalsa).
+func (u usuariosFalsos) UsuariosNoLimite(_ context.Context, e tenant.EmpresaID) (int, error) {
+	n := contaFalsa[e]
+	for _, x := range u[e] {
+		if x.Ativo {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// contaFalsa é quantas pessoas ativas as outras empresas da conta têm.
+var contaFalsa = map[tenant.EmpresaID]int{}
+
 type contratadoFalso map[tenant.EmpresaID]licencasapi.PlanoELicencas
 
 func (c contratadoFalso) PlanoELicencas(_ context.Context, e tenant.EmpresaID) (licencasapi.PlanoELicencas, error) {
@@ -393,6 +407,12 @@ func TestUsoEPlano(t *testing.T) {
 		t.Fatalf("uso e plano:\n%s\nesperava\n%s", texto, esperado)
 	}
 	_ = corpo
+	// multiempresa: as pessoas das outras empresas da conta também contam no limite
+	contaFalsa[a.a] = 3
+	defer delete(contaFalsa, a.a)
+	if _, corpo, texto = a.get(a.tokA, "/atividade/uso-e-plano"); corpo["usuariosAtivos"] != 5.0 {
+		t.Fatalf("da conta inteira: %s", texto)
+	}
 	_, _, texto = a.get(a.tokB, "/atividade/uso-e-plano")
 	if strings.TrimSpace(texto) != `{"plano":null,"usuariosAtivos":0,"limiteDeUsuarios":null,"modulos":[],"licencas":[]}` {
 		t.Fatalf("sem nada: %s", texto)

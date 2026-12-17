@@ -92,7 +92,10 @@ pessoa tem a empresa de ORIGEM no próprio cadastro e, em cada outra empresa da 
 partição dela (o que não existe = o caso de antes do multiempresa: nada a migrar). O plano e as licenças da
 secundária são os da titular (licencas resolve a titular pela porta da plataforma); o limite de empresas é o do plano
 (`limiteDeEmpresas`, nulo = 1) mais as empresas extras vigentes e não revogadas (`EMPRESA_EXTRA#`, na titular); o de usuários conta
-as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga).
+as pessoas de origem de todas as empresas da conta (o vínculo não ocupa vaga) e é também o número de Uso e plano. A senha e o
+e-mail valem em todas as empresas da pessoa: só mudam pela de origem, por quem tem os acessos dela também nas outras
+(ou administra a titular). Inativar, editar acessos e remover vínculo nunca deixam a empresa sem ninguém ativo com
+`USUARIOS_EDITAR`: a transação confere a `versao` do outro que fica.
 
 **Quem me deve (financeiro, `devedores.go`).** Lê o índice das contas em aberto (GSI3, `PENDENTE`, por
 vencimento) e as ocorrências vencidas dos recorrentes, fica com as receitas vencidas antes de hoje e agrupa por cliente na memória; o nome, o telefone e o e-mail
@@ -141,6 +144,19 @@ filtram `contato=RETORNAR` na memória. Ganhou: "Criar contrato" com `abrirObra`
 obra no Financeiro pela porta `ObrasDoOrcamento` com um id fixo (UUID v5 do orçamento: repetir devolve a mesma obra,
 nunca duas) e cria o contrato já com o `centroDeCustoId`; o orçamento guarda o id da obra. "Abrir a obra" depois do
 contrato liga o contrato pela porta dos Contratos (`LigarCentroDeCusto`, só se ele ainda não tem centro).
+O orçamento que já virou contrato ou abriu a obra não é excluído nem muda de etapa ou de valor; a exclusão confere a
+`versao` lida (ele pode ter virado contrato no meio).
+
+**Parcelas do contrato (contratos, `parcelas_lancadas.go`).** Nada novo é gravado: o que falta lançar sai das contas
+vivas do contrato no Financeiro (`CONTRATOCONTA#`, porta `VencimentosDosContratos`). Continua da parcela seguinte à
+última e recusa vencimento repetido. No contrato por medição, mudar o valor confere o `aprovado` de `MEDICOES#` na
+mesma transação, e aprovar uma medição confere a `versao` do contrato: o valor nunca fica abaixo do medido.
+
+**Cancelar a entrada inteira (estoque, `entradas_cancelar.go`).** Uma transação marca os movimentos da nota que ainda
+valem, tira o saldo deles (condicionado), põe `canceladoEm` na `ENTRADA#` e cancela as contas a pagar pendentes (as
+gravações vêm prontas da porta `CancelamentoDoEstoque` do Financeiro, com a versão lida). Se não couber em 100 itens
+(muitas parcelas), o estoque vai primeiro e as contas em seguida; chamar de novo termina o que faltou. Conta já paga
+recusa tudo.
 
 **Material na obra (estoque, `obra.go`).** A saída pode levar a obra (um centro de custo do Financeiro, conferido
 pela porta `NomeDoCentroDeCusto`; cópia do nome) e grava o valor congelado: quantidade × custo médio do material

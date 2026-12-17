@@ -245,7 +245,11 @@ func (m *Modulo) editar(w http.ResponseWriter, r *http.Request) error {
 	if depois.CentroDeCustoID, err = m.centroDeCustoConferido(ctx, e, string(corpo.CentroDeCustoID)); err != nil {
 		return err
 	}
-	if err := m.salvar(ctx, e, antes, &depois, nil); err != nil {
+	medido, err := m.conferirMedido(ctx, e, antes, depois)
+	if err != nil {
+		return err
+	}
+	if err := m.salvar(ctx, e, antes, &depois, medido); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)
@@ -345,8 +349,12 @@ func (m *Modulo) renovar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	medido, err := m.conferirMedido(ctx, e, antes, depois)
+	if err != nil {
+		return err
+	}
 	a := m.novaAlteracao(antes, depois, Renovacao, m.hoje(), "Renovação até "+depois.fim().br(), nil, autor)
-	if err := m.salvar(ctx, e, antes, &depois, m.gravarAlteracao(ctx, e, a)); err != nil {
+	if err := m.salvar(ctx, e, antes, &depois, juntar(medido, m.gravarAlteracao(ctx, e, a))); err != nil {
 		return err
 	}
 	return m.responder(w, http.StatusOK, depois)

@@ -4,8 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/google/uuid"
 
+	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
@@ -58,4 +60,51 @@ func TestPortaDoEstoque(t *testing.T) {
 	if n, err := a.m.CancelarContasDaEntrada(ctx, tenant.DaRotina(uuid.New()), entrada); err != nil || n != 0 {
 		t.Fatalf("outra empresa: %d %v", n, err)
 	}
+}
+
+// O Estoque cancela a entrada inteira: as contas pendentes saem na transação dele, e nada muda antes dela.
+func TestPrepararCancelamentoDaEntrada(t *testing.T) {
+	a := montar(t, nil)
+	ctx := context.Background()
+	e := tenant.DaRotina(a.empresaA)
+	entrada := uuid.NewString()
+	ids, err := a.m.LancarContasDaEntrada(ctx, e, api.ContasDaEntrada{
+		EntradaID: entrada, Descricao: "Nota 9", Categoria: "Materiais", FornecedorNome: "Casa do Construtor",
+		Parcelas: []api.Parcela{{Vencimento: "2030-01-10", Centavos: 50_000}, {Vencimento: "2030-02-10", Centavos: 50_000}},
+	})
+	if err != nil || len(ids) != 2 {
+		t.Fatalf("lançar: %v %v", ids, err)
+	}
+	preparar := func(pendentes, pagas int) api.CancelamentoDaEntrada {
+		t.Helper()
+		c, err := a.m.PrepararCancelamentoDaEntrada(ctx, e, entrada)
+		if err != nil || c.Pendentes != pendentes || c.Pagas != pagas || (len(c.Itens) > 0) != (pendentes > 0) {
+			t.Fatalf("preparar: %+v %v", c, err)
+		}
+		return c
+	}
+	antiga := preparar(2, 0)
+	if c, _, _ := a.m.conta(ctx, e, ids[0]); c.Situacao != Pendente {
+		t.Fatalf("preparar não grava: %s", c.Situacao)
+	}
+
+	// uma conta paga no meio recusa a gravação montada antes
+	a.ok(200, a.a, "POST", "/contas/"+ids[0]+"/pagar", "", nil)
+	gravar := func(c api.CancelamentoDaEntrada) error {
+		_, err := a.m.c.Transacao(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: c.Itens})
+		return err
+	}
+	if err := gravar(antiga); !dynamo.CondicaoFalhou(err) {
+		t.Fatalf("conta paga no meio: %v", err)
+	}
+	if err := gravar(preparar(1, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, _ := a.m.conta(ctx, e, ids[1]); c.Situacao != Cancelado {
+		t.Fatalf("segunda: %s", c.Situacao)
+	}
+	if s, err := a.m.SituacoesDasContas(ctx, e, ids); err != nil || s[ids[0]] != api.ContaPaga || s[ids[1]] != api.ContaCancelada {
+		t.Fatalf("situações: %v %v", s, err)
+	}
+	preparar(0, 1)
 }
