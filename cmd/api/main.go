@@ -105,7 +105,7 @@ func rodar() error {
 	}
 	modPlataforma := plataforma.Novo(plataforma.Deps{
 		Dynamo: cliente, Relogio: r, Emissor: emissor, Limites: deps.Limites,
-		Fila: deps.Fila, Licencas: modLicencas, Auditoria: modAuditoria, Arquivos: arqs,
+		Fila: deps.Fila, Licencas: modLicencas, Planos: modLicencas, Auditoria: modAuditoria, Arquivos: arqs,
 	}, plataforma.Config{
 		ValidadeDaSessao: cfg.ValidadeDaSessao, DuracaoMaximaDaSessao: cfg.DuracaoMaximaDaSessao,
 		CaminhoDoCookie: cfg.CaminhoDoCookie, CookieSeguro: cfg.CookieSeguro,
@@ -238,6 +238,7 @@ func rodar() error {
 	}, r))
 	go deps.Fila.Rodar(ctx, 5*time.Second)
 	go modPlataforma.RodarExclusoes(ctx, deps.Travas, 30*time.Second)
+	go modPlataforma.RodarAvisosDoTeste(ctx, deps.Travas)
 	modFinanceiro.Rodar(ctx)
 	modContratos.Rodar(ctx)
 	if cfg.LogsNoConsole {

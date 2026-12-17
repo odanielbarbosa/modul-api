@@ -129,7 +129,7 @@ type Config struct {
 // Lia é a configuração do modul.cognitivo do Java:
 //   - PedidosPorDia (MODUL_LIA_COTA_DIARIA, padrão 200): trava técnica por dia da empresa com a licença;
 //   - PedidosDeAjudaPorDia (MODUL_LIA_AJUDA_POR_DIA, padrão 20): cota diária da empresa sem a licença;
-//   - FranquiaPadraoPorMes (MODUL_LIA_FRANQUIA_PADRAO, padrão 150, pode ser 0): saldo da Lia por mês sem plano;
+//   - FranquiaPadraoPorMes (MODUL_LIA_FRANQUIA_PADRAO, padrão 300, pode ser 0): saldo da Lia por mês sem plano;
 //   - PedidosGlobaisPorDia (MODUL_LIA_TETO_DIARIO, padrão 3000, 0 = sem teto): pedidos por dia somando todas as
 //     empresas, contra o abuso de custo com empresas criadas em série;
 //   - preços para o custo estimado (MODUL_LIA_PRECO_ENTRADA_USD 0.30, MODUL_LIA_PRECO_SAIDA_USD 2.50,
@@ -397,7 +397,7 @@ func carregarLia() (Lia, error) {
 	erros = append(erros, err)
 	c.PedidosDeAjudaPorDia, err = inteiro("MODUL_LIA_AJUDA_POR_DIA", 20)
 	erros = append(erros, err)
-	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_LIA_FRANQUIA_PADRAO", 150)
+	c.FranquiaPadraoPorMes, err = inteiroOuZero("MODUL_LIA_FRANQUIA_PADRAO", 300)
 	erros = append(erros, err)
 	c.PedidosGlobaisPorDia, err = inteiroOuZero("MODUL_LIA_TETO_DIARIO", 3000)
 	erros = append(erros, err)

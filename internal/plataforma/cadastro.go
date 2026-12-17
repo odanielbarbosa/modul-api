@@ -207,6 +207,8 @@ type pedidoDoTesteGratis struct {
 	Empresa         string `json:"empresa" validate:"naovazio,max=150" msg:"naovazio:nome da empresa é obrigatório|max:nome da empresa deve ter no máximo 150 caracteres"`
 	VersaoDosTermos string `json:"versaoDosTermos" validate:"naovazio,max=20" msg:"naovazio:aceite os termos de uso|max:versaoDosTermos deve ser uma data no formato aaaa-mm-dd"`
 	Verificacao     string `json:"verificacao" validate:"max=4096" msg:"max:verificação inválida"`
+	// Origem: o anúncio ou link de onde a pessoa veio (opcional).
+	Origem *OrigemDoCadastro `json:"origem"`
 }
 
 type respostaDoTesteGratis struct {
@@ -248,7 +250,7 @@ func (m *Modulo) cadastrarTesteGratis(w http.ResponseWriter, r *http.Request) er
 	}
 	g := &gestor{nome: strings.TrimSpace(pedido.Nome), email: strings.TrimSpace(pedido.Email),
 		senha: gerarSenhaProvisoria(), senhaPeloEmail: true}
-	empresa := Empresa{RazaoSocial: strings.TrimSpace(pedido.Empresa), Telefone: telefone}
+	empresa := Empresa{RazaoSocial: strings.TrimSpace(pedido.Empresa), Telefone: telefone, Origem: pedido.Origem.limpa()}
 	u, _, _, trialAte, err := m.criarEmpresaDoCadastro(ctx, empresa, &versao, g, "")
 	if err != nil {
 		return err
