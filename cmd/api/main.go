@@ -21,6 +21,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/auditoria"
 	"github.com/odanielbarbosa/modul-api/internal/cobranca"
 	"github.com/odanielbarbosa/modul-api/internal/comercial"
+	"github.com/odanielbarbosa/modul-api/internal/compras"
 	"github.com/odanielbarbosa/modul-api/internal/comum/arquivos"
 	"github.com/odanielbarbosa/modul-api/internal/comum/auth"
 	"github.com/odanielbarbosa/modul-api/internal/comum/config"
@@ -151,6 +152,13 @@ func rodar() error {
 	})
 	modulos = append(modulos, modEstoque)
 	modPlataforma.RegistrarLimpeza(estoque.Tabela.Nome, modEstoque.LimparEmpresa)
+	modCompras := compras.Novo(compras.Deps{
+		Dynamo: cliente, Relogio: r, Licencas: licencaDoFinanceiro{modLicencas},
+		Usuarios: usuariosDasCompras{modPlataforma}, Empresas: empresasDasCompras{empresasDosOrcamentos{modPlataforma}},
+		Estoque: modEstoque,
+	})
+	modulos = append(modulos, modCompras)
+	modPlataforma.RegistrarLimpeza(compras.Tabela.Nome, modCompras.LimparEmpresa)
 	cc := cfg.Lia
 	interpretador, err := lia.NovoInterpretador(lia.ConfigDoProvedor{
 		Provedor: cc.Provedor,
@@ -622,6 +630,22 @@ func (a usuariosDosOrcamentos) AtivosComAcesso(ctx context.Context, empresa tena
 		return strings.Compare(strings.ToLower(x.Nome), strings.ToLower(y.Nome))
 	})
 	return pessoas, nil
+}
+
+// usuariosDasCompras dá às Compras quem aprovou e quem recebeu (usuário ativo da empresa).
+type usuariosDasCompras struct{ p *plataforma.Modulo }
+
+func (a usuariosDasCompras) Ativo(ctx context.Context, empresa tenant.EmpresaID, id string) (compras.Pessoa, bool, error) {
+	p, ok, err := usuariosDosOrcamentos(a).Ativo(ctx, empresa, id)
+	return compras.Pessoa(p), ok, err
+}
+
+// empresasDasCompras dá às Compras os dados da empresa, para o pedido impresso.
+type empresasDasCompras struct{ o empresasDosOrcamentos }
+
+func (a empresasDasCompras) Dados(ctx context.Context, empresa tenant.EmpresaID) (compras.DadosDaEmpresa, bool, error) {
+	d, ok, err := a.o.Dados(ctx, empresa)
+	return compras.DadosDaEmpresa(d), ok, err
 }
 
 // empresasDosContratos dá aos Contratos os mesmos dados da empresa, para o boletim de medição.

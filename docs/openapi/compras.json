@@ -1,0 +1,1711 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "API do Modul. Erros: ProblemDetail com 'codigo' estável (e 'campos' na validação). Listagens: ?pagina=&tamanho=&ordenar=campo,asc|desc.",
+    "title": "Modul API",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/compras/resumo": {
+      "get": {
+        "operationId": "resumo",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasResumoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Contadores da tela inicial."
+      }
+    },
+    "/compras/fornecedores": {
+      "get": {
+        "operationId": "fornecedores",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComprasFornecedorResponse"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Fornecedores já usados nos pedidos e cotações, sem repetir o nome (sugestão; até 200)."
+      }
+    },
+    "/compras/pedidos": {
+      "get": {
+        "operationId": "listarPedidos",
+        "parameters": [
+          {
+            "description": "No fornecedor, no número, na nota, nos itens e nas observações.",
+            "in": "query",
+            "name": "busca",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "situacao",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "RASCUNHO",
+                "APROVADO",
+                "RECEBIDO",
+                "CANCELADO"
+              ]
+            }
+          },
+          {
+            "description": "Criados a partir do dia.",
+            "in": "query",
+            "name": "de",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "description": "Criados até o dia.",
+            "in": "query",
+            "name": "ate",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "centroDeCustoId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "description": "true = só os aprovados com a previsão de entrega vencida.",
+            "in": "query",
+            "name": "atrasados",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Página, começando em 0.",
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "Itens por página (máximo 100).",
+            "in": "query",
+            "name": "tamanho",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "campo,asc|desc. Campos: numero, data, total, fornecedor, previsaoDeEntrega.",
+            "in": "query",
+            "name": "ordenar",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "numero,desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaComprasPedidoResumoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ]
+      },
+      "post": {
+        "operationId": "criarPedido",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasSalvarPedidoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Cria em RASCUNHO, com o próximo número da empresa."
+      }
+    },
+    "/compras/pedidos/{id}": {
+      "delete": {
+        "operationId": "excluirPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Só o rascunho: 422 COMPRAS.PEDIDO_NAO_E_RASCUNHO."
+      },
+      "get": {
+        "operationId": "buscarPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "404 COMPRAS.PEDIDO_NAO_ENCONTRADO."
+      },
+      "put": {
+        "operationId": "editarPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasSalvarPedidoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Só o rascunho: 422 COMPRAS.PEDIDO_NAO_E_RASCUNHO."
+      }
+    },
+    "/compras/pedidos/{id}/aprovar": {
+      "post": {
+        "operationId": "aprovarPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasVersaoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "RASCUNHO → APROVADO. 422 COMPRAS.PEDIDO_NAO_E_RASCUNHO."
+      }
+    },
+    "/compras/pedidos/{id}/cancelar": {
+      "post": {
+        "operationId": "cancelarPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasCancelarCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Rascunho ou aprovado → CANCELADO (repetir devolve o mesmo). 422 COMPRAS.PEDIDO_RECEBIDO."
+      }
+    },
+    "/compras/pedidos/{id}/receber": {
+      "post": {
+        "operationId": "receberPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasReceberCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "APROVADO → RECEBIDO (repetir devolve o mesmo). 422 COMPRAS.PEDIDO_NAO_APROVADO; com noEstoque: 422 COMPRAS.ESTOQUE_INDISPONIVEL (Estoque fora do plano), 403 COMPRAS.SEM_ACESSO_AO_ESTOQUE, 422 COMPRAS.ITEM_SEM_MATERIAL; com conta: 403 COMPRAS.SEM_ACESSO_AO_FINANCEIRO."
+      }
+    },
+    "/compras/pedidos/{id}/duplicar": {
+      "post": {
+        "operationId": "duplicarPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Copia para um novo RASCUNHO."
+      }
+    },
+    "/compras/pedidos/{id}/documento": {
+      "get": {
+        "operationId": "documentoDoPedido",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasDocumentoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Pedido e dados da empresa, para imprimir."
+      }
+    },
+    "/compras/cotacoes": {
+      "get": {
+        "operationId": "listarCotacoes",
+        "parameters": [
+          {
+            "description": "No título, no número, nos fornecedores e nos itens.",
+            "in": "query",
+            "name": "busca",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "situacao",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ABERTA",
+                "FECHADA",
+                "CANCELADA"
+              ]
+            }
+          },
+          {
+            "description": "Página, começando em 0.",
+            "in": "query",
+            "name": "pagina",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          {
+            "description": "Itens por página (máximo 100).",
+            "in": "query",
+            "name": "tamanho",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "description": "campo,asc|desc. Campos: numero, data, prazoParaResposta.",
+            "in": "query",
+            "name": "ordenar",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "numero,desc"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginaComprasCotacaoResumoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ]
+      },
+      "post": {
+        "operationId": "criarCotacao",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasSalvarCotacaoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasCotacaoResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Cria ABERTA."
+      }
+    },
+    "/compras/cotacoes/{id}": {
+      "delete": {
+        "operationId": "excluirCotacao",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "422 COMPRAS.COTACAO_COM_PEDIDO = já virou pedido."
+      },
+      "get": {
+        "operationId": "buscarCotacao",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasCotacaoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "404 COMPRAS.COTACAO_NAO_ENCONTRADA."
+      },
+      "put": {
+        "operationId": "editarCotacao",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasSalvarCotacaoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasCotacaoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Só a aberta: 422 COMPRAS.COTACAO_FECHADA."
+      }
+    },
+    "/compras/cotacoes/{id}/pedido": {
+      "post": {
+        "operationId": "gerarPedidoDaCotacao",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasGerarPedidoCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasPedidoResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Gera o pedido em RASCUNHO com os preços da proposta e fecha a cotação (repetir devolve o mesmo pedido). 422 COMPRAS.PROPOSTA_INCOMPLETA, 422 COMPRAS.COTACAO_FECHADA."
+      }
+    },
+    "/compras/cotacoes/{id}/cancelar": {
+      "post": {
+        "operationId": "cancelarCotacao",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComprasCancelarCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComprasCotacaoResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "compras-controller"
+        ],
+        "description": "Só a aberta: 422 COMPRAS.COTACAO_FECHADA."
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ComprasCancelarCommand": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "description": "Opcional, até 2000 caracteres."
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A versão lida (controle otimista): diferente da gravada = 409 COMUM.CONFLITO_DE_VERSAO."
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "ComprasContaCommand": {
+        "type": "object",
+        "properties": {
+          "categoria": {
+            "type": "string",
+            "description": "Categoria da despesa; vazio = Material."
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Vazio = a obra do pedido."
+          },
+          "parcelas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasParcelaCommand"
+            }
+          }
+        },
+        "required": [
+          "parcelas"
+        ],
+        "description": "Conta a pagar: só com noEstoque; as parcelas somam o total do pedido (até 60)."
+      },
+      "ComprasCotacaoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasItemDaCotacaoResponse"
+            }
+          },
+          "propostas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasPropostaResponse"
+            }
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ABERTA",
+              "FECHADA",
+              "CANCELADA"
+            ]
+          },
+          "prazoParaResposta": {
+            "type": "string",
+            "format": "date"
+          },
+          "observacoes": {
+            "type": "string"
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "localId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pedidoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pedidoNumero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vencedoraId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "motivoDoCancelamento": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ComprasCotacaoResumoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "quantidadeDeItens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fornecedores": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "respondidas": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ABERTA",
+              "FECHADA",
+              "CANCELADA"
+            ]
+          },
+          "prazoParaResposta": {
+            "type": "string",
+            "format": "date"
+          },
+          "menorTotal": {
+            "type": "number",
+            "description": "Entre as propostas completas."
+          },
+          "pedidoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pedidoNumero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ComprasDocumentoResponse": {
+        "type": "object",
+        "properties": {
+          "pedido": {
+            "$ref": "#/components/schemas/ComprasPedidoResponse"
+          },
+          "empresa": {
+            "$ref": "#/components/schemas/ComprasEmpresaResponse"
+          }
+        }
+      },
+      "ComprasEmpresaResponse": {
+        "type": "object",
+        "properties": {
+          "razaoSocial": {
+            "type": "string"
+          },
+          "nomeFantasia": {
+            "type": "string"
+          },
+          "cnpj": {
+            "type": "string"
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "endereco": {
+            "type": "string"
+          },
+          "logoAtualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ComprasFornecedorCommand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Do cadastro de fornecedores do Financeiro (opcional)."
+          },
+          "nome": {
+            "type": "string",
+            "description": "Até 200 caracteres."
+          },
+          "documento": {
+            "type": "string",
+            "description": "CPF ou CNPJ válido (com ou sem máscara); vazio = sem."
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "nome"
+        ]
+      },
+      "ComprasFornecedorResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "documento": {
+            "type": "string",
+            "description": "Só os dígitos."
+          },
+          "telefone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        }
+      },
+      "ComprasGerarPedidoCommand": {
+        "type": "object",
+        "properties": {
+          "propostaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A versão lida (controle otimista): diferente da gravada = 409 COMUM.CONFLITO_DE_VERSAO."
+          }
+        },
+        "required": [
+          "propostaId",
+          "versao"
+        ]
+      },
+      "ComprasItemCommand": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Material do Estoque (precisa para dar entrada no estoque)."
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "number",
+            "description": "Maior que zero, até 3 casas."
+          },
+          "unidade": {
+            "type": "string",
+            "description": "Texto curto; vazio = un."
+          },
+          "valorUnitario": {
+            "type": "number",
+            "description": "Em reais, até 2 casas."
+          }
+        },
+        "required": [
+          "descricao",
+          "quantidade",
+          "valorUnitario"
+        ]
+      },
+      "ComprasItemDaCotacaoCommand": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "unidade": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "number",
+            "description": "Maior que zero, até 3 casas."
+          }
+        },
+        "required": [
+          "descricao",
+          "quantidade"
+        ]
+      },
+      "ComprasItemDaCotacaoResponse": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "unidade": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "number"
+          },
+          "melhorPropostaId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A proposta com o menor preço do item."
+          }
+        }
+      },
+      "ComprasItemResponse": {
+        "type": "object",
+        "properties": {
+          "materialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "descricao": {
+            "type": "string"
+          },
+          "quantidade": {
+            "type": "number"
+          },
+          "unidade": {
+            "type": "string"
+          },
+          "valorUnitario": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        }
+      },
+      "ComprasMudancaResponse": {
+        "type": "object",
+        "properties": {
+          "em": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "para": {
+            "type": "string",
+            "enum": [
+              "RASCUNHO",
+              "APROVADO",
+              "RECEBIDO",
+              "CANCELADO"
+            ]
+          },
+          "usuarioNome": {
+            "type": "string"
+          },
+          "descricao": {
+            "type": "string"
+          }
+        }
+      },
+      "ComprasParcelaCommand": {
+        "type": "object",
+        "properties": {
+          "vencimento": {
+            "type": "string",
+            "format": "date"
+          },
+          "valor": {
+            "type": "number",
+            "description": "Em reais."
+          }
+        },
+        "required": [
+          "vencimento",
+          "valor"
+        ]
+      },
+      "ComprasPedidoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fornecedor": {
+            "$ref": "#/components/schemas/ComprasFornecedorResponse"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasItemResponse"
+            }
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "frete": {
+            "type": "number"
+          },
+          "desconto": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "previsaoDeEntrega": {
+            "type": "string",
+            "format": "date"
+          },
+          "atrasado": {
+            "type": "boolean",
+            "description": "Aprovado com a previsão de entrega antes de hoje."
+          },
+          "condicoesDePagamento": {
+            "type": "string"
+          },
+          "observacoes": {
+            "type": "string"
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "localId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "RASCUNHO",
+              "APROVADO",
+              "RECEBIDO",
+              "CANCELADO"
+            ]
+          },
+          "aprovadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "aprovadoPor": {
+            "type": "string"
+          },
+          "recebidoEm": {
+            "type": "string",
+            "format": "date"
+          },
+          "numeroNota": {
+            "type": "string"
+          },
+          "entradaId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Entrada com nota gravada no Estoque."
+          },
+          "contaIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "motivoDoCancelamento": {
+            "type": "string"
+          },
+          "cotacaoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cotacaoNumero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "historico": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasMudancaResponse"
+            }
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "atualizadoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ComprasPedidoResumoResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "numero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fornecedorNome": {
+            "type": "string"
+          },
+          "quantidadeDeItens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "number"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "RASCUNHO",
+              "APROVADO",
+              "RECEBIDO",
+              "CANCELADO"
+            ]
+          },
+          "previsaoDeEntrega": {
+            "type": "string",
+            "format": "date"
+          },
+          "atrasado": {
+            "type": "boolean"
+          },
+          "recebidoEm": {
+            "type": "string",
+            "format": "date"
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cotacaoNumero": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "data": {
+            "type": "string",
+            "format": "date"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ComprasPropostaCommand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Da proposta já gravada; vazio = nova."
+          },
+          "fornecedor": {
+            "$ref": "#/components/schemas/ComprasFornecedorCommand"
+          },
+          "precos": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "description": "Preço unitário de cada item, na ordem dos itens; null = não cotou."
+          },
+          "frete": {
+            "type": "number",
+            "description": "Em reais."
+          },
+          "prazoDeEntregaDias": {
+            "type": "integer",
+            "format": "int32",
+            "description": "De 0 a 365."
+          },
+          "condicoes": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fornecedor"
+        ]
+      },
+      "ComprasPropostaResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fornecedor": {
+            "$ref": "#/components/schemas/ComprasFornecedorResponse"
+          },
+          "precos": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "frete": {
+            "type": "number"
+          },
+          "prazoDeEntregaDias": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "condicoes": {
+            "type": "string"
+          },
+          "observacao": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "description": "Itens cotados mais o frete."
+          },
+          "completa": {
+            "type": "boolean",
+            "description": "Cotou todos os itens."
+          },
+          "menorTotal": {
+            "type": "boolean",
+            "description": "A mais barata das completas."
+          }
+        }
+      },
+      "ComprasReceberCommand": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "format": "date",
+            "description": "Dia em que chegou; vazio = hoje; nunca no futuro."
+          },
+          "numeroNota": {
+            "type": "string"
+          },
+          "noEstoque": {
+            "type": "boolean",
+            "description": "Dá entrada com nota no Estoque (precisa do Estoque e do ESTOQUE_EDITAR)."
+          },
+          "localId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Vazio = o local do pedido."
+          },
+          "conta": {
+            "$ref": "#/components/schemas/ComprasContaCommand"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A versão lida (controle otimista): diferente da gravada = 409 COMUM.CONFLITO_DE_VERSAO."
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "ComprasResumoResponse": {
+        "type": "object",
+        "properties": {
+          "rascunhos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paraReceber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "atrasados": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "valorParaReceber": {
+            "type": "number"
+          },
+          "cotacoesAbertas": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ComprasSalvarCotacaoCommand": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasItemDaCotacaoCommand"
+            }
+          },
+          "propostas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasPropostaCommand"
+            },
+            "description": "Até 6 fornecedores, sem repetir o nome."
+          },
+          "prazoParaResposta": {
+            "type": "string",
+            "format": "date"
+          },
+          "observacoes": {
+            "type": "string"
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "localId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Obrigatória ao editar."
+          }
+        },
+        "required": [
+          "titulo",
+          "itens"
+        ]
+      },
+      "ComprasSalvarPedidoCommand": {
+        "type": "object",
+        "properties": {
+          "fornecedor": {
+            "$ref": "#/components/schemas/ComprasFornecedorCommand"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasItemCommand"
+            }
+          },
+          "frete": {
+            "type": "number",
+            "description": "Em reais; vazio = 0."
+          },
+          "desconto": {
+            "type": "number",
+            "description": "Em reais; até o subtotal mais o frete."
+          },
+          "previsaoDeEntrega": {
+            "type": "string",
+            "format": "date"
+          },
+          "condicoesDePagamento": {
+            "type": "string"
+          },
+          "observacoes": {
+            "type": "string"
+          },
+          "centroDeCustoId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Obra."
+          },
+          "localId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Local do Estoque onde o material chega."
+          },
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Obrigatória ao editar."
+          }
+        },
+        "required": [
+          "fornecedor",
+          "itens"
+        ]
+      },
+      "ComprasVersaoCommand": {
+        "type": "object",
+        "properties": {
+          "versao": {
+            "type": "integer",
+            "format": "int64",
+            "description": "A versão lida (controle otimista): diferente da gravada = 409 COMUM.CONFLITO_DE_VERSAO."
+          }
+        },
+        "required": [
+          "versao"
+        ]
+      },
+      "PaginaComprasCotacaoResumoResponse": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasCotacaoResumoResponse"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PaginaComprasPedidoResumoResponse": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComprasPedidoResumoResponse"
+            }
+          },
+          "pagina": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tamanho": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPaginas": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  }
+}

@@ -63,6 +63,12 @@ var telasDoRecurso = map[string][]Tela{
 		{Codigo: "CONTRATOS", Rotulo: "Contratos", Caminho: "contratos", Rotas: []string{""}},
 		{Codigo: "VISAO_GERAL", Rotulo: "Visão geral", Caminho: "visao-geral", Rotas: []string{"/visao-geral"}},
 	},
+	"COMPRAS": {
+		{Codigo: "PEDIDOS", Rotulo: "Pedidos", Caminho: "pedidos", Rotas: []string{"/pedidos", "/resumo"},
+			Usa: []string{"/fornecedores"}},
+		{Codigo: "COTACOES", Rotulo: "Cotações", Caminho: "cotacoes", Rotas: []string{"/cotacoes"},
+			Usa: []string{"/fornecedores"}},
+	},
 	// Orçamentos: vale quando o módulo estiver no catálogo (até lá, nenhum caminho da API cai nele).
 	"ORCAMENTOS": {
 		{Codigo: "FUNIL", Rotulo: "Funil", Caminho: "funil", Rotas: []string{""},
