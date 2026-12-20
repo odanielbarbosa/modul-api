@@ -221,6 +221,11 @@ func rodar() error {
 			return err
 		}
 	}
+	// Recurso de módulo novo para o operador e os administradores (ver plataforma/recursos_novos.go). Falhar não
+	// impede a subida: tenta de novo no próximo deploy.
+	if _, err := modPlataforma.DistribuirRecursosNovos(ctx); err != nil {
+		slog.ErrorContext(ctx, "distribuir recursos novos", "erro", err)
+	}
 
 	publica := &http.Server{
 		Addr: ":" + cfg.Porta,
