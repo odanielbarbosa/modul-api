@@ -60,6 +60,7 @@ var esquemaRegistrarConta = json.RawMessage(`{"type":"object","properties":{` +
 	`"descricao":{"type":"string","minLength":1},` +
 	`"categoria":{"type":"string","minLength":1,"maxLength":100},` +
 	`"dataVencimento":{"type":"string","format":"date","description":"Vencimento; na recorrente e na parcelada, o da primeira."},` +
+	`"jaPago":{"type":"boolean","description":"true só se a pessoa disse que JÁ pagou ou JÁ recebeu; a data é a do pagamento."},` +
 	`"repeticao":{"type":"string","description":"NAO (uma vez só), RECORRENTE (repete sem fim marcado) ou PARCELADO ` +
 	`(número certo de parcelas).","enum":["NAO","RECORRENTE","PARCELADO"]},` +
 	`"periodicidade":{"type":"string","description":"Só na recorrente: MENSAL, ANUAL ou, em qualquer outro intervalo, o que a pessoa disse (ex.: SEMANAL)."},` +
