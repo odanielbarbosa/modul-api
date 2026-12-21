@@ -80,6 +80,12 @@ func (assistenteFalso) Precos() PrecosDoAssistente {
 		CotacaoDolar: "5.50"}
 }
 
+type cobrancaFalsa map[string]int64
+
+func (c cobrancaFalsa) Recebido(_ context.Context, e tenant.EmpresaID) (int64, error) {
+	return c[e.String()], nil
+}
+
 type sondaFalsa struct {
 	mu sync.Mutex
 	s  saude
@@ -126,7 +132,7 @@ func montar(t *testing.T, cfg Config) *ambiente {
 		sonda: &sondaFalsa{s: saude{app: statusUp, banco: statusUp, disco: statusUp, livre: ptr(int64(60 << 30)),
 			total: ptr(int64(100 << 30))}}}
 	m := Novo(Deps{Dynamo: c, Relogio: r, Fila: d.Fila, Travas: d.Travas, Limites: d.Limites,
-		Plataforma: a.plataforma, Licencas: licencasFalsas{a.empresa.String() + "/FINANCEIRO": true},
+		Cobranca: cobrancaFalsa{a.empresa.String(): 16990}, Plataforma: a.plataforma, Licencas: licencasFalsas{a.empresa.String() + "/FINANCEIRO": true},
 		Assistente: assistenteFalso{
 			{EmpresaID: a.empresa.String(), Dia: "2026-12-07", Pedidos: 3, TokensEntrada: 1_000_000, TokensSaida: 10_000},
 			{EmpresaID: "0f000000-0000-4000-8000-000000000000", Dia: "2026-12-01", Pedidos: 1, TokensEntrada: 5,
@@ -497,6 +503,33 @@ func TestEmpresasEAssistente(t *testing.T) {
 			`{"empresaId":"0f000000-0000-4000-8000-000000000000","razaoSocial":"Empresa excluída","consumo":{"pedidos":1,"tokensEntrada":5,"tokensSaida":5,"custoUsd":0.0000,"custoBrl":0.00}}]`,
 		`{"dia":"2026-12-02","consumo":{"pedidos":0,"tokensEntrada":0,"tokensSaida":0,"custoUsd":0.0000,"custoBrl":0.00}}`)
 	a.erro(422, "OPERACAO.DADOS_INVALIDOS", a.operador, "GET", "/operacao/assistente?dias=5", "")
+}
+
+func TestCampanhas(t *testing.T) {
+	a := montar(t, Config{})
+	agora := a.relogio.Agora()
+	link := uuid.NewString()
+	a.plataforma.empresas = []Empresa{
+		{ID: a.empresa.String(), RazaoSocial: "Obra Boa", Situacao: "ATIVA", CriadaEm: agora.AddDate(0, 0, -3),
+			Origem: Origem{Fonte: "Instagram", Midia: "pago", Campanha: "lancamento", Anuncio: "reel-1", DaMeta: true}},
+		{ID: link, RazaoSocial: "Só clicou", Situacao: "ATIVA", CriadaEm: agora, Origem: Origem{DaMeta: true}},
+		{ID: uuid.NewString(), RazaoSocial: "Filial", Situacao: "ATIVA", CriadaEm: agora, Secundaria: true},
+		{ID: uuid.NewString(), RazaoSocial: "Saindo", Situacao: "EXCLUINDO", CriadaEm: agora},
+		{ID: uuid.NewString(), RazaoSocial: "Antiga", Situacao: "INATIVA", CriadaEm: agora.AddDate(0, 0, -40)},
+	}
+	a.plataforma.usuarios[a.empresa.String()] = []Usuario{{Email: "a@x.com", UltimoAcessoEm: agora}, {Email: "b@x.com"}}
+	a.plataforma.usuarios[link] = []Usuario{{Email: "c@x.com", Ativo: true, UltimoAcessoEm: agora.Add(time.Hour)}}
+
+	rec := a.ok(200, a.operador, "GET", "/operacao/campanhas?dias=7", "", nil)
+	contem(t, rec.Body.String(), `{"de":"2026-12-01","ate":"2026-12-07","cadastros":[{"empresaId":"`+link+`","razaoSocial":"Só clicou",`+
+		`"criadaEm":"2026-12-07T12:00:00Z","fonte":"meta","midia":"","campanha":"","anuncio":"","entrou":true,"voltou":false,"recebido":0.00},`+
+		`{"empresaId":"`+a.empresa.String()+`","razaoSocial":"Obra Boa","criadaEm":"2026-12-04T12:00:00Z","fonte":"instagram",`+
+		`"midia":"pago","campanha":"lancamento","anuncio":"reel-1","entrou":true,"voltou":true,"recebido":169.90}]}`)
+	rec = a.ok(200, a.operador, "GET", "/operacao/campanhas?dias=0", "", nil)
+	contem(t, rec.Body.String(), `"de":null`, `"razaoSocial":"Antiga"`, `"entrou":false`)
+	a.erro(422, "OPERACAO.DADOS_INVALIDOS", a.operador, "GET", "/operacao/campanhas?dias=5", "")
+	a.erro(403, "COMUM.ACESSO_NEGADO", a.leitor, "GET", "/operacao/campanhas", "")
+	a.erro(403, "COMUM.ACESSO_NEGADO", a.membro, "GET", "/operacao/campanhas", "")
 }
 
 func TestLoginFalhoParaAAtividadeERetencao(t *testing.T) {

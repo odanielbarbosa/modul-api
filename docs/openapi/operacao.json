@@ -247,6 +247,36 @@
         "tags" : [ "operacao-backup-controller" ]
       }
     },
+    "/operacao/campanhas" : {
+      "get" : {
+        "operationId" : "listarCampanhas",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "dias",
+          "required" : false,
+          "description" : "7, 30, 90 ou 0 (desde o começo)",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 30
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoCampanhasResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Cadastros do período com o anúncio de onde vieram e até onde andaram (entrou, voltou, pagou)",
+        "tags" : [ "operacao-campanhas-controller" ]
+      }
+    },
     "/operacao/consultas-lentas" : {
       "get" : {
         "operationId" : "consultasLentas",
@@ -1298,6 +1328,70 @@
           "tipo" : {
             "type" : "string",
             "enum" : [ "BACKUP", "RESTORE" ]
+          }
+        }
+      },
+      "OperacaoCadastroDaCampanhaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "empresaId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "razaoSocial" : {
+            "type" : "string"
+          },
+          "criadaEm" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "fonte" : {
+            "type" : "string",
+            "description" : "utm_source em minúsculas; sem ele, meta (fbclid) ou google (gclid); vazio = não se sabe"
+          },
+          "midia" : {
+            "type" : "string",
+            "description" : "utm_medium"
+          },
+          "campanha" : {
+            "type" : "string",
+            "description" : "utm_campaign"
+          },
+          "anuncio" : {
+            "type" : "string",
+            "description" : "utm_content"
+          },
+          "entrou" : {
+            "type" : "boolean",
+            "description" : "Alguém da empresa fez login"
+          },
+          "voltou" : {
+            "type" : "boolean",
+            "description" : "Alguém usou depois do dia do cadastro"
+          },
+          "recebido" : {
+            "type" : "number",
+            "description" : "O que já pagou de assinatura, em reais, sem o estornado"
+          }
+        }
+      },
+      "OperacaoCampanhasResponse" : {
+        "type" : "object",
+        "properties" : {
+          "de" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "null = desde o começo"
+          },
+          "ate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "cadastros" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoCadastroDaCampanhaResponse"
+            }
           }
         }
       },
