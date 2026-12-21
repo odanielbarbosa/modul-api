@@ -3671,6 +3671,7 @@
           },
           "senha" : {
             "type" : "string",
+            "description" : "Vazia: o sistema gera uma senha provisória e manda para o `email` (obrigatório nesse caso); a pessoa troca no primeiro acesso.",
             "maxLength" : 72,
             "minLength" : 8
           },
@@ -3681,7 +3682,7 @@
             "minLength" : 3
           }
         },
-        "required" : [ "nome", "senha" ]
+        "required" : [ "nome" ]
       },
       "IdentidadeAcessoEditarUsuarioCommand" : {
         "type" : "object",
