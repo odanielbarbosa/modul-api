@@ -243,7 +243,7 @@ func (g *Gemini) Interpretar(ctx context.Context, texto string, hoje time.Time, 
 		var falha *falhaHTTP
 		if errors.As(err, &falha) {
 			if !ocupado(falha.status) || i == len(tentativas)-1 {
-				slog.WarnContext(ctx, "Gemini recusou: pedido da Lia sem resposta", "status", falha.status, "modelo", modelo)
+				slog.WarnContext(ctx, "Gemini recusou: pedido da LIA sem resposta", "status", falha.status, "modelo", modelo)
 				return RespostaDoModelo{}, indisponivel(fmt.Sprintf("Gemini respondeu %d", falha.status), err)
 			}
 			slog.InfoContext(ctx, "Gemini ocupado: tentando de novo", "status", falha.status, "modelo", modelo)
@@ -397,7 +397,7 @@ func (d *DeepSeek) Interpretar(ctx context.Context, texto string, hoje time.Time
 		}
 		motivo := fmt.Sprintf("DeepSeek respondeu %d", falha.status)
 		if !ocupado(falha.status) || tentativa > 1 {
-			slog.WarnContext(ctx, "DeepSeek recusou: pedido da Lia sem resposta", "status", falha.status, "modelo", d.cfg.Modelo)
+			slog.WarnContext(ctx, "DeepSeek recusou: pedido da LIA sem resposta", "status", falha.status, "modelo", d.cfg.Modelo)
 			return RespostaDoModelo{}, indisponivel(motivo, err)
 		}
 		slog.InfoContext(ctx, "DeepSeek ocupado: tentando de novo", "status", falha.status, "modelo", d.cfg.Modelo)

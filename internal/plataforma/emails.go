@@ -75,6 +75,22 @@ func emailAdministradorCriado(empresa, login, senha, urlApp string) (string, str
 	return "ModuLIA — seu acesso de administrador", fmt.Sprintf(modeloAdministrador, e(empresa), e(login), e(senha), e(urlApp))
 }
 
+// emailUsuarioAdicionado: o gestor criou o acesso; a senha provisória só vai neste e-mail e é trocada no 1º acesso.
+func emailUsuarioAdicionado(nome, quemAdicionou, empresa, login, senha, linkLogin string) (string, string) {
+	quem := "O gestor"
+	if strings.TrimSpace(quemAdicionou) != "" {
+		quem = "<strong>" + esc(quemAdicionou) + "</strong>"
+	}
+	credenciais := "Para entrar, use o e-mail <strong>" + esc(login) + "</strong> e a senha tempor&aacute;ria " +
+		"<strong style=\"font-family:'Courier New',monospace;\">" + esc(senha) + "</strong>. No primeiro acesso voc&ecirc; " +
+		"escolhe a sua pr&oacute;pria senha (a tempor&aacute;ria deixa de valer)."
+	return "ModuLIA — seu acesso à " + umaLinha(empresa), layoutDoEmail("Voc&ecirc; foi adicionado &#128075;",
+		"Ol&aacute;, "+esc(nome)+"! "+quem+" criou o seu acesso &agrave; <strong>"+esc(empresa)+"</strong> no ModuLIA.",
+		credenciais, "Entrar no ModuLIA", linkLogin,
+		"Voc&ecirc; recebeu este e-mail porque algu&eacute;m da empresa cadastrou este endere&ccedil;o no ModuLIA. "+
+			"N&atilde;o conhece a empresa? Ignore este e-mail.")
+}
+
 func emailConfirmacao(nome, endereco, link string, dias int) (string, string) {
 	return "ModuLIA — confirme o seu e-mail", layoutDoEmail("Confirme o seu e-mail &#9989;",
 		"Ol&aacute;, "+esc(nome)+"! Falta s&oacute; confirmar que <strong>"+esc(endereco)+

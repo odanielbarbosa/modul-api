@@ -1,6 +1,7 @@
 package plataforma
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -281,5 +282,39 @@ func TestOperadorNasEmpresas(t *testing.T) {
 	if rec := a.chamar(pedido{metodo: "GET", token: op.Token, caminho: "/usuarios/administradores-por-empresa?empresaIds="}); rec.Code != 422 ||
 		codigo(t, rec) != "IDENTIDADE_ACESSO.DADOS_INVALIDOS" {
 		t.Fatalf("sem empresas: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// O gestor cria o acesso sem digitar senha: a provisória vai para o e-mail, a pessoa troca no primeiro acesso e o
+// e-mail fica confirmado (o "esqueci a senha" passa a valer). Sem e-mail não dá para mandar a senha: 422.
+func TestCriarUsuarioComSenhaPeloEmail(t *testing.T) {
+	a, _, ana, _ := duasEmpresas(t)
+	a.emails()
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios", token: ana.Token,
+		corpo: `{"nome":"Sem Email","acessos":["FINANCEIRO_VISUALIZAR"]}`}); rec.Code != 422 ||
+		!strings.Contains(rec.Body.String(), "Informe o e-mail") {
+		t.Fatalf("sem e-mail: %d %s", rec.Code, rec.Body.String())
+	}
+	dani := a.criarUsuarioPelaAPI(ana.Token, `{"nome":"Dani","email":"dani@alfa.com","acessos":["FINANCEIRO_VISUALIZAR"]}`)
+	m := a.emailCom(a.emails(), "seu acesso à")
+	achados := regexp.MustCompile(`monospace;">([A-Za-z0-9_-]{16})<`).FindStringSubmatch(m.CorpoHTML)
+	if m.Para != "dani@alfa.com" || len(achados) != 2 || !strings.Contains(m.CorpoHTML, "Ol&aacute;, Dani!") {
+		t.Fatalf("e-mail: %s %s", m.Para, m.CorpoHTML)
+	}
+	provisoria := achados[1]
+	u, _, _ := a.m.usuarios.buscar(t.Context(), dani.ID)
+	if !u.SenhaProvisoria || !u.PrimeiroAcessoPendente || !u.SenhaPeloEmail || u.EmailConfirmadoEm != 0 {
+		t.Fatalf("usuário: %+v", u)
+	}
+	tok, _ := a.entrar("dani@alfa.com", provisoria)
+	if !tok.SenhaProvisoria {
+		t.Fatalf("token: %+v", tok)
+	}
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/primeiro-acesso", token: tok.Token,
+		corpo: `{"senhaAtual":"` + provisoria + `","novaSenha":"senha-da-dani"}`}); rec.Code != 200 {
+		t.Fatalf("primeiro acesso: %d %s", rec.Code, rec.Body.String())
+	}
+	if u, _, _ = a.m.usuarios.buscar(t.Context(), dani.ID); u.EmailConfirmadoEm == 0 || u.SenhaProvisoria {
+		t.Fatalf("depois do primeiro acesso: %+v", u)
 	}
 }

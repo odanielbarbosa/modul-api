@@ -23,7 +23,7 @@ func TestCriarContrato(t *testing.T) {
 	}
 	a.exigir(a.chamar("GET", a.licencas(a.empresaA), a.operador, ""), 200, `[
 		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true},
-		{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
+		{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":"2027-11-30","vigente":true}]`)
 	a.exigir(a.chamar("GET", "/lia/acoes", a.membroA, ""), 204, "")
 
 	// Sem fim: licenças sem validade; o contrato novo toma o lugar da licença do mesmo módulo.
@@ -36,7 +36,7 @@ func TestCriarContrato(t *testing.T) {
 	}
 	a.exigir(a.chamar("GET", a.licencas(a.empresaA), a.operador, ""), 200, `[
 		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":"2027-11-30","vigente":true},
-		{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":null,"vigente":true}]`)
+		{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":null,"vigente":true}]`)
 
 	// Isolamento: o contrato da A não dá nada à B.
 	a.exigir(a.chamar("GET", a.licencas(a.empresaB), a.operador, ""), 200, `[]`)

@@ -3,6 +3,7 @@ package cobranca
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -94,6 +95,8 @@ type asaasFalso struct {
 	assinaturas []AssinaturaNova
 	checkouts   []CheckoutNovo
 	canceladas  []string
+	// falharCancelar: quantos cancelamentos seguidos o Asaas recusa (fora do ar).
+	falharCancelar int
 	// criadaPeloCheckout: a assinatura que o Asaas cria quando o checkout é pago (sub → checkout).
 	criadaPeloCheckout map[string]string
 }
@@ -145,6 +148,10 @@ func (f *asaasFalso) BuscarAssinatura(_ context.Context, id string) (AssinaturaD
 func (f *asaasFalso) CancelarAssinatura(_ context.Context, id string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.falharCancelar > 0 {
+		f.falharCancelar--
+		return errors.New("asaas fora do ar")
+	}
 	f.canceladas = append(f.canceladas, id)
 	return nil
 }
@@ -509,5 +516,40 @@ func TestFimDoPeriodo(t *testing.T) {
 	}
 	if _, ok := fimDoPeriodo("", CicloMensal); ok {
 		t.Error("vencimento vazio")
+	}
+}
+
+// Troca de plano com o Asaas fora do ar na hora de cancelar a antiga: o webhook falha, o Asaas reenvia e a antiga é
+// cancelada na nova tentativa (antes ela ficava para sempre e o cliente pagava as duas).
+func TestTrocaDePlanoCancelaAAntigaMesmoComFalha(t *testing.T) {
+	a := montar(t, true)
+	a.assinar(a.gestorA, `{"planoId":"plano-pro","ciclo":"ANUAL","forma":"CARTAO"}`)
+	a.asaas.criadaPeloCheckout["sub_cartao"] = "chk_2"
+	if rec := a.webhook("evt_1", "PAYMENT_CONFIRMED", pagamento("pay_1", "cus_1", "sub_cartao", "2026-12-07", "CONFIRMED")); rec.Code != 200 {
+		t.Fatalf("webhook: %d %s", rec.Code, rec.Body.String())
+	}
+	a.assinar(a.gestorA, `{"planoId":"plano-mensal","ciclo":"MENSAL","forma":"PIX_BOLETO"}`)
+
+	a.asaas.falharCancelar = 1
+	if rec := a.webhook("evt_2", "PAYMENT_RECEIVED", pagamento("pay_2", "cus_1", "sub_3", "2026-12-07", "RECEIVED")); rec.Code < 500 {
+		t.Fatalf("falha do asaas devia pedir o reenvio: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(a.asaas.canceladas) != 0 {
+		t.Fatalf("canceladas: %v", a.asaas.canceladas)
+	}
+	// O Asaas reenvia o mesmo evento: a nova já é a vigente, mas a antiga continua na fila e sai agora.
+	if rec := a.webhook("evt_2", "PAYMENT_RECEIVED", pagamento("pay_2", "cus_1", "sub_3", "2026-12-07", "RECEIVED")); rec.Code != 200 {
+		t.Fatalf("reenvio: %d %s", rec.Code, rec.Body.String())
+	}
+	if !slices.Equal(a.asaas.canceladas, []string{"sub_cartao"}) {
+		t.Fatalf("antiga não cancelada: %v", a.asaas.canceladas)
+	}
+	// O pagamento do mês seguinte não cancela nada de novo.
+	a.webhook("evt_3", "PAYMENT_RECEIVED", pagamento("pay_3", "cus_1", "sub_3", "2027-01-07", "RECEIVED"))
+	if !slices.Equal(a.asaas.canceladas, []string{"sub_cartao"}) {
+		t.Fatalf("cancelou de novo: %v", a.asaas.canceladas)
+	}
+	if r := a.assinatura(a.leitorA); valor(r.PlanoID) != "plano-mensal" || valor(r.Vigente.Situacao) != AssinaturaAtiva {
+		t.Fatalf("vigente: %+v", r)
 	}
 }

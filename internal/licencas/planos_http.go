@@ -173,7 +173,7 @@ type pedidoDeCriarPlano struct {
 	Padrao           *bool `json:"padrao"`
 	Ativo            *bool `json:"ativo"`
 	// PedidosDaLiaPorMes: saldo mensal de pedidos da Lia; nulo = o padrão do ambiente.
-	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
+	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da LIA por mês não pode ser negativo"`
 	// PrecoMensal e PrecoAnual: nulo = o plano não é vendido nesse ciclo.
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
@@ -189,7 +189,7 @@ type pedidoDeCriarPlano struct {
 	OrdemNoSite *int `json:"ordemNoSite" validate:"omitempty,gte=0,lte=99" msg:"gte:ordem no site não pode ser negativa|lte:ordem no site deve ser no máximo 99"`
 	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia: o pacote extra de pedidos da Lia que a landing mostra no card
 	// ("+ 100 pedidos por R$ 10,90"). Nulos = mantém (na criação, nenhum); pedidos 0 = tira o pacote.
-	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da Lia não pode ser negativo|lte:pedidos do pacote da Lia deve ser no máximo 1.000.000"`
+	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da LIA não pode ser negativo|lte:pedidos do pacote da LIA deve ser no máximo 1.000.000"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
 	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano. Nulo = mantém (na criação, não vende); zero = não vende.
 	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
@@ -211,7 +211,7 @@ type pedidoDeEditarPlano struct {
 	Ativo            *bool  `json:"ativo" validate:"required" msg:"required:ativo é obrigatório"`
 	Versao           *int64 `json:"versao"`
 	// PedidosDaLiaPorMes nulo = mantém o do plano (cliente antigo, que não manda o campo, não apaga o saldo).
-	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da Lia por mês não pode ser negativo"`
+	PedidosDaLiaPorMes *int `json:"pedidosDaLiaPorMes" validate:"omitempty,gte=0" msg:"gte:pedidos da LIA por mês não pode ser negativo"`
 	// PrecoMensal e PrecoAnual: nulo = o plano deixa de ser vendido nesse ciclo.
 	PrecoMensal *Centavos `json:"precoMensal"`
 	PrecoAnual  *Centavos `json:"precoAnual"`
@@ -227,7 +227,7 @@ type pedidoDeEditarPlano struct {
 	OrdemNoSite *int `json:"ordemNoSite" validate:"omitempty,gte=0,lte=99" msg:"gte:ordem no site não pode ser negativa|lte:ordem no site deve ser no máximo 99"`
 	// PedidosDoPacoteDaLia e PrecoDoPacoteDaLia: o pacote extra de pedidos da Lia que a landing mostra no card
 	// ("+ 100 pedidos por R$ 10,90"). Nulos = mantém (na criação, nenhum); pedidos 0 = tira o pacote.
-	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da Lia não pode ser negativo|lte:pedidos do pacote da Lia deve ser no máximo 1.000.000"`
+	PedidosDoPacoteDaLia *int      `json:"pedidosDoPacoteDaLia" validate:"omitempty,gte=0,lte=1000000" msg:"gte:pedidos do pacote da LIA não pode ser negativo|lte:pedidos do pacote da LIA deve ser no máximo 1.000.000"`
 	PrecoDoPacoteDaLia   *Centavos `json:"precoDoPacoteDaLia"`
 	// PrecoDaEmpresaExtra: o preço mensal de cada empresa além das do plano. Nulo = mantém (na criação, não vende); zero = não vende.
 	PrecoDaEmpresaExtra *Centavos `json:"precoDaEmpresaExtra"`
@@ -322,11 +322,11 @@ func pacoteDaLia(p *Plano, pedidos *int, preco *Centavos) error {
 		return nil
 	}
 	if preco != nil && *preco <= 0 {
-		return dadosInvalidos("DADOS_INVALIDOS", "Preço do pacote extra da Lia deve ser maior que zero.")
+		return dadosInvalidos("DADOS_INVALIDOS", "Preço do pacote extra da LIA deve ser maior que zero.")
 	}
 	if pedidos != nil {
 		if *pedidos < 0 {
-			return dadosInvalidos("DADOS_INVALIDOS", "Pedidos do pacote extra da Lia não pode ser negativo (zero = tirar).")
+			return dadosInvalidos("DADOS_INVALIDOS", "Pedidos do pacote extra da LIA não pode ser negativo (zero = tirar).")
 		}
 		n := *pedidos
 		p.PedidosDoPacoteDaLia = &n
@@ -335,7 +335,7 @@ func pacoteDaLia(p *Plano, pedidos *int, preco *Centavos) error {
 		p.PrecoDoPacoteDaLia = paraCentavos(preco)
 	}
 	if (p.PedidosDoPacoteDaLia == nil) != (p.PrecoDoPacoteDaLia == nil) {
-		return dadosInvalidos("DADOS_INVALIDOS", "O pacote extra da Lia precisa dos pedidos e do preço.")
+		return dadosInvalidos("DADOS_INVALIDOS", "O pacote extra da LIA precisa dos pedidos e do preço.")
 	}
 	return nil
 }

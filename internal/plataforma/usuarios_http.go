@@ -189,8 +189,10 @@ type pedidoDeCriarUsuario struct {
 	// Usuario é o login antigo (ex.: joao.silva); vazio = gerado do nome.
 	Usuario string `json:"usuario"`
 	// Email é com o que a pessoa entra. As telas exigem; vazio só para o front antigo (a pessoa entra pelo usuário).
-	Email   string   `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
-	Senha   string   `json:"senha" validate:"naovazio,min=8,max=72" msg:"naovazio:senha é obrigatória|min,max:senha deve ter de 8 a 72 caracteres"`
+	Email string `json:"email" validate:"omitempty,email" msg:"email:e-mail inválido"`
+	// Senha vazia = o sistema gera uma provisória e manda para o e-mail (que passa a ser obrigatório); a pessoa troca
+	// no primeiro acesso. Preenchida = senha definitiva escolhida por quem cria (o caminho antigo).
+	Senha   string   `json:"senha" validate:"omitempty,min=8,max=72" msg:"min,max:senha deve ter de 8 a 72 caracteres"`
 	Acessos []string `json:"acessos"`
 }
 
@@ -297,7 +299,8 @@ func (m *Modulo) gravarUsuarioNovo(ctx context.Context, u Usuario, extras ...typ
 }
 
 // criarUsuario: na empresa do token; empresaId no corpo só vale para o operador (EMPRESAS_EDITAR); o operador sem
-// empresaId cria outro operador. Senha definitiva; login pedido ou gerado do nome; e-mail opcional, sem confirmar.
+// empresaId cria outro operador. Sem senha: provisória gerada e mandada ao e-mail, na mesma transação (troca no
+// primeiro acesso). Com senha: definitiva, e-mail opcional e sem confirmar. Login pedido ou gerado do nome.
 func (m *Modulo) criarUsuario(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	var pedido pedidoDeCriarUsuario
@@ -310,16 +313,52 @@ func (m *Modulo) criarUsuario(w http.ResponseWriter, r *http.Request) error {
 	if pedido.EmpresaID != nil {
 		alvo = uuid.MustParse(*pedido.EmpresaID).String()
 	}
+	porEmail := pedido.Senha == ""
+	if porEmail && strings.TrimSpace(pedido.Email) == "" {
+		return errDadosInvalidos("DADOS_INVALIDOS", "Informe o e-mail: a senha de acesso vai para ele.")
+	}
+	senha := pedido.Senha
+	if porEmail {
+		senha = gerarSenhaProvisoria()
+	}
 	u, err := m.montarUsuario(ctx, ch, alvo, novoUsuario{nome: pedido.Nome, login: pedido.Usuario, email: pedido.Email,
-		senha: pedido.Senha, acessos: pedido.Acessos})
+		senha: senha, acessos: pedido.Acessos, senhaProvisoria: porEmail})
 	if err != nil {
 		return err
 	}
-	if err := m.gravarUsuarioNovo(ctx, u); err != nil {
+	var extras []types.TransactWriteItem
+	if porEmail {
+		// Quem troca a senha que só foi para o e-mail confirma o e-mail (o "esqueci a senha" passa a valer).
+		u.SenhaPeloEmail = true
+		criador, _, err := m.usuarios.buscar(ctx, quem.ID.String())
+		if err != nil {
+			return err
+		}
+		aviso, err := m.emailDoUsuarioAdicionado(ctx, criador.Nome, u, senha)
+		if err != nil {
+			return err
+		}
+		extras = append(extras, aviso)
+	}
+	if err := m.gravarUsuarioNovo(ctx, u, extras...); err != nil {
 		return err
 	}
 	w.Header().Set("Location", "/usuarios/"+u.ID)
 	return web.JSON(w, http.StatusCreated, doUsuario(u))
+}
+
+// emailDoUsuarioAdicionado monta o aviso "você foi adicionado" com a senha provisória, para a fila na transação.
+func (m *Modulo) emailDoUsuarioAdicionado(ctx context.Context, quemAdicionou string, u Usuario, senha string) (types.TransactWriteItem, error) {
+	nomeDaEmpresa := "Operação ModuLIA"
+	if u.EmpresaID != "" {
+		empresa, _, err := m.empresas.buscar(ctx, u.EmpresaID)
+		if err != nil {
+			return types.TransactWriteItem{}, err
+		}
+		nomeDaEmpresa = empresa.nomeDeExibicao()
+	}
+	assunto, html := emailUsuarioAdicionado(u.Nome, quemAdicionou, nomeDaEmpresa, u.ComoEntra(), senha, m.cfg.URLDoApp+"/login")
+	return m.emailNaFila(u.Email, assunto, html)
 }
 
 type pedidoDeEditarUsuario struct {
