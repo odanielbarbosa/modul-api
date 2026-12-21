@@ -73,6 +73,16 @@ type Empresa struct {
 	CriadaEm     time.Time
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão (situação EXCLUINDO).
 	ExclusaoPedidaEm time.Time
+	// Secundaria: é outra empresa de uma conta que já existia (multiempresa).
+	Secundaria bool
+	Origem     Origem
+}
+
+// Origem é o anúncio ou link de onde veio o cadastro (vazia = não se sabe).
+type Origem struct {
+	Fonte, Midia, Campanha, Anuncio string
+	// DaMeta e DoGoogle: o link trouxe o identificador de clique da rede (fbclid, gclid).
+	DaMeta, DoGoogle bool
 }
 
 // Usuario é o que o console lê de um usuário.
@@ -96,6 +106,12 @@ type Plataforma interface {
 // Licencas diz se a empresa tem acesso a um módulo (plano ou licença vigente).
 type Licencas interface {
 	EmpresaTemAcessoAoModulo(ctx context.Context, empresa tenant.EmpresaID, modulo string) (bool, error)
+}
+
+// Cobranca é o que o console pergunta ao módulo cobranca.
+type Cobranca interface {
+	// Recebido é quanto a empresa já pagou de assinatura, em centavos, sem o que foi estornado.
+	Recebido(ctx context.Context, empresa tenant.EmpresaID) (int64, error)
 }
 
 // UsoDoAssistente é o uso da Lia por empresa e dia.
@@ -131,6 +147,7 @@ type Deps struct {
 	Plataforma Plataforma
 	Licencas   Licencas
 	Assistente Assistente
+	Cobranca   Cobranca
 }
 
 // Config do módulo (modul.operacao do Java).
@@ -171,6 +188,7 @@ type Modulo struct {
 	plataforma Plataforma
 	licencas   Licencas
 	assistente Assistente
+	cobranca   Cobranca
 	cfg        Config
 
 	requisicoes *capturaDeRequisicoes
@@ -193,7 +211,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 	}
 	m := &Modulo{c: d.Dynamo, tabela: d.Dynamo.Tabela(Tabela.Nome), relogio: d.Relogio, fila: d.Fila,
 		travas: d.Travas, limites: d.Limites, plataforma: d.Plataforma, licencas: d.Licencas,
-		assistente: d.Assistente, cfg: cfg}
+		assistente: d.Assistente, cobranca: d.Cobranca, cfg: cfg}
 	m.excluidas = novasEmpresasExcluidas(d.Relogio)
 	m.requisicoes = novaCapturaDeRequisicoes()
 	m.erros = novaCapturaDeErros()
@@ -216,7 +234,7 @@ const (
 	rotaErrosFront = "/erros-front"
 )
 
-// Rotas do módulo, com os acessos do Java (OperacaoModulo): GET /operacao/empresas e /operacao/assistente pedem
+// Rotas do módulo, com os acessos do Java (OperacaoModulo): GET /operacao/empresas, /operacao/campanhas e /operacao/assistente pedem
 // GESTAO_DO_NEGOCIO_VISUALIZAR; o resto de /operacao, OPERACAO_VISUALIZAR (GET) ou OPERACAO_EDITAR (escrita). Além do
 // Java, só o operador da plataforma (sem empresa) entra: um membro de empresa com o acesso recebe 403. As rotas da Lia
 // por empresa (/operacao/empresas/{empresaId}/lia) ficam no módulo lia.
@@ -249,6 +267,7 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.Handle("GET /operacao/exclusoes-de-empresas", ver(m.listarExclusoes))
 	gestao := m.doOperador(acessoGestaoVisualizar)
 	rt.Handle("GET /operacao/empresas", gestao(m.listarEmpresas))
+	rt.Handle("GET /operacao/campanhas", gestao(m.listarCampanhas))
 	rt.Handle("GET /operacao/assistente", gestao(m.consultarAssistente))
 	rt.Handle("POST "+rotaErrosFront, web.Handler(m.registrarErroDoFront))
 }

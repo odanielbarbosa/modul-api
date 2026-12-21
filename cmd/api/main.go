@@ -181,17 +181,6 @@ func rodar() error {
 	})
 	modPlataforma.RegistrarLimpeza(lia.Tabela.Nome, modLia.LimparEmpresa)
 	modulos = append(modulos, modLia)
-	modOperacao := operacao.Novo(operacao.Deps{
-		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Limites: deps.Limites,
-		Plataforma: plataformaDoConsole{modPlataforma}, Licencas: licencasDaLia{modLicencas},
-		Assistente: assistenteDoConsole{modLia},
-	}, operacao.Config{
-		Versao: cfg.Versao, TokenDeBackup: cfg.TokenDeBackup, URLDoConsole: cfg.URLDoConsole,
-		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole,
-	})
-	modPlataforma.RegistrarLimpeza(operacao.Tabela.Nome, modOperacao.LimparEmpresa)
-	modulos = append(modulos, modOperacao)
-
 	// Assinatura pelo Asaas: sem a chave, a cobrança fica desligada (a tela mostra os planos e não deixa assinar).
 	var asaas cobranca.Gateway
 	if cfg.ChaveDoAsaas != "" {
@@ -202,6 +191,17 @@ func rodar() error {
 	}, cobranca.Config{URLDoApp: cfg.URLDoApp, TokenDoWebhook: cfg.TokenDoWebhookAsaas})
 	modPlataforma.RegistrarLimpeza(cobranca.Tabela.Nome, modCobranca.LimparEmpresa)
 	modulos = append(modulos, modCobranca)
+
+	modOperacao := operacao.Novo(operacao.Deps{
+		Dynamo: cliente, Relogio: r, Fila: deps.Fila, Travas: deps.Travas, Limites: deps.Limites,
+		Plataforma: plataformaDoConsole{modPlataforma}, Licencas: licencasDaLia{modLicencas},
+		Assistente: assistenteDoConsole{modLia}, Cobranca: modCobranca,
+	}, operacao.Config{
+		Versao: cfg.Versao, TokenDeBackup: cfg.TokenDeBackup, URLDoConsole: cfg.URLDoConsole,
+		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole,
+	})
+	modPlataforma.RegistrarLimpeza(operacao.Tabela.Nome, modOperacao.LimparEmpresa)
+	modulos = append(modulos, modOperacao)
 
 	// Atividade da empresa: acessos e erros vêm do Console de operação.
 	modAtividade := atividade.Novo(atividade.Deps{
@@ -510,8 +510,14 @@ func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, 
 	}
 	empresas := make([]operacao.Empresa, 0, len(lista))
 	for _, e := range lista {
-		empresas = append(empresas, operacao.Empresa{ID: e.ID, RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia,
-			Cnpj: e.Cnpj, Situacao: e.Situacao, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm)})
+		empresa := operacao.Empresa{ID: e.ID, RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia,
+			Cnpj: e.Cnpj, Situacao: e.Situacao, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm),
+			Secundaria: e.TitularID != ""}
+		if o := e.Origem; o != nil {
+			empresa.Origem = operacao.Origem{Fonte: o.Fonte, Midia: o.Midia, Campanha: o.Campanha, Anuncio: o.Conteudo,
+				DaMeta: o.Fbclid != "", DoGoogle: o.Gclid != ""}
+		}
+		empresas = append(empresas, empresa)
 	}
 	return empresas, nil
 }

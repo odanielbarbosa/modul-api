@@ -307,6 +307,21 @@ func (st store) cobrancas(ctx context.Context, e tenant.EmpresaID) ([]cobranca, 
 	return lista, nil
 }
 
+// situacoesPagas são as situações do Asaas em que o dinheiro entrou (a estornada ou contestada sai delas).
+var situacoesPagas = []string{"RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH", "DUNNING_RECEIVED"}
+
+// Recebido é quanto a empresa já pagou de assinatura, em centavos, sem o que foi estornado (para o Console).
+func (m *Modulo) Recebido(ctx context.Context, e tenant.EmpresaID) (int64, error) {
+	lista, err := m.s.cobrancas(ctx, e)
+	total := int64(0)
+	for _, c := range lista {
+		if slices.Contains(situacoesPagas, c.Situacao) {
+			total += c.Valor
+		}
+	}
+	return total, err
+}
+
 // limparEmpresa apaga um lote dos itens da empresa; os vínculos globais ficam (o webhook de uma empresa excluída é
 // ignorado).
 func (st store) limparEmpresa(ctx context.Context, e tenant.EmpresaID, lote int) (int, error) {

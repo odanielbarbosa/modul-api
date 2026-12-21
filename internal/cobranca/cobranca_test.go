@@ -381,8 +381,23 @@ func TestAssinaturaPixBoleto(t *testing.T) {
 		t.Fatalf("cobranças: %s", rec.Body.String())
 	}
 
+	// Recebido: só a paga conta (a atrasada não), e o estorno tira.
+	recebido := func() int64 {
+		v, err := a.m.Recebido(context.Background(), tenant.ParaOperador(a.empresaA))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := recebido(); v != 9990 {
+		t.Fatalf("recebido: %d", v)
+	}
+
 	// Estorno: o plano vence.
 	a.webhook("evt_4", "PAYMENT_REFUNDED", pagamento("pay_1", "cus_1", "sub_3", "2026-12-07", "REFUNDED"))
+	if v := recebido(); v != 0 {
+		t.Fatalf("recebido depois do estorno: %d", v)
+	}
 	if s := a.licencas.situacao[a.empresaA.String()]; s.ValidoAte != "2026-12-06" {
 		t.Fatalf("estorno: %+v", s)
 	}
