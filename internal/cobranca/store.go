@@ -53,7 +53,10 @@ type assinaturaDaEmpresa struct {
 	ClienteAsaas string    `dynamodbav:"clienteAsaas,omitempty"`
 	Vigente      *assinado `dynamodbav:"vigente,omitempty"`
 	Pendente     *assinado `dynamodbav:"pendente,omitempty"`
-	Versao       int64     `dynamodbav:"versao"`
+	// ACancelar guarda as assinaturas trocadas que ainda precisam sair do Asaas: só saem da lista quando o
+	// cancelamento passa, para a falha de um webhook não deixar o cliente pagando duas.
+	ACancelar []string `dynamodbav:"aCancelar,omitempty"`
+	Versao    int64    `dynamodbav:"versao"`
 }
 
 // assinado é uma assinatura que a empresa pediu: a do Asaas (sub_...) e, no cartão, o checkout que a cria.

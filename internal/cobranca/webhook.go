@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 
@@ -168,9 +169,9 @@ func (m *Modulo) pago(ctx context.Context, e tenant.EmpresaID, v vinculo, c Fatu
 		slog.WarnContext(ctx, "cobrança do asaas sem vencimento", "cobranca", c.ID)
 		return nil
 	}
-	var anterior string
+	var aCancelar []string
 	if _, err := m.s.alterarAssinatura(ctx, e, func(a *assinaturaDaEmpresa) ([]types.TransactWriteItem, error) {
-		anterior = ""
+		defer func() { aCancelar = slices.Clone(a.ACancelar) }()
 		if a.Vigente.mesma(c.Assinatura, v.Checkout) {
 			if a.Vigente.AssinaturaAsaas == "" {
 				a.Vigente.AssinaturaAsaas = c.Assinatura
@@ -185,7 +186,9 @@ func (m *Modulo) pago(ctx context.Context, e tenant.EmpresaID, v vinculo, c Fatu
 			a.Pendente = nil
 		}
 		if a.Vigente != nil && a.Vigente.Situacao != AssinaturaCancelada {
-			anterior = a.Vigente.AssinaturaAsaas
+			if ant := a.Vigente.AssinaturaAsaas; ant != "" && ant != c.Assinatura && !slices.Contains(a.ACancelar, ant) {
+				a.ACancelar = append(a.ACancelar, ant)
+			}
 		}
 		novo.Situacao = AssinaturaAtiva
 		a.Vigente = novo
@@ -196,12 +199,33 @@ func (m *Modulo) pago(ctx context.Context, e tenant.EmpresaID, v vinculo, c Fatu
 	if err := m.licencas.RenovarPlanoPago(ctx, e, v.PlanoID, ate); err != nil {
 		return err
 	}
-	if anterior != "" && anterior != c.Assinatura && m.asaas != nil {
-		if err := m.asaas.CancelarAssinatura(ctx, anterior); err != nil {
+	if err := m.cancelarTrocadas(ctx, e, aCancelar, c.Assinatura); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "plano pago renovado", "plano", v.PlanoID, "ate", ate, "cobranca", c.ID)
+	return nil
+}
+
+// cancelarTrocadas tira do Asaas as assinaturas trocadas e só então as risca da lista. Se o Asaas falhar, o erro
+// volta para o webhook, o Asaas reenvia o evento e a próxima tentativa cancela o que ficou.
+func (m *Modulo) cancelarTrocadas(ctx context.Context, e tenant.EmpresaID, ids []string, vigente string) error {
+	if m.asaas == nil {
+		return nil
+	}
+	for _, id := range ids {
+		if id != vigente {
+			if err := m.asaas.CancelarAssinatura(ctx, id); err != nil {
+				return err
+			}
+			slog.InfoContext(ctx, "assinatura trocada cancelada no asaas", "assinatura", id)
+		}
+		if _, err := m.s.alterarAssinatura(ctx, e, func(a *assinaturaDaEmpresa) ([]types.TransactWriteItem, error) {
+			a.ACancelar = slices.DeleteFunc(a.ACancelar, func(x string) bool { return x == id })
+			return nil, nil
+		}); err != nil {
 			return err
 		}
 	}
-	slog.InfoContext(ctx, "plano pago renovado", "plano", v.PlanoID, "ate", ate, "cobranca", c.ID)
 	return nil
 }
 
