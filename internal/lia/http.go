@@ -145,7 +145,7 @@ func indisponivelProblema(caminho string) erros.Problema {
 func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos map[string]bool, texto string,
 	contexto Contexto) (Proposta, error) {
 	if m.interpretador == nil || !m.interpretador.Ativo() {
-		return Proposta{}, regra("DESLIGADO", "A Lia não está ligada neste ambiente.")
+		return Proposta{}, regra("DESLIGADO", "A LIA não está ligada neste ambiente.")
 	}
 	texto = strings.TrimSpace(texto)
 	if texto == "" || tamanhoJava(texto) > m.cfg.TamanhoMaximoDoTexto {
@@ -175,7 +175,7 @@ func (m *Modulo) Interpretar(ctx context.Context, e tenant.EmpresaID, acessos ma
 		gastou, ok, err := m.gastar(ctx, e, hoje)
 		if err == nil && !ok {
 			renova := maisMeses(primeiroDoMes(hoje), 1).Format("02/01")
-			err = regra("SALDO_ESGOTADO", "Os pedidos da Lia deste mês acabaram. O saldo renova em "+renova+
+			err = regra("SALDO_ESGOTADO", "Os pedidos da LIA deste mês acabaram. O saldo renova em "+renova+
 				"; para continuar antes disso, compre um pacote de pedidos.")
 		}
 		if err != nil {
@@ -225,7 +225,7 @@ func (m *Modulo) reservarNoTeto(ctx context.Context, e tenant.EmpresaID, hoje ti
 		return err
 	}
 	slog.WarnContext(ctx, "lia: teto diário de pedidos ao provedor atingido", "teto", m.cfg.PedidosGlobaisPorDia)
-	return regra("TETO_DIARIO", "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo.")
+	return regra("TETO_DIARIO", "A LIA atingiu o limite de pedidos de hoje. Amanhã libera de novo.")
 }
 
 // reservarCota reserva o pedido ANTES de chamar o provedor. Com a licença, o limite é a trava técnica; sem, a cota
@@ -244,8 +244,8 @@ func (m *Modulo) reservarCota(ctx context.Context, e tenant.EmpresaID, hoje time
 	}
 	if licenciado {
 		return regra("COTA_ESGOTADA", "A empresa já fez "+strconv.Itoa(limite)+
-			" pedidos à Lia hoje, o máximo por dia. Amanhã libera de novo.")
+			" pedidos à LIA hoje, o máximo por dia. Amanhã libera de novo.")
 	}
 	return regra("COTA_ESGOTADA", "A empresa já usou os "+strconv.Itoa(limite)+
-		" pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a licença da Lia o limite é maior.")
+		" pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a licença da LIA o limite é maior.")
 }

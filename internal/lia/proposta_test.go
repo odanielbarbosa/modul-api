@@ -98,7 +98,7 @@ func TestPedidoDeAcaoSemALicencaRespondeComAMensagemDoBackendEATela(t *testing.T
 		p.Tela.Caminho != "/fin/contas" {
 		t.Fatalf("%+v", p)
 	}
-	want := "Fazer isso pelo assistente faz parte da licença da Lia. Peça ao gestor da empresa para " +
+	want := "Fazer isso pelo assistente faz parte da licença da LIA. Peça ao gestor da empresa para " +
 		"contratar; enquanto isso, você pode fazer pela tela Lançamentos."
 	if p.Mensagem != want {
 		t.Fatalf("mensagem: %q", p.Mensagem)
@@ -115,7 +115,7 @@ func TestAcaoDaLicencaEscolhidaSemTipoTambemViraPedidoDaLicenca(t *testing.T) {
 func TestEmpresaComALicencaEUsuarioSemOAcessoEOrientadoAPedirOAcesso(t *testing.T) {
 	semAcesso := Repertorio{Licenciado: true, AcoesDaLicenca: []Acao{despesa}, Topicos: topicosDaProposta}
 	p := propostaDe(resposta("ACAO_DA_LICENCA", "FIN.REGISTRAR", "", "FIN.CONTAS"), semAcesso)
-	want := "Fazer isso pelo assistente exige o acesso à Lia. Peça ao administrador da empresa para " +
+	want := "Fazer isso pelo assistente exige o acesso à LIA. Peça ao administrador da empresa para " +
 		"liberar; enquanto isso, você pode fazer pela tela Lançamentos."
 	if p.Tipo != TipoAcaoDaLicenca || p.LicencaNecessaria || p.Mensagem != want {
 		t.Fatalf("%+v", p)
@@ -182,9 +182,9 @@ func TestInstrucaoComoADoJava(t *testing.T) {
 	hoje := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC) // domingo
 	instr := instrucao(hoje, Repertorio{Topicos: []Topico{{Codigo: "A", Titulo: "Á & <b>", Caminho: "/a", Texto: "passo"},
 		{Codigo: "B", Titulo: "Sem tela", Texto: ""}}, Contrataveis: []Contratavel{{"X", "Xis", "desc"}}})
-	if !strings.HasPrefix(instr, "Você é a Lia, a assistente do ModuLIA (também chamado de Modul), um ERP brasileiro na "+
+	if !strings.HasPrefix(instr, "Você é a LIA, a assistente do ModuLIA (também chamado de Modul), um ERP brasileiro na "+
 		"web. Fale em português do Brasil, no feminino quando falar de si (\"eu sou "+
-		"a Lia\"), em tom próximo e profissional, sem se apresentar a cada resposta. Hoje é 2026-12-06, domingo (fuso de "+
+		"a LIA\"), em tom próximo e profissional, sem se apresentar a cada resposta. Hoje é 2026-12-06, domingo (fuso de "+
 		"São Paulo).\nResponda UM pedido") {
 		t.Fatalf("início: %q", instr[:400])
 	}

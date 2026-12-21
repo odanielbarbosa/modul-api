@@ -231,7 +231,7 @@ func TestModuloDesligadoPorAmbiente(t *testing.T) {
 	a.erro(a.chamar("PUT", "/plataforma/modulos/LIA", a.operador, `{"ligado":true}`), 409,
 		"CONTRATO_LICENCA.MODULO_DESLIGADO_POR_AMBIENTE")
 	if !strings.Contains(a.chamar("GET", "/plataforma/modulos", a.operador, "").Body.String(),
-		`"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":true,"podeDesligar":false,"desligadoEm":null`) {
+		`"codigo":"LIA","nome":"LIA","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","tipo":"NEGOCIO","licenciavel":true,"ligado":false,"desligadoPorAmbiente":true,"podeDesligar":false,"desligadoEm":null`) {
 		t.Fatal("LIA desligado por ambiente fora da lista")
 	}
 	a.erro(a.chamar("GET", "/lia/status", a.membroA, ""), 404, "COMUM.NAO_ENCONTRADO")
@@ -261,7 +261,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Contas a pagar e a receber, caixa e bancos, centros de custo (obras), DRE e resumo do mês.",
 		 "licenciavel":true,"disponivel":true,"status":"ATIVA","validade":"2026-12-31","incluidoNoPlano":false},
-		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
+		{"codigo":"LIA","nome":"LIA","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false},
 		{"codigo":"ORCAMENTOS","nome":"Orçamentos","descricao":"Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.",
 		 "licenciavel":true,"disponivel":false,"status":null,"validade":null,"incluidoNoPlano":false}]`)
@@ -285,7 +285,7 @@ func TestMeusModulosECatalogo(t *testing.T) {
 		{"codigo":"CONTRATOS","nome":"Contratos","descricao":"Contratos com clientes, fornecedores e parceiros: vigência, reajuste, medição com retenção, aviso de vencimento por e-mail e PDF anexado.","licenciavel":true},
 		{"codigo":"ESTOQUE","nome":"Estoque","descricao":"Materiais, locais e saldo de cada um: entradas, saídas, transferências, contagem e alerta de estoque baixo.","licenciavel":true},
 		{"codigo":"FINANCEIRO","nome":"Financeiro","descricao":"Contas a pagar e a receber, caixa e bancos, centros de custo (obras), DRE e resumo do mês.","licenciavel":true},
-		{"codigo":"LIA","nome":"Lia","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
+		{"codigo":"LIA","nome":"LIA","descricao":"Assistente: peça em texto (\"adicionar uma despesa de R$ 130\") e o formulário do módulo abre preenchido.","licenciavel":true},
 		{"codigo":"ORCAMENTOS","nome":"Orçamentos","descricao":"Orçamentos para os seus clientes com proposta em PDF, o funil da negociação (Kanban) e o motivo de cada perda; o orçamento ganho vira contrato.","licenciavel":true}]`)
 	a.erro(a.chamar("GET", "/modulos/catalogo", "", ""), 401, "COMUM.NAO_AUTENTICADO")
 }
@@ -296,20 +296,20 @@ func TestLicencasDaEmpresa(t *testing.T) {
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `[]`)
 
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":" lia ","validade":"2027-06-30"}`), 200,
-		`{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
+		`{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"CONTRATOS"}`), 200,
 		`{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true}`)
 	a.exigir(a.chamar("POST", caminho+"/lia/suspender", a.operador, ""), 200,
-		`{"modulo":"LIA","nome":"Lia","status":"SUSPENSA","validade":"2027-06-30","vigente":false}`)
+		`{"modulo":"LIA","nome":"LIA","status":"SUSPENSA","validade":"2027-06-30","vigente":false}`)
 	a.exigir(a.chamar("GET", caminho, a.operador, ""), 200, `[
 		{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true},
-		{"modulo":"LIA","nome":"Lia","status":"SUSPENSA","validade":"2027-06-30","vigente":false}]`)
+		{"modulo":"LIA","nome":"LIA","status":"SUSPENSA","validade":"2027-06-30","vigente":false}]`)
 	a.exigir(a.chamar("POST", caminho+"/LIA/reativar", a.operador, ""), 200,
-		`{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
+		`{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":"2027-06-30","vigente":true}`)
 	// Conceder de novo renova: ATIVA com a validade nova (aqui, sem validade).
 	a.exigir(a.chamar("POST", caminho+"/LIA/suspender", a.operador, ""), 200, "")
 	a.exigir(a.chamar("POST", caminho, a.operador, `{"modulo":"LIA","validade":null}`), 200,
-		`{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":null,"vigente":true}`)
+		`{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":null,"vigente":true}`)
 
 	p := a.erro(a.chamar("POST", caminho+"/ESTOQUE/suspender", a.operador, ""), 404, "CONTRATO_LICENCA.LICENCA_NAO_ENCONTRADA")
 	if p.Detail != "Licença não encontrada para o módulo ESTOQUE da empresa "+a.empresaA.String()+"." {
@@ -332,7 +332,7 @@ func TestIsolamentoEntreEmpresas(t *testing.T) {
 	a := montar(t)
 	a.exigir(a.chamar("POST", a.licencas(a.empresaA), a.operador, `{"modulo":"LIA"}`), 200, "")
 
-	if !strings.Contains(a.chamar("GET", "/modulos", a.membroA, "").Body.String(), `"codigo":"LIA","nome":"Lia"`) {
+	if !strings.Contains(a.chamar("GET", "/modulos", a.membroA, "").Body.String(), `"codigo":"LIA","nome":"LIA"`) {
 		t.Fatal("A sem a LIA")
 	}
 	b := a.chamar("GET", "/modulos", a.membroB, "").Body.String()
@@ -496,7 +496,7 @@ func TestItensDoCadastro(t *testing.T) {
 	}
 	rec := a.chamar("GET", a.licencas(noTrial.UUID()), a.operador, "")
 	a.exigir(rec, 200, `[{"modulo":"FINANCEIRO","nome":"Financeiro","status":"ATIVA","validade":"2099-01-31","vigente":true},
-		{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":"2099-01-31","vigente":true}]`)
+		{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":"2099-01-31","vigente":true}]`)
 
 	vencido := tenant.ParaOperador(uuid.New())
 	gravar(vencido, "2000-01-31")
@@ -562,7 +562,7 @@ func TestItensDaEmpresaNova(t *testing.T) {
 	}
 	rec := a.chamar("GET", a.licencas(informados.UUID()), a.operador, "")
 	a.exigir(rec, 200, `[{"modulo":"CONTRATOS","nome":"Contratos","status":"ATIVA","validade":null,"vigente":true},
-		{"modulo":"LIA","nome":"Lia","status":"ATIVA","validade":null,"vigente":true}]`)
+		{"modulo":"LIA","nome":"LIA","status":"ATIVA","validade":null,"vigente":true}]`)
 	if _, err := a.m.ItensDaEmpresaNova(ctx, tenant.ParaOperador(uuid.New()), []string{"EMPRESA"}); err == nil {
 		t.Fatal("módulo de plataforma no contrato")
 	} else if e, ok := erros.Como(err); !ok || e.Codigo != "CONTRATO_LICENCA.MODULO_INVALIDO" {
@@ -603,10 +603,10 @@ func TestPedidosDaLiaPorMesDoPlano(t *testing.T) {
 	}
 	a.exigir(a.chamar("PUT", "/planos/"+p.ID, a.operador, `{"nome":"Básico","modulos":["LIA"],"ativo":true,"pedidosDaLiaPorMes":0}`), 200, "")
 	if n, _ := a.m.PedidosDaLiaPorMes(ctx, empresa); n == nil || *n != 0 {
-		t.Fatalf("zero = plano sem a Lia: %v", n)
+		t.Fatalf("zero = plano sem a LIA: %v", n)
 	}
 	e := a.erro(a.chamar("POST", "/planos", a.operador, `{"codigo":"X","nome":"X","modulos":[],"pedidosDaLiaPorMes":-1}`), 400, "COMUM.DADOS_INVALIDOS")
-	if len(e.Campos) != 1 || e.Campos[0].Campo != "pedidosDaLiaPorMes" || e.Campos[0].Mensagem != "pedidos da Lia por mês não pode ser negativo" {
+	if len(e.Campos) != 1 || e.Campos[0].Campo != "pedidosDaLiaPorMes" || e.Campos[0].Mensagem != "pedidos da LIA por mês não pode ser negativo" {
 		t.Fatalf("campos: %+v", e.Campos)
 	}
 }

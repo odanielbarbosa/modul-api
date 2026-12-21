@@ -248,7 +248,7 @@ func Carregar() (Config, error) {
 	erros = append(erros, err)
 	c.Avisos = avisosDeNomesAntigos()
 	if c.Lia.Provedor == "" && (c.Lia.GeminiChave != "" || c.Lia.DeepSeekChave != "") {
-		c.Avisos = append(c.Avisos, "há chave de IA, mas MODUL_LIA_PROVEDOR está vazia: a Lia fica desligada; use gemini ou deepseek")
+		c.Avisos = append(c.Avisos, "há chave de IA, mas MODUL_LIA_PROVEDOR está vazia: a LIA fica desligada; use gemini ou deepseek")
 	}
 
 	if len(c.SegredoDoJWT) < 32 {

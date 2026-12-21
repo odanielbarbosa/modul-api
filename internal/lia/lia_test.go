@@ -313,7 +313,7 @@ func TestSemLicencaPedirUmaAcaoRespondeQueEDaLicencaEApontaATela(t *testing.T) {
 		Valores: Valores{{"valor", json.RawMessage("130")}}, Tela: "FINANCEIRO.CONTAS", TokensEntrada: 900, TokensSaida: 20}
 	rec := a.pedir(m.token, "lança uma despesa de 130 para fevereiro")
 	want := `{"acao":null,"valores":{},"faltando":[],"mensagem":"Fazer isso pelo assistente faz parte da licença da ` +
-		`Lia. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
+		`LIA. Peça ao gestor da empresa para contratar; enquanto isso, você pode fazer pela tela ` +
 		`Financeiro › Contas.","tipo":"ACAO_DA_LICENCA","tela":{"rotulo":"Financeiro › Contas",` +
 		`"caminho":"/financeiro/contas"},"licencaNecessaria":true}`
 	if rec.Code != 200 || strings.TrimSpace(rec.Body.String()) != want {
@@ -395,7 +395,7 @@ func TestACotaDoDiaEMenorSemALicenca(t *testing.T) {
 	a.pedirOK(gratis.token, "b")
 	p := a.erro(422, "LIA.COTA_ESGOTADA", gratis.token, "POST", "/lia/interpretar", `{"texto":"c"}`)
 	if p.Detail != "A empresa já usou os 2 pedidos de ajuda de hoje do assistente. Amanhã a cota renova; com a "+
-		"licença da Lia o limite é maior." {
+		"licença da LIA o limite é maior." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 	licenciada := a.membro("LiaCotaPaga Ltda", true, "LIA_VISUALIZAR")
@@ -406,7 +406,7 @@ func TestACotaDoDiaEMenorSemALicenca(t *testing.T) {
 		a.pedirOK(licenciada.token, texto)
 	}
 	p = a.erro(422, "LIA.COTA_ESGOTADA", licenciada.token, "POST", "/lia/interpretar", `{"texto":"d"}`)
-	if p.Detail != "A empresa já fez 3 pedidos à Lia hoje, o máximo por dia. Amanhã libera de novo." {
+	if p.Detail != "A empresa já fez 3 pedidos à LIA hoje, o máximo por dia. Amanhã libera de novo." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 	if n := a.pedidosGravados(licenciada.empresa); n != 3 {
@@ -427,7 +427,7 @@ func TestTetoDiarioSomaTodasAsEmpresasEDevolveACota(t *testing.T) {
 	a.pedirOK(um.token, "b")
 	a.pedirOK(dois.token, "c")
 	p := a.erro(422, "LIA.TETO_DIARIO", dois.token, "POST", "/lia/interpretar", `{"texto":"d"}`)
-	if p.Detail != "A Lia atingiu o limite de pedidos de hoje. Amanhã libera de novo." {
+	if p.Detail != "A LIA atingiu o limite de pedidos de hoje. Amanhã libera de novo." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 	// o pedido recusado pelo teto não gasta a cota da empresa
@@ -454,7 +454,7 @@ func TestComALicencaOSaldoDoMesAcabaEOPacoteDoOperadorLibera(t *testing.T) {
 	a.pedirOK(m.token, "a")
 	a.pedirOK(m.token, "b")
 	p := a.erro(422, "LIA.SALDO_ESGOTADO", m.token, "POST", "/lia/interpretar", `{"texto":"c"}`)
-	if p.Detail != "Os pedidos da Lia deste mês acabaram. O saldo renova em 01/01; para continuar antes disso, "+
+	if p.Detail != "Os pedidos da LIA deste mês acabaram. O saldo renova em 01/01; para continuar antes disso, "+
 		"compre um pacote de pedidos." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
@@ -576,7 +576,7 @@ func TestSemChaveOAssistenteFicaDesligado(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	p := a.erro(422, "LIA.DESLIGADO", m.token, "POST", "/lia/interpretar", `{"texto":"despesa de 130"}`)
-	if p.Detail != "A Lia não está ligada neste ambiente." {
+	if p.Detail != "A LIA não está ligada neste ambiente." {
 		t.Fatalf("detalhe: %q", p.Detail)
 	}
 }
