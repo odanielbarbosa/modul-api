@@ -178,8 +178,8 @@ func TestCustosDasCampanhas(t *testing.T) {
 	a.erro(422, "OPERACAO.DADOS_INVALIDOS", gestor, "POST", caminho, custo("2026-12-08", "BRL", "30"))
 	a.erro(400, "COMUM.DADOS_INVALIDOS", gestor, "POST", caminho, custo("2026-12-06", "EUR", "30"))
 	a.erro(403, "COMUM.ACESSO_NEGADO", a.operador, "POST", caminho, custo("2026-12-06", "BRL", "30"))
-	id := corpo[strings.Index(corpo, `"id":"`)+6:]
-	id = id[:strings.Index(id, `"`)]
+	_, resto, _ := strings.Cut(corpo, `"id":"`)
+	id, _, _ := strings.Cut(resto, `"`)
 	a.ok(204, gestor, "DELETE", caminho+"/"+id, "", nil)
 	a.erro(404, "OPERACAO.CUSTO_NAO_ENCONTRADO", gestor, "DELETE", caminho+"/"+id, "")
 }

@@ -119,7 +119,7 @@ func Registrar(w http.ResponseWriter, v Visitante, toque *Toque, seguro bool) Vi
 func Esquecer(w http.ResponseWriter, r *http.Request, seguro bool) {
 	for _, nome := range []string{cookieDoVisitante, cookieDoPrimeiro, cookieDoUltimo} {
 		if _, err := r.Cookie(nome); err == nil {
-			c := cookie(nome, "", seguro)
+			c := cookie(nome, "", seguro) //nolint:gosec // G124: os atributos são postos em cookie()
 			c.MaxAge = -1
 			http.SetCookie(w, c)
 		}
@@ -127,7 +127,7 @@ func Esquecer(w http.ResponseWriter, r *http.Request, seguro bool) {
 }
 
 func gravar(w http.ResponseWriter, nome, valor string, seguro bool) {
-	c := cookie(nome, valor, seguro)
+	c := cookie(nome, valor, seguro) //nolint:gosec // G124: os atributos são postos em cookie()
 	c.MaxAge = int(duracao.Seconds())
 	http.SetCookie(w, c)
 }
