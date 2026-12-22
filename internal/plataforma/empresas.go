@@ -16,6 +16,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/visita"
 )
 
 // Situações da empresa (as do Java).
@@ -42,7 +43,13 @@ type Empresa struct {
 	TermosAceitosEm int64     `dynamodbav:"termosAceitosEm,omitempty"`
 	// Origem: de qual anúncio ou link a empresa veio (cadastro do site); nil = não se sabe.
 	Origem *OrigemDoCadastro `dynamodbav:"origem,omitempty"`
-	Versao int64             `dynamodbav:"versao"`
+	// PrimeiraOrigem: o link que trouxe a pessoa ao site pela primeira vez, se foi outro dia (cookies de medição, com
+	// o aceite). VisitanteID liga o cadastro às visitas dela.
+	PrimeiraOrigem *OrigemDoCadastro `dynamodbav:"primeiraOrigem,omitempty"`
+	PrimeiroToque  int64             `dynamodbav:"primeiroToqueEm,omitempty"`
+	UltimoToque    int64             `dynamodbav:"ultimoToqueEm,omitempty"`
+	VisitanteID    string            `dynamodbav:"visitanteId,omitempty"`
+	Versao         int64             `dynamodbav:"versao"`
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão definitiva (situação EXCLUINDO).
 	ExclusaoPedidaEm int64 `dynamodbav:"exclusaoPedidaEm,omitempty"`
 	// Logo (opcional): o tipo da imagem guardada no serviço de arquivos e quando ela mudou (ver logo.go).
@@ -65,6 +72,29 @@ type OrigemDoCadastro struct {
 	Conteudo string `json:"conteudo,omitempty" dynamodbav:"conteudo,omitempty"`
 	Gclid    string `json:"gclid,omitempty" dynamodbav:"gclid,omitempty"`
 	Fbclid   string `json:"fbclid,omitempty" dynamodbav:"fbclid,omitempty"`
+}
+
+// doToque lê a origem de um toque dos cookies da visita.
+func doToque(t *visita.Toque) *OrigemDoCadastro {
+	if t == nil {
+		return nil
+	}
+	return (&OrigemDoCadastro{Fonte: t.Fonte, Midia: t.Midia, Campanha: t.Campanha, Termo: t.Termo, Conteudo: t.Conteudo,
+		Gclid: t.Gclid, Fbclid: t.Fbclid}).limpa()
+}
+
+// comAVisita completa a empresa com o que os cookies da visita dizem. O link desta visita (origem, do pedido) vale mais
+// que o último dos cookies.
+func (e *Empresa) comAVisita(v visita.Visitante, agora int64) {
+	e.VisitanteID = v.ID
+	if e.Origem != nil {
+		e.UltimoToque = agora
+	} else if v.Ultimo != nil {
+		e.Origem, e.UltimoToque = doToque(v.Ultimo), v.Ultimo.Em
+	}
+	if v.Primeiro != nil {
+		e.PrimeiraOrigem, e.PrimeiroToque = doToque(v.Primeiro), v.Primeiro.Em
+	}
 }
 
 const maximoDaOrigem = 255

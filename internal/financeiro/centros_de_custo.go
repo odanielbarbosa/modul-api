@@ -361,6 +361,9 @@ func (m *Modulo) criarCentroDeCusto(w http.ResponseWriter, r *http.Request) erro
 		}
 		return err
 	}
+	if o.Tipo == CentroObra {
+		web.Anotar(ctx, web.AnotacaoObraCriada, o.ID)
+	}
 	w.Header().Set("Location", raiz+"/centros-de-custo/"+o.ID)
 	return web.JSON(w, http.StatusCreated, deCentroDeCusto(o))
 }

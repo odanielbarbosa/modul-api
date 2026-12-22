@@ -15,6 +15,7 @@ import (
 func (m *Modulo) Medir(med web.Medida) {
 	agora := m.relogio.Agora()
 	modulo := catalogo.ModuloDoCaminho(med.Caminho)
+	m.marcos.registrar(agora, med, modulo, rotaSemMetodo(med.Rota))
 	if modulo == "" {
 		modulo = "PLATAFORMA"
 	}

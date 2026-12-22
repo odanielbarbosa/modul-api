@@ -522,9 +522,9 @@ func TestCampanhas(t *testing.T) {
 
 	rec := a.ok(200, a.operador, "GET", "/operacao/campanhas?dias=7", "", nil)
 	contem(t, rec.Body.String(), `{"de":"2026-12-01","ate":"2026-12-07","cadastros":[{"empresaId":"`+link+`","razaoSocial":"Só clicou",`+
-		`"criadaEm":"2026-12-07T12:00:00Z","fonte":"meta","midia":"","campanha":"","anuncio":"","entrou":true,"voltou":false,"recebido":0.00},`+
-		`{"empresaId":"`+a.empresa.String()+`","razaoSocial":"Obra Boa","criadaEm":"2026-12-04T12:00:00Z","fonte":"instagram",`+
-		`"midia":"pago","campanha":"lancamento","anuncio":"reel-1","entrou":true,"voltou":true,"recebido":169.90}]}`)
+		`"criadaEm":"2026-12-07T12:00:00Z","fonte":"meta","midia":"","campanha":"","anuncio":"","entrou":true,"voltou":false,"recebido":0.00,`)
+	contem(t, rec.Body.String(), `{"empresaId":"`+a.empresa.String()+`","razaoSocial":"Obra Boa","criadaEm":"2026-12-04T12:00:00Z","fonte":"instagram",`+
+		`"midia":"pago","campanha":"lancamento","anuncio":"reel-1","entrou":true,"voltou":true,"recebido":169.90,`, `"visitas":[],"custos":[]}`)
 	rec = a.ok(200, a.operador, "GET", "/operacao/campanhas?dias=0", "", nil)
 	contem(t, rec.Body.String(), `"de":null`, `"razaoSocial":"Antiga"`, `"entrou":false`)
 	a.erro(422, "OPERACAO.DADOS_INVALIDOS", a.operador, "GET", "/operacao/campanhas?dias=5", "")

@@ -54,6 +54,9 @@ type ErroInterno struct {
 	Pilha    string
 }
 
+// AnotacaoObraCriada: a requisição criou uma obra (centro de custo do tipo OBRA).
+const AnotacaoObraCriada = "obra_criada"
+
 // Anotar guarda um valor da requisição para quem observa o fim dela (Medida.Anotacoes). Sem efeito fora de uma
 // requisição.
 func Anotar(ctx context.Context, chave, valor string) {

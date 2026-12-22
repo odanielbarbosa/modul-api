@@ -66,6 +66,8 @@ func (m *Modulo) gravar(ctx context.Context) {
 	m.gravarErros(ctx)
 	m.gravarSeguranca(ctx)
 	m.gravarWebVitals(ctx)
+	m.gravarVisitas(ctx)
+	m.gravarMarcos(ctx)
 	tarefas.Registrar(tarefas.Execucao{Nome: "operacao.gravacao", Inicio: inicio,
 		Duracao: m.relogio.Agora().Sub(inicio), Sucesso: true})
 }

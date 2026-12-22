@@ -3,11 +3,13 @@ package plataforma
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/visita"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
 
@@ -117,4 +119,27 @@ func TestAvisarFimDoTeste(t *testing.T) {
 	avisar(-1, 0, "")
 	planos.s.PlanoID, planos.s.ValidoAte = "p", "2027-12-31"
 	avisar(3, 0, "")
+}
+
+// O cadastro feito dias depois guarda o link que trouxe a pessoa (cookies da visita) e o que ela usou por último.
+func TestCadastroGuardaOPrimeiroEOUltimoToque(t *testing.T) {
+	rec := httptest.NewRecorder()
+	v := visita.Registrar(rec, visita.Visitante{}, &visita.Toque{Fonte: "instagram", Campanha: "reel1_lucro", Em: 10}, true)
+	v = visita.Registrar(rec, v, &visita.Toque{Fonte: "whatsapp", Em: 20}, true)
+	deHoje := Empresa{Origem: &OrigemDoCadastro{Fonte: "google"}}
+	deHoje.comAVisita(v, 30)
+	if deHoje.Origem.Fonte != "google" || deHoje.UltimoToque != 30 || deHoje.PrimeiraOrigem.Campanha != "reel1_lucro" ||
+		deHoje.PrimeiroToque != 10 || deHoje.VisitanteID != v.ID {
+		t.Fatalf("%+v", deHoje)
+	}
+	var direta Empresa
+	direta.comAVisita(v, 30)
+	if direta.Origem.Fonte != "whatsapp" || direta.UltimoToque != 20 {
+		t.Fatalf("%+v", direta)
+	}
+	var semCookies Empresa
+	semCookies.comAVisita(visita.Visitante{}, 30)
+	if semCookies.Origem != nil || semCookies.PrimeiraOrigem != nil || semCookies.UltimoToque != 0 {
+		t.Fatalf("%+v", semCookies)
+	}
 }

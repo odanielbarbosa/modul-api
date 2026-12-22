@@ -8,6 +8,7 @@ import (
 
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 	"github.com/odanielbarbosa/modul-api/internal/financeiro/api"
 )
 
@@ -63,6 +64,7 @@ func (m *Modulo) AbrirObraDoOrcamento(ctx context.Context, e tenant.EmpresaID, n
 		}
 		err = m.executar(ctx, t)
 		if err == nil {
+			web.Anotar(ctx, web.AnotacaoObraCriada, o.ID)
 			return api.ObraAberta{ID: o.ID, Nome: o.Nome}, nil
 		}
 		if !dynamo.CondicaoFalhou(err) {

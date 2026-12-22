@@ -198,7 +198,7 @@ func rodar() error {
 		Assistente: assistenteDoConsole{modLia}, Cobranca: modCobranca,
 	}, operacao.Config{
 		Versao: cfg.Versao, TokenDeBackup: cfg.TokenDeBackup, URLDoConsole: cfg.URLDoConsole,
-		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole,
+		EmailConfigurado: cfg.EmailHost != "", LogsLigados: cfg.LogsNoConsole, CookieSeguro: cfg.CookieSeguro,
 	})
 	modPlataforma.RegistrarLimpeza(operacao.Tabela.Nome, modOperacao.LimparEmpresa)
 	modulos = append(modulos, modOperacao)
@@ -514,12 +514,19 @@ func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, 
 			Cnpj: e.Cnpj, Situacao: e.Situacao, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm),
 			Secundaria: e.TitularID != ""}
 		if o := e.Origem; o != nil {
-			empresa.Origem = operacao.Origem{Fonte: o.Fonte, Midia: o.Midia, Campanha: o.Campanha, Anuncio: o.Conteudo,
-				DaMeta: o.Fbclid != "", DoGoogle: o.Gclid != ""}
+			empresa.Origem = origemDoConsole(*o)
+		}
+		if o := e.PrimeiraOrigem; o != nil {
+			empresa.Primeira = origemDoConsole(*o)
 		}
 		empresas = append(empresas, empresa)
 	}
 	return empresas, nil
+}
+
+func origemDoConsole(o plataforma.OrigemDoCadastro) operacao.Origem {
+	return operacao.Origem{Fonte: o.Fonte, Midia: o.Midia, Campanha: o.Campanha, Anuncio: o.Conteudo,
+		DaMeta: o.Fbclid != "", DoGoogle: o.Gclid != ""}
 }
 
 func (a plataformaDoConsole) Usuarios(ctx context.Context, empresa tenant.EmpresaID) ([]operacao.Usuario, error) {
