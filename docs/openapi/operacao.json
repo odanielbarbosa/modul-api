@@ -12,6 +12,64 @@
     "bearer" : [ ]
   } ],
   "paths" : {
+    "/marcos/lancamento-da-lia" : {
+      "post" : {
+        "operationId" : "registrarLancamentoDaLia",
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Avisar que a pessoa gravou um lançamento preparado pela LIA",
+        "tags" : [ "operacao-marcos-controller" ]
+      }
+    },
+    "/minha-empresa/qualificacao" : {
+      "get" : {
+        "operationId" : "lerQualificacao",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoQualificacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "As três perguntas do Início já foram respondidas?",
+        "tags" : [ "operacao-marcos-controller" ]
+      },
+      "put" : {
+        "operationId" : "gravarQualificacao",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoQualificacaoRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoQualificacaoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Responder as perguntas do Início (tudo vazio = pulou)",
+        "tags" : [ "operacao-marcos-controller" ]
+      }
+    },
     "/operacao/alertas" : {
       "get" : {
         "operationId" : "consultarAlertas",
@@ -273,7 +331,87 @@
             "description" : "OK"
           }
         },
-        "summary" : "Cadastros do período com o anúncio de onde vieram e até onde andaram (entrou, voltou, pagou)",
+        "summary" : "Campanhas do período: visitas do site por link, cadastros com até onde andaram e gastos lançados",
+        "tags" : [ "operacao-campanhas-controller" ]
+      }
+    },
+    "/operacao/campanhas/custos" : {
+      "post" : {
+        "operationId" : "lancarCustoDaCampanha",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoCustoDaCampanhaRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperacaoCustoDaCampanhaResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Lançar o gasto de um dia de campanha (o mesmo dia e link: troca)",
+        "tags" : [ "operacao-campanhas-controller" ]
+      }
+    },
+    "/operacao/campanhas/custos/{id}" : {
+      "delete" : {
+        "operationId" : "excluirCustoDaCampanha",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Excluir um gasto lançado",
+        "tags" : [ "operacao-campanhas-controller" ]
+      }
+    },
+    "/operacao/campanhas/empresas/{empresaId}/teste" : {
+      "put" : {
+        "operationId" : "marcarEmpresaDeTeste",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "empresaId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoEmpresaDeTesteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Marcar (ou desmarcar) uma empresa como teste nosso, fora das contas",
         "tags" : [ "operacao-campanhas-controller" ]
       }
     },
@@ -1132,6 +1270,28 @@
         "summary" : "Registrar Web Vitals do navegador (público, amostrado)",
         "tags" : [ "operacao-web-vitals-controller" ]
       }
+    },
+    "/site/eventos" : {
+      "post" : {
+        "operationId" : "registrarEventoDoSite",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperacaoEventoDoSiteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "summary" : "Registrar o que o visitante faz no site (público). Com o aceite dos cookies, grava os cookies da visita",
+        "tags" : [ "operacao-visitas-controller" ]
+      }
     }
   },
   "components" : {
@@ -1372,6 +1532,60 @@
           "recebido" : {
             "type" : "number",
             "description" : "O que já pagou de assinatura, em reais, sem o estornado"
+          },
+          "ultimaFonte" : {
+            "type" : "string",
+            "description" : "O último link antes do cadastro; fonte, midia, campanha e anuncio são os do primeiro"
+          },
+          "ultimaMidia" : {
+            "type" : "string"
+          },
+          "ultimaCampanha" : {
+            "type" : "string"
+          },
+          "ultimoAnuncio" : {
+            "type" : "string"
+          },
+          "obraEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "1ª obra criada"
+          },
+          "mensagemEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "1ª mensagem à LIA"
+          },
+          "lancamentoEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "1º lançamento feito pela LIA"
+          },
+          "ativadaEm" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Quando passou a ter obra e lançamento da LIA"
+          },
+          "diasDeUso" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Dias em que alguém gravou algo ou falou com a LIA"
+          },
+          "papel" : {
+            "type" : "string",
+            "enum" : [ "DONO", "ENGENHEIRO", "ADMINISTRATIVO", "OUTRO" ]
+          },
+          "obras" : {
+            "type" : "string",
+            "enum" : [ "UMA", "DE_2_A_5", "DE_6_A_10", "MAIS_DE_10" ]
+          },
+          "controle" : {
+            "type" : "string",
+            "enum" : [ "PLANILHA", "OUTRO_SISTEMA", "NADA" ]
+          },
+          "teste" : {
+            "type" : "boolean",
+            "description" : "Empresa de teste nosso: fora das contas"
           }
         }
       },
@@ -1391,6 +1605,18 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/OperacaoCadastroDaCampanhaResponse"
+            }
+          },
+          "visitas" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoVisitasDaCampanhaResponse"
+            }
+          },
+          "custos" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperacaoCustoDaCampanhaResponse"
             }
           }
         }
@@ -1495,6 +1721,92 @@
           },
           "valor" : {
             "type" : "string"
+          }
+        }
+      },
+      "OperacaoCustoDaCampanhaRequest" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fonte" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "midia" : {
+            "type" : "string",
+            "maxLength" : 100
+          },
+          "campanha" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "anuncio" : {
+            "type" : "string",
+            "maxLength" : 100
+          },
+          "moeda" : {
+            "type" : "string",
+            "enum" : [ "BRL", "USD" ]
+          },
+          "gasto" : {
+            "type" : "number"
+          },
+          "impressoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cliques" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "campanha", "data", "fonte", "gasto", "moeda" ]
+      },
+      "OperacaoCustoDaCampanhaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "fonte" : {
+            "type" : "string"
+          },
+          "midia" : {
+            "type" : "string"
+          },
+          "campanha" : {
+            "type" : "string"
+          },
+          "anuncio" : {
+            "type" : "string"
+          },
+          "moeda" : {
+            "type" : "string",
+            "enum" : [ "BRL", "USD" ]
+          },
+          "gasto" : {
+            "type" : "number"
+          },
+          "gastoEmReais" : {
+            "type" : "number",
+            "description" : "Convertido pela cotação de quando foi lançado"
+          },
+          "impressoes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cliques" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -1631,6 +1943,15 @@
             "type" : "string"
           }
         }
+      },
+      "OperacaoEmpresaDeTesteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "teste" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "teste" ]
       },
       "OperacaoEndpointLento" : {
         "type" : "object",
@@ -1838,6 +2159,53 @@
             "format" : "date-time"
           }
         }
+      },
+      "OperacaoEventoDoSiteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "eventoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "evento" : {
+            "type" : "string",
+            "enum" : [ "landing_view", "scroll_depth", "cta_click", "plan_view", "signup_start", "signup_error" ]
+          },
+          "sessaoId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "caminho" : {
+            "type" : "string",
+            "maxLength" : 300
+          },
+          "referencia" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "description" : "O servidor guarda só o domínio"
+          },
+          "detalhe" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "description" : "Código (posição, profundidade, erro), nunca dado pessoal"
+          },
+          "largura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "altura" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "origem" : {
+            "$ref" : "#/components/schemas/OperacaoToqueRequest"
+          },
+          "aceitou" : {
+            "type" : "boolean",
+            "description" : "Aceitou os cookies de medição"
+          }
+        },
+        "required" : [ "evento", "eventoId", "sessaoId" ]
       },
       "OperacaoExclusaoDeEmpresaResponse" : {
         "type" : "object",
@@ -2176,6 +2544,43 @@
           }
         }
       },
+      "OperacaoQualificacaoRequest" : {
+        "type" : "object",
+        "properties" : {
+          "papel" : {
+            "type" : "string",
+            "enum" : [ "DONO", "ENGENHEIRO", "ADMINISTRATIVO", "OUTRO" ]
+          },
+          "obras" : {
+            "type" : "string",
+            "enum" : [ "UMA", "DE_2_A_5", "DE_6_A_10", "MAIS_DE_10" ]
+          },
+          "controle" : {
+            "type" : "string",
+            "enum" : [ "PLANILHA", "OUTRO_SISTEMA", "NADA" ]
+          }
+        }
+      },
+      "OperacaoQualificacaoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "respondida" : {
+            "type" : "boolean"
+          },
+          "papel" : {
+            "type" : "string",
+            "enum" : [ "DONO", "ENGENHEIRO", "ADMINISTRATIVO", "OUTRO" ]
+          },
+          "obras" : {
+            "type" : "string",
+            "enum" : [ "UMA", "DE_2_A_5", "DE_6_A_10", "MAIS_DE_10" ]
+          },
+          "controle" : {
+            "type" : "string",
+            "enum" : [ "PLANILHA", "OUTRO_SISTEMA", "NADA" ]
+          }
+        }
+      },
       "OperacaoRegistrarBackupCommand" : {
         "type" : "object",
         "properties" : {
@@ -2493,6 +2898,32 @@
           }
         }
       },
+      "OperacaoToqueRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fonte" : {
+            "type" : "string"
+          },
+          "midia" : {
+            "type" : "string"
+          },
+          "campanha" : {
+            "type" : "string"
+          },
+          "termo" : {
+            "type" : "string"
+          },
+          "conteudo" : {
+            "type" : "string"
+          },
+          "gclid" : {
+            "type" : "string"
+          },
+          "fbclid" : {
+            "type" : "string"
+          }
+        }
+      },
       "OperacaoTraceResponse" : {
         "type" : "object",
         "properties" : {
@@ -2611,6 +3042,49 @@
           },
           "versaoNoAr" : {
             "$ref" : "#/components/schemas/OperacaoVersaoNoAr"
+          }
+        }
+      },
+      "OperacaoVisitasDaCampanhaResponse" : {
+        "type" : "object",
+        "properties" : {
+          "fonte" : {
+            "type" : "string"
+          },
+          "midia" : {
+            "type" : "string"
+          },
+          "campanha" : {
+            "type" : "string"
+          },
+          "anuncio" : {
+            "type" : "string"
+          },
+          "visitantes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Pessoas diferentes"
+          },
+          "rolaramMetade" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "viramPlanos" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clicaram" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Clicaram em Começar grátis"
+          },
+          "abriramCadastro" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "comErroAoEnviar" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

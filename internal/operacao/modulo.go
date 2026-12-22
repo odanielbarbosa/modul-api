@@ -27,6 +27,10 @@
 //	DEPLOY#<id>        / DEPLOY                        deploy; GSI1 = DEPLOYS / <início>#<id>
 //	DISPARO#<id>       / DISPARO                       e-mail de alerta (90 dias); GSI1 = DISPAROS / <quando>#<id>
 //	ALERTAS            / CONFIG                        regras de alerta, resumo diário e destinatários
+//	VISITAS#<mês SP>   / <dia SP>#<id do evento>       o que os visitantes fazem no site (13 meses)
+//	CAMPANHA#CUSTOS    / <dia>_<uuid v5 do link>       o gasto de cada campanha por dia (sem prazo)
+//	EMPRESA#<e>        / MARCOS                        1ª obra, 1ª mensagem e 1º lançamento da LIA, dias de uso, teste
+//	EMPRESA#<e>        / QUALIFICACAO                  as respostas do Início (papel, obras, como controla)
 //	EMPRESA#<e>        / ERRODIA#<dia>#<modulo>        erros da empresa por dia (90 dias, tela da Atividade)
 //	EMPRESA#<e>        / LOGINFALHO#<hora>#<ip>#<email> logins falhos da empresa por hora (90 dias)
 //	EMPRESA#<e>        / ERROAFETADO#<grupo>           espelho de AFETADA, para a exclusão da empresa
@@ -75,7 +79,8 @@ type Empresa struct {
 	ExclusaoPedidaEm time.Time
 	// Secundaria: é outra empresa de uma conta que já existia (multiempresa).
 	Secundaria bool
-	Origem     Origem
+	// Origem é o último link antes do cadastro; Primeira, o que trouxe a pessoa ao site (vazia = o mesmo).
+	Origem, Primeira Origem
 }
 
 // Origem é o anúncio ou link de onde veio o cadastro (vazia = não se sabe).
@@ -163,6 +168,8 @@ type Config struct {
 	EmailConfigurado bool
 	// LogsLigados: as linhas de log vão para a aba Logs (MODUL_LOGS_NO_CONSOLE, padrão ligado).
 	LogsLigados bool
+	// CookieSeguro: os cookies da visita ao site só vão por https (falso só em dev).
+	CookieSeguro bool
 	// CaminhoDoDisco medido pela saúde ("/" se vazio).
 	CaminhoDoDisco string
 }
@@ -195,6 +202,8 @@ type Modulo struct {
 	erros       *capturaDeErros
 	seguranca   *capturaDeSeguranca
 	webVitals   *capturaDeWebVitals
+	visitas     *capturaDeVisitas
+	marcos      *capturaDeMarcos
 	logs        *capturaDeLogs
 	excluidas   *empresasExcluidas
 	alertas     *avaliador
@@ -217,6 +226,8 @@ func Novo(d Deps, cfg Config) *Modulo {
 	m.erros = novaCapturaDeErros()
 	m.seguranca = novaCapturaDeSeguranca(m.excluidas)
 	m.webVitals = novaCapturaDeWebVitals()
+	m.visitas = &capturaDeVisitas{}
+	m.marcos = novaCapturaDeMarcos()
 	m.logs = novaCapturaDeLogs(cfg.LogsLigados)
 	m.alertas = &avaliador{}
 	m.saude = sondaPadrao{m: m}
@@ -268,13 +279,23 @@ func (m *Modulo) Rotas(rt *web.Roteador) {
 	gestao := m.doOperador(acessoGestaoVisualizar)
 	rt.Handle("GET /operacao/empresas", gestao(m.listarEmpresas))
 	rt.Handle("GET /operacao/campanhas", gestao(m.listarCampanhas))
+	rt.Handle("PUT /operacao/campanhas/empresas/{empresaId}/teste", m.doOperador(acessoGestaoEditar)(m.marcarEmpresaDeTeste))
+	rt.Handle("POST /operacao/campanhas/custos", m.doOperador(acessoGestaoEditar)(m.lancarCusto))
+	rt.Handle("DELETE /operacao/campanhas/custos/{id}", m.doOperador(acessoGestaoEditar)(m.excluirCusto))
+	rt.Handle("POST "+rotaEventosDoSite, web.Handler(m.registrarEventoDoSite))
+	rt.Handle("POST "+rotaLancamentoDaLia, auth.ExigirEmpresa(web.Handler(m.registrarLancamentoDaLia)))
+	daMinhaEmpresa := func(h web.Handler) http.Handler {
+		return auth.ExigirAcesso(acessoDaMinhaEmpresa)(auth.ExigirEmpresa(h))
+	}
+	rt.Handle("GET "+rotaDaQualificacao, daMinhaEmpresa(m.lerQualificacao))
+	rt.Handle("PUT "+rotaDaQualificacao, daMinhaEmpresa(m.gravarQualificacao))
 	rt.Handle("GET /operacao/assistente", gestao(m.consultarAssistente))
 	rt.Handle("POST "+rotaErrosFront, web.Handler(m.registrarErroDoFront))
 }
 
 // RotasSemIdempotencia são as do @SemIdempotencia do Java (backup.sh, telemetria e erros do navegador).
 func (m *Modulo) RotasSemIdempotencia() []string {
-	return []string{rotaBackups, rotaWebVitals, rotaCsp, rotaErrosFront}
+	return []string{rotaBackups, rotaWebVitals, rotaCsp, rotaErrosFront, rotaEventosDoSite, rotaLancamentoDaLia}
 }
 
 var errSoOperador = erros.Novo(erros.AcessoNegado, "COMUM.ACESSO_NEGADO",

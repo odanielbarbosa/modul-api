@@ -22,6 +22,7 @@ import (
 	"github.com/odanielbarbosa/modul-api/internal/comum/dynamo"
 	"github.com/odanielbarbosa/modul-api/internal/comum/erros"
 	"github.com/odanielbarbosa/modul-api/internal/comum/tenant"
+	"github.com/odanielbarbosa/modul-api/internal/comum/visita"
 	"github.com/odanielbarbosa/modul-api/internal/comum/web"
 	licencasapi "github.com/odanielbarbosa/modul-api/internal/licencas/api"
 )
@@ -251,6 +252,7 @@ func (m *Modulo) cadastrarTesteGratis(w http.ResponseWriter, r *http.Request) er
 	g := &gestor{nome: strings.TrimSpace(pedido.Nome), email: strings.TrimSpace(pedido.Email),
 		senha: gerarSenhaProvisoria(), senhaPeloEmail: true}
 	empresa := Empresa{RazaoSocial: strings.TrimSpace(pedido.Empresa), Telefone: telefone, Origem: pedido.Origem.limpa()}
+	empresa.comAVisita(visita.Ler(r), m.relogio.Agora().UnixMilli())
 	u, _, _, trialAte, err := m.criarEmpresaDoCadastro(ctx, empresa, &versao, g, "")
 	if err != nil {
 		return err

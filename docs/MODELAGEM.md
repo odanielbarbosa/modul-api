@@ -82,7 +82,7 @@ Uma tabela por módulo, todas com `PK`/`SK` de texto, `GSI1..n` com projeção c
 | `comercial` | — | leads (com a marca do CNPJ), interações, uso da busca por dia (TTL), na partição da empresa do `MODUL_COMERCIAL_EMPRESA_ID` (área do operador, `/operacao/comercial`) | — (o funil conta na leitura da partição) |
 | `licencas` | as licenças e o plano da empresa (`CONTRATACAO`, um item); planos e módulos desligados (globais) | contratos (`CONTRATO#<id>`), empresas extras da conta, na titular (`EMPRESA_EXTRA#<id>`: quantidade, validade, valor/cortesia, como o pacote da Lia; revogada pelo operador = `revogadaEm`, fica no histórico e para de contar) | — (o limite de empresas soma as extras vigentes na leitura) |
 | `lia` | — | uso por dia (pedidos e tokens), pacotes extras da Lia | franquia gasta no mês |
-| `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
+| `operacao` | configuração dos alertas (um item); grupo de erro (versões, status) | erros por dia e logins falhos por hora da empresa (TTL), espelho dos grupos de erro que a afetaram; os marcos do uso (`MARCOS`) e as respostas do Início (`QUALIFICACAO`) | requisições por minuto, hora, dia e endpoint, eventos de segurança e Web Vitals por hora, batimentos por dia (somados com `ADD` na gravação em lote, com TTL) |
 | `cobranca` | a assinatura da empresa: cliente do Asaas, a vigente e a pendente (um item com versão) | cobranças do Asaas (`COBRANCA#<id>`, a última notícia do webhook) | — (vínculos globais `ASAAS_CLIENTE#`, `ASAAS_ASSINATURA#`, `ASAAS_CHECKOUT#` levam o id do Asaas à empresa; `ASAAS_EVENTO#` com TTL de 90 dias faz o webhook tratar cada evento uma vez) |
 | `auditoria` | as alterações do registro (`{campo: [antes, depois]}` em JSON) e a lista dos campos | registros da trilha (`REG#<uuid v7>`: a SK ordena pelo tempo; TTL de 730 dias) | — (a lista conta na leitura do período) |
 | `comunicacao` | as novidades que o usuário já viu (um conjunto de ids por usuário, `NOVIDADES_VISTAS#<usuário>`, `ADD`) | sugestões de melhoria (`SUGESTAO#<id>`, com a cópia do nome da empresa e da pessoa; GSI1 global `SUGESTOES` / `<criadoEm>#<id>` para a lista do operador, que filtra situação e módulo na leitura) | — (novidades são globais: `NOVIDADE#<id>`, GSI1 `NOVIDADES` / `<publicadaEm>#<id>`) |
@@ -196,6 +196,15 @@ que mede). O mensal leva cada valor ao mês pela periodicidade (trimestral ÷ 3,
 os por medição ficam fora), somado em doze avos e arredondado uma vez. Os mesmos critérios viram filtros da lista
 (`ativos`, `venceEmDias`, `reajusteParaAplicar`, `medicoesEmRascunho`, `comoCobra`). Se a partição crescer demais, o
 próximo passo é um resumo por empresa gravado na transação do contrato.
+
+**Campanhas (operacao, `campanhas.go`, `visitas.go`, `marcos.go`, `custos.go`).** O funil dos anúncios. O site manda o
+que o visitante faz (`POST /site/eventos`, lista fechada de eventos) e a rotina grava em lote
+`VISITAS#<mês>` / `<dia>#<id do evento>` por 13 meses, sem IP; pessoa = o visitante dos cookies (só com o aceite) ou a
+sessão. O primeiro e o último link ficam em cookies do servidor por 90 dias (`comum/visita`) e vão para a empresa no
+cadastro (`primeiraOrigem`, `origem`). A 1ª obra, a 1ª mensagem e o 1º lançamento da LIA e os dias de uso saem das
+requisições que deram certo (`Medir`) para o item `MARCOS` da empresa; ativada = obra e lançamento da LIA. O gasto é
+digitado (`CAMPANHA#CUSTOS`). A tela soma na leitura: poucas empresas e poucos milhares de visitas por mês; se crescer
+demais, o próximo passo é um resumo por dia e link.
 
 **Trilha de auditoria.** Quem muda uma entidade auditável (as que o Java auditava) põe o registro na mesma transação
 da mudança, pela `internal/auditoria/api` (`Trilha.Itens`). A tela (`/atividade/auditoria`) lê o período pela SK e
