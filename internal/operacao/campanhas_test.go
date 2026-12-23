@@ -92,7 +92,7 @@ func TestMarcosEAtivacao(t *testing.T) {
 	ctx := context.Background()
 	e := a.empresa.String()
 	inicio := a.relogio.Agora()
-	a.plataforma.empresas = []Empresa{{ID: e, RazaoSocial: "Obra Boa", Situacao: "ATIVA", CriadaEm: inicio,
+	a.plataforma.empresas = []Empresa{{ID: e, RazaoSocial: "Obra Boa", Situacao: "ATIVA", Telefone: "48999990000", CriadaEm: inicio,
 		Origem: Origem{Fonte: "whatsapp"}, Primeira: Origem{Fonte: "instagram", Campanha: "reel1_lucro"}}}
 	medir := func(metodo, rota string, status int, anotacoes map[string]string) {
 		a.m.Medir(web.Medida{Metodo: metodo, Rota: metodo + " " + rota, Caminho: rota, Status: status, EmpresaID: e, Anotacoes: anotacoes})
@@ -106,7 +106,7 @@ func TestMarcosEAtivacao(t *testing.T) {
 	a.erro(403, "COMUM.OPERADOR_SEM_EMPRESA", a.operador, "POST", rotaLancamentoDaLia, "")
 	a.m.gravar(ctx)
 	rec := a.ok(200, a.operador, "GET", "/operacao/campanhas?dias=7", "", nil)
-	contem(t, rec.Body.String(), `"fonte":"instagram"`, `"ultimaFonte":"whatsapp"`, `"obraEm":null`,
+	contem(t, rec.Body.String(), `"telefone":"48999990000"`, `"fonte":"instagram"`, `"ultimaFonte":"whatsapp"`, `"obraEm":null`,
 		`"mensagemEm":"2026-12-07T12:00:00Z","lancamentoEm":"2026-12-07T12:00:00Z","ativadaEm":null,"diasDeUso":1`)
 
 	a.relogio.Avancar(24 * time.Hour)

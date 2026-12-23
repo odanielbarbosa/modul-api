@@ -74,7 +74,9 @@ type Empresa struct {
 	NomeFantasia string
 	Cnpj         string
 	Situacao     string
-	CriadaEm     time.Time
+	// Telefone: só dígitos, DDD + número; vazio = não informado.
+	Telefone string
+	CriadaEm time.Time
 	// ExclusaoPedidaEm: quando o operador pediu a exclusão (situação EXCLUINDO).
 	ExclusaoPedidaEm time.Time
 	// Secundaria: é outra empresa de uma conta que já existia (multiempresa).

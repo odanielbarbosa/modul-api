@@ -20,9 +20,11 @@ import (
 // cadastrou no período (de que anúncio veio e até onde andou) e os gastos lançados. O front agrupa por campanha.
 
 type cadastroDaCampanha struct {
-	EmpresaID   string   `json:"empresaId"`
-	RazaoSocial string   `json:"razaoSocial"`
-	CriadaEm    Instante `json:"criadaEm"`
+	EmpresaID   string `json:"empresaId"`
+	RazaoSocial string `json:"razaoSocial"`
+	// Telefone (só dígitos, DDD + número): para o operador chamar quem se cadastrou; "" = não informado.
+	Telefone string   `json:"telefone"`
+	CriadaEm Instante `json:"criadaEm"`
 	// Fonte, Midia, Campanha e Anuncio são o utm_source, utm_medium, utm_campaign e utm_content do PRIMEIRO link que
 	// trouxe a pessoa; "" = sem.
 	Fonte    string `json:"fonte"`
@@ -120,7 +122,7 @@ func (m *Modulo) listarCampanhas(w http.ResponseWriter, r *http.Request) error {
 		if primeira == (Origem{}) {
 			primeira = e.Origem
 		}
-		lista = append(lista, cadastroDaCampanha{EmpresaID: e.ID, RazaoSocial: e.RazaoSocial, CriadaEm: Instante(e.CriadaEm),
+		lista = append(lista, cadastroDaCampanha{EmpresaID: e.ID, RazaoSocial: e.RazaoSocial, Telefone: e.Telefone, CriadaEm: Instante(e.CriadaEm),
 			Fonte: fonteDaOrigem(primeira), Midia: primeira.Midia, Campanha: primeira.Campanha, Anuncio: primeira.Anuncio,
 			UltimaFonte: fonteDaOrigem(e.Origem), UltimaMidia: e.Origem.Midia, UltimaCampanha: e.Origem.Campanha, UltimoAnuncio: e.Origem.Anuncio,
 			Entrou: !ultimo.IsZero(), Voltou: diaEmSaoPaulo(ultimo) > diaEmSaoPaulo(e.CriadaEm),

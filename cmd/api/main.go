@@ -511,7 +511,7 @@ func (a plataformaDoConsole) Empresas(ctx context.Context) ([]operacao.Empresa, 
 	empresas := make([]operacao.Empresa, 0, len(lista))
 	for _, e := range lista {
 		empresa := operacao.Empresa{ID: e.ID, RazaoSocial: e.RazaoSocial, NomeFantasia: e.NomeFantasia,
-			Cnpj: e.Cnpj, Situacao: e.Situacao, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm),
+			Cnpj: e.Cnpj, Situacao: e.Situacao, Telefone: e.Telefone, CriadaEm: deMs(e.CriadaEm), ExclusaoPedidaEm: deMs(e.ExclusaoPedidaEm),
 			Secundaria: e.TitularID != ""}
 		if o := e.Origem; o != nil {
 			empresa.Origem = origemDoConsole(*o)

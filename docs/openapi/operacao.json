@@ -1501,6 +1501,9 @@
           "razaoSocial" : {
             "type" : "string"
           },
+          "telefone" : {
+            "type" : "string"
+          },
           "criadaEm" : {
             "type" : "string",
             "format" : "date-time"
