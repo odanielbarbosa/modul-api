@@ -391,9 +391,11 @@ type pedidoDeEsqueciSenha struct {
 	Email   string `json:"email"`
 }
 
-// esqueciSenha manda o link de redefinição (30 min, uso único) para o e-mail CONFIRMADO da conta. Sempre 204:
-// desconhecido, inativo, sem e-mail confirmado ou o limite por conta (3 por hora) respondem igual, sem e-mail.
-// Quem não tem e-mail confirmado pede ao gestor ("Resetar senha").
+// esqueciSenha manda o link de redefinição (30 min, uso único) para o e-mail CONFIRMADO da conta, ou para o que já
+// recebeu a senha provisória (SenhaPeloEmail): quem perdeu aquele e-mail antes do primeiro acesso não fica de fora, e
+// o link não dá a esse endereço nada que a provisória já não desse. Sempre 204: desconhecido, inativo, sem e-mail
+// confirmado ou o limite por conta (3 por hora) respondem igual, sem e-mail. Os outros sem e-mail confirmado pedem ao
+// gestor ("Resetar senha").
 func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	if err := m.publico(r, "esqueci-senha"); err != nil {
@@ -425,7 +427,7 @@ func (m *Modulo) esqueciSenha(w http.ResponseWriter, r *http.Request) error {
 		slog.InfoContext(ctx, "esqueci-senha ignorado (usuário desconhecido ou inativo)")
 		return semConteudo(w)
 	}
-	if u.Email == "" || u.EmailConfirmadoEm == 0 {
+	if u.Email == "" || (u.EmailConfirmadoEm == 0 && !u.SenhaPeloEmail) {
 		slog.InfoContext(ctx, "esqueci-senha ignorado (sem e-mail confirmado)")
 		return semConteudo(w)
 	}
@@ -475,6 +477,7 @@ func (m *Modulo) redefinirSenha(w http.ResponseWriter, r *http.Request) error {
 	}
 	depois := u
 	depois.SenhaHash, depois.SenhaProvisoria, depois.RedefinicaoAtual, depois.SenhaPeloEmail = senha, false, "", false
+	depois.PrimeiroAcessoPendente = false
 	depois.GeracaoDeSessoes++
 	if depois.EmailConfirmadoEm == 0 {
 		depois.EmailConfirmadoEm = m.relogio.Agora().UnixMilli()

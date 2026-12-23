@@ -285,6 +285,40 @@ func TestOperadorNasEmpresas(t *testing.T) {
 	}
 }
 
+// Quem perdeu o e-mail da senha provisória pede outro pelo "esqueci a senha", antes do primeiro acesso. Se o gestor
+// resetou a senha, a provisória não foi para o e-mail: o link não sai.
+func TestEsqueciSenhaAntesDoPrimeiroAcesso(t *testing.T) {
+	a, _, ana, _ := duasEmpresas(t)
+	dani := a.criarUsuarioPelaAPI(ana.Token, `{"nome":"Dani","email":"dani@alfa.com","acessos":["FINANCEIRO_VISUALIZAR"]}`)
+	a.emails()
+	a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"email":"dani@alfa.com"}`})
+	m := a.emailCom(a.emails(), "redefinição de senha")
+	if m.Para != "dani@alfa.com" {
+		t.Fatalf("para: %s", m.Para)
+	}
+	link := tokenDoLink(t, m.CorpoHTML, "/redefinir-senha?token=")
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/redefinir-senha",
+		corpo: `{"token":"` + link + `","novaSenha":"senha-da-dani"}`}); rec.Code != 204 {
+		t.Fatalf("redefinir: %d %s", rec.Code, rec.Body.String())
+	}
+	if tok, _ := a.entrar("dani@alfa.com", "senha-da-dani"); tok.SenhaProvisoria {
+		t.Fatalf("token: %+v", tok)
+	}
+	if u, _, _ := a.m.usuarios.buscar(t.Context(), dani.ID); u.EmailConfirmadoEm == 0 || u.PrimeiroAcessoPendente || u.SenhaPeloEmail {
+		t.Fatalf("depois de redefinir: %+v", u)
+	}
+
+	rui := a.criarUsuarioPelaAPI(ana.Token, `{"nome":"Rui","email":"rui@alfa.com","acessos":["FINANCEIRO_VISUALIZAR"]}`)
+	if rec := a.chamar(pedido{metodo: "POST", caminho: "/usuarios/" + rui.ID + "/resetar-senha", token: ana.Token}); rec.Code != 200 {
+		t.Fatalf("resetar: %d %s", rec.Code, rec.Body.String())
+	}
+	a.emails()
+	a.chamar(pedido{metodo: "POST", caminho: "/esqueci-senha", corpo: `{"email":"rui@alfa.com"}`})
+	if n := len(a.emails()); n != 0 {
+		t.Fatalf("e-mails depois do reset pelo gestor: %d", n)
+	}
+}
+
 // O gestor cria o acesso sem digitar senha: a provisória vai para o e-mail, a pessoa troca no primeiro acesso e o
 // e-mail fica confirmado (o "esqueci a senha" passa a valer). Sem e-mail não dá para mandar a senha: 422.
 func TestCriarUsuarioComSenhaPeloEmail(t *testing.T) {

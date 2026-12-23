@@ -58,7 +58,7 @@ próximo login ele cadastra um autenticador novo.
 
 **Login por e-mail.** Desde 16/12/2026 cada pessoa entra com o e-mail (único no sistema todo) e a senha; as telas
 pedem o e-mail ao criar a pessoa. O link de redefinir a senha só vai para o e-mail confirmado pela própria pessoa
-(aviso no app, `PUT /auth/email`). O login antigo, pelo usuário (ex.: `joao.silva`, gerado do nome em
+(aviso no app, `PUT /auth/email`) ou para o que recebeu a senha provisória e ainda não fez o primeiro acesso. O login antigo, pelo usuário (ex.: `joao.silva`, gerado do nome em
 `internal/plataforma/logins.go`), não aparece mais nas telas e continua aceito: é por ele que entra quem ainda não
 tem e-mail. Antes de tirá-lo, toda conta precisa ter e-mail.
 
