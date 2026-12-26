@@ -13,6 +13,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,13 +48,15 @@ type MinhaReceita struct {
 const (
 	segundosSemRetryAfter    = 30
 	situacaoAtiva            = 2
-	tamanhoDoCache           = 2000
+	tamanhoDoCache           = 10_000
 	tempoDoCache             = 6 * time.Hour
 	tempoPorChamada          = 12 * time.Second
 	retryAfterMaximoNo429    = 15
 	paginasDaFontePorBusca   = 2
+	maximoPorPaginaDaFonte   = 1000
+	tempoPorBusca            = 20 * time.Second
 	urlPadraoDoMinhaReceita  = "https://minhareceita.org"
-	chamadasPorMinutoPadrao  = 30
+	chamadasPorMinutoPadrao  = 60
 	tamanhoMaximoDaResposta  = 8 << 20
 	retryAfterMaximoDaFonte  = 300
 	esperaMaximaAoAcasoEmMs  = 500
@@ -68,13 +71,17 @@ const (
 // esperasNo429 são as esperas antes de repetir o que a fonte recusou com 429 (~15 s no total).
 var esperasNo429 = []time.Duration{time.Second, 2 * time.Second, 3 * time.Second, 4 * time.Second, 5 * time.Second}
 
+// esperasDoTrabalho são as esperas entre as consultas a uma busca que a fonte pôs na fila (202, ~15 s no total).
+var esperasDoTrabalho = []time.Duration{500 * time.Millisecond, time.Second, 1500 * time.Millisecond, 2 * time.Second,
+	2 * time.Second, 2 * time.Second, 3 * time.Second, 3 * time.Second}
+
 type guardado struct {
 	chave string
 	ate   time.Time
 	valor any
 }
 
-// NovaMinhaReceita cria a fonte; url vazia = a instância pública; chamadasPorMinuto <= 0 = 30.
+// NovaMinhaReceita cria a fonte; url vazia = a instância pública; chamadasPorMinuto <= 0 = 60.
 func NovaMinhaReceita(endereco string, chamadasPorMinuto int, r relogio.Relogio) *MinhaReceita {
 	if strings.TrimSpace(endereco) == "" {
 		endereco = urlPadraoDoMinhaReceita
@@ -89,19 +96,32 @@ func NovaMinhaReceita(endereco string, chamadasPorMinuto int, r relogio.Relogio)
 	}
 }
 
-// Buscar lê a fonte, que não filtra a situação cadastral nem a data de abertura, então pede o dobro e devolve só as que o
-// filtro aceita; se a página veio quase toda de fora, lê mais uma (com o filtro de idade, até o dobro de páginas).
+// Buscar lê a fonte, que não filtra a situação cadastral nem a data de abertura (nem ordena), então pede mais do que o
+// limite e devolve só as que o filtro aceita; se a página veio quase toda de fora, lê mais uma (com o filtro de abertura,
+// até o dobro de páginas). No município pede páginas maiores, para caber a cidade inteira em poucas. Depois da primeira
+// página, falha ou demora da fonte não perde o que já veio: o cursor continua dali.
 func (f *MinhaReceita) Buscar(ctx context.Context, filtro FiltroDaBusca) (ResultadoDaBusca, error) {
 	pedidas := filtro.Limite * 2
+	if filtro.MunicipioIBGE != 0 {
+		pedidas *= 2
+	}
+	pedidas = min(maximoPorPaginaDaFonte, pedidas)
 	paginas := paginasDaFontePorBusca
 	if filtro.filtraAbertura() {
 		paginas *= 2
 	}
+	inicio := f.relogio.Agora()
 	resultado := ResultadoDaBusca{Empresas: []Empresa{}}
 	cursor := filtro.Cursor
-	for range paginas {
+	for pagina := range paginas {
+		if pagina > 0 && f.relogio.Agora().Sub(inicio) > tempoPorBusca {
+			break
+		}
 		lida, err := f.paginaDaFonte(ctx, filtro, cursor, pedidas)
 		if err != nil {
+			if len(resultado.Empresas) > 0 {
+				break
+			}
 			return ResultadoDaBusca{}, err
 		}
 		for _, e := range lida.Empresas {
@@ -140,18 +160,57 @@ func (f *MinhaReceita) paginaDaFonte(ctx context.Context, filtro FiltroDaBusca, 
 	if !achou {
 		return ResultadoDaBusca{}, &FonteIndisponivel{Motivo: "Base pública respondeu 404", Segundos: segundosSemRetryAfter}
 	}
+	if corpo, err = f.esperarTrabalho(ctx, corpo); err != nil {
+		return ResultadoDaBusca{}, err
+	}
 	r, err := lerBusca(corpo, limite)
 	if err != nil {
 		return ResultadoDaBusca{}, err
 	}
 	// Salvar no funil o que acabou de aparecer na busca não gasta outra chamada: a página já traz a empresa inteira.
+	// As inativas não servem a nenhuma busca: ficam fora do cache.
+	r.Empresas = slices.DeleteFunc(r.Empresas, func(e Empresa) bool { return !e.Ativa })
 	for _, e := range r.Empresas {
-		if e.Ativa {
-			f.guardar(prefixoDaChaveDoCnpj+e.CNPJ, empresaNoCache{e, true})
-		}
+		f.guardar(prefixoDaChaveDoCnpj+e.CNPJ, empresaNoCache{e, true})
 	}
 	f.guardar(chave, r)
 	return r, nil
+}
+
+// esperarTrabalho devolve o corpo da busca. As mais pesadas (toda busca com município) a fonte põe numa fila e responde
+// 202 {"job": "..."}; o resultado sai em GET /?job=, que repete o {"job"} enquanto não termina. Sem isto a resposta
+// parecia uma busca sem empresas.
+func (f *MinhaReceita) esperarTrabalho(ctx context.Context, corpo []byte) ([]byte, error) {
+	for tentativa := 0; ; tentativa++ {
+		var na struct {
+			Job  string          `json:"job"`
+			Data json.RawMessage `json:"data"`
+		}
+		if err := decodificar(corpo, &na); err != nil {
+			return nil, err
+		}
+		if na.Data != nil {
+			return corpo, nil
+		}
+		if na.Job == "" {
+			return nil, &FonteIndisponivel{Motivo: respostaForaDoFormato, Segundos: segundosSemRetryAfter}
+		}
+		if tentativa >= len(esperasDoTrabalho) {
+			slog.WarnContext(ctx, "base pública (Minha Receita) não terminou a busca a tempo")
+			return nil, &FonteIndisponivel{Motivo: "Busca ainda na fila da base pública", Segundos: retryAfterMaximoNo429}
+		}
+		if err := f.esperar(ctx, esperasDoTrabalho[tentativa]); err != nil {
+			return nil, &FonteIndisponivel{Motivo: baseForaDoAlcance, Segundos: segundosSemRetryAfter}
+		}
+		novo, achou, err := f.chamarComRepeticao(ctx, f.url+"/?"+url.Values{"job": {na.Job}}.Encode(), false)
+		if err != nil {
+			return nil, err
+		}
+		if !achou {
+			return nil, &FonteIndisponivel{Motivo: "Base pública perdeu a busca da fila", Segundos: retryAfterMaximoNo429}
+		}
+		corpo = novo
+	}
 }
 
 type empresaNoCache struct {
@@ -184,8 +243,13 @@ func (f *MinhaReceita) PorCnpj(ctx context.Context, cnpj string) (Empresa, bool,
 
 // chamar faz o GET repetindo o 429 depois das esperasNo429. Falso = 404.
 func (f *MinhaReceita) chamar(ctx context.Context, endereco string) ([]byte, bool, error) {
+	return f.chamarComRepeticao(ctx, endereco, true)
+}
+
+// chamarComRepeticao: conta diz se a chamada entra no nosso teto (perguntar por uma busca que está na fila não entra).
+func (f *MinhaReceita) chamarComRepeticao(ctx context.Context, endereco string, conta bool) ([]byte, bool, error) {
 	for tentativa := 0; ; tentativa++ {
-		corpo, achou, err := f.chamarUmaVez(ctx, endereco)
+		corpo, achou, err := f.chamarUmaVez(ctx, endereco, conta)
 		var limite *limiteDaFonte
 		ehLimite := errors.As(err, &limite)
 		if !ehLimite {
@@ -207,9 +271,11 @@ func (f *MinhaReceita) chamar(ctx context.Context, endereco string) ([]byte, boo
 // limiteDaFonte é o sinal interno do 429 (chamar repete).
 type limiteDaFonte struct{ FonteIndisponivel }
 
-func (f *MinhaReceita) chamarUmaVez(ctx context.Context, endereco string) ([]byte, bool, error) {
-	if espera, ok := f.consumirFicha(); !ok {
-		return nil, false, &FonteIndisponivel{Motivo: tetoDeChamadasAtingido, Segundos: int(math.Ceil(espera.Seconds()))}
+func (f *MinhaReceita) chamarUmaVez(ctx context.Context, endereco string, conta bool) ([]byte, bool, error) {
+	if conta {
+		if espera, ok := f.consumirFicha(); !ok {
+			return nil, false, &FonteIndisponivel{Motivo: tetoDeChamadasAtingido, Segundos: int(math.Ceil(espera.Seconds()))}
+		}
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endereco, nil)
 	if err != nil {

@@ -109,11 +109,12 @@ type Config struct {
 	Fonte string
 	// URLDaFonte é a instância do Minha Receita (padrão https://minhareceita.org), o MODUL_COMERCIAL_FONTE_URL.
 	URLDaFonte string
-	// ChamadasPorMinuto é o teto NOSSO de chamadas à fonte, somando todas as empresas (padrão 30).
+	// ChamadasPorMinuto é o teto NOSSO de chamadas à fonte, somando todas as empresas (padrão 60).
 	ChamadasPorMinuto int
 	// BuscasPorDia é a cota diária de buscas de cada empresa (padrão 300), o MODUL_COMERCIAL_COTA_DIARIA.
 	BuscasPorDia int
-	// EmpresasPorPagina da busca (padrão 20).
+	// EmpresasPorPagina é quantas a busca procura trazer de cada vez (padrão 250): a fonte não ordena, então a tela junta
+	// bastante para ordenar.
 	EmpresasPorPagina int
 	// ChaveDoBrave liga a busca no Instagram (Brave Search API), o MODUL_COMERCIAL_BRAVE_CHAVE. Vazia = desligada (404
 	// COMERCIAL.INSTAGRAM_NAO_CONFIGURADO).
@@ -147,7 +148,7 @@ func Novo(d Deps, cfg Config) *Modulo {
 		cfg.BuscasPorDia = 300
 	}
 	if cfg.EmpresasPorPagina <= 0 {
-		cfg.EmpresasPorPagina = 20
+		cfg.EmpresasPorPagina = 250
 	}
 	if cfg.BuscasNoInstagramPorDia <= 0 {
 		cfg.BuscasNoInstagramPorDia = 30

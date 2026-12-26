@@ -407,13 +407,20 @@ func TestBusca(t *testing.T) {
 	if f.AbertaDesde.String() != "2025-12-07" || !f.AbertaAte.Zero() {
 		t.Fatalf("até 1 ano: desde %s até %s", f.AbertaDesde, f.AbertaAte)
 	}
+	a.ok(200, a.a, "GET", "/busca?uf=SC&cnae=1091102&abertaDe=2019-01-01&abertaAte=2020-12-31", "", nil)
+	f = a.base.filtros[2]
+	if f.AbertaDesde.String() != "2019-01-01" || f.AbertaAte.String() != "2020-12-31" {
+		t.Fatalf("datas: desde %s até %s", f.AbertaDesde, f.AbertaAte)
+	}
 	for consulta, mensagem := range map[string]string{
-		"cnae=1091102":                         "Escolha o estado.",
-		"uf=XX&cnae=1091102":                   "Estado desconhecido: XX.",
-		"uf=SC":                                "Escolha o ramo de atividade (CNAE).",
-		"uf=SC&cnae=1":                         "CNAE desconhecido: 1.",
-		"uf=SC&cnae=1091102&municipio=3550308": "O município 3550308 não é de SC.",
-		"uf=SC&cnae=1091102&tempoDeMercado=X":  "Tempo de mercado inválido: use ATE_1_ANO, DE_1_A_3_ANOS, DE_3_A_10_ANOS ou MAIS_DE_10_ANOS.",
+		"cnae=1091102":                           "Escolha o estado.",
+		"uf=XX&cnae=1091102":                     "Estado desconhecido: XX.",
+		"uf=SC":                                  "Escolha o ramo de atividade (CNAE).",
+		"uf=SC&cnae=1":                           "CNAE desconhecido: 1.",
+		"uf=SC&cnae=1091102&municipio=3550308":   "O município 3550308 não é de SC.",
+		"uf=SC&cnae=1091102&tempoDeMercado=X":    "Tempo de mercado inválido: use ATE_1_ANO, DE_1_A_3_ANOS, DE_3_A_10_ANOS ou MAIS_DE_10_ANOS.",
+		"uf=SC&cnae=1091102&abertaDe=01/02/2020": "Data de abertura inválida: use AAAA-MM-DD.",
+		"uf=SC&cnae=1091102&abertaDe=2020-02-01&abertaAte=2020-01-31": "A data final de abertura é anterior à inicial.",
 	} {
 		p := a.erro(422, "COMERCIAL.DADOS_INVALIDOS", a.a, "GET", "/busca?"+consulta, "")
 		if p.Detail != mensagem {
@@ -428,6 +435,7 @@ func TestBusca(t *testing.T) {
 	a.base.erro = nil
 	a.ok(200, a.a, "GET", "/busca?uf=SC&cnae=1091102", "", nil)
 	p := a.erro(422, "COMERCIAL.COTA_ESGOTADA", a.a, "GET", "/busca?uf=SC&cnae=1091102", "")
+	a.ok(200, a.a, "GET", "/busca?uf=SC&cnae=1091102&cursor=pagina-2", "", nil) // continuar não gasta a cota
 	if p.Detail != "A empresa já fez as 3 buscas de hoje na base pública. Amanhã a cota renova." {
 		t.Fatalf("cota: %q", p.Detail)
 	}

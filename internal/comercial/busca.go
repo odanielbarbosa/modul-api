@@ -213,7 +213,8 @@ func (m *Modulo) buscarEmpresas(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if usadas >= int64(m.cfg.BuscasPorDia) {
+	// Continuar a mesma busca (cursor) não gasta a cota; quem segura o ritmo é o teto por minuto da fonte.
+	if f.Cursor == "" && usadas >= int64(m.cfg.BuscasPorDia) {
 		return regra("COTA_ESGOTADA", "A empresa já fez as "+strconv.Itoa(m.cfg.BuscasPorDia)+
 			" buscas de hoje na base pública. Amanhã a cota renova.")
 	}
@@ -221,8 +222,10 @@ func (m *Modulo) buscarEmpresas(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return daFonte(err)
 	}
-	if err := m.registrarBusca(ctx, e, hoje); err != nil {
-		return err
+	if f.Cursor == "" {
+		if err := m.registrarBusca(ctx, e, hoje); err != nil {
+			return err
+		}
 	}
 	jaLeads, err := m.leadsPorCnpj(ctx, e)
 	if err != nil {
@@ -270,6 +273,24 @@ func (m *Modulo) filtroDaBusca(q *consulta, municipio *int, hoje Data) (FiltroDa
 				"Tempo de mercado inválido: use ATE_1_ANO, DE_1_A_3_ANOS, DE_3_A_10_ANOS ou MAIS_DE_10_ANOS.")
 		}
 		f.AbertaDesde, f.AbertaAte = faixa.desde(hoje), faixa.ate(hoje)
+	}
+	// As datas de abertura (as duas valem) mandam no tempo de mercado.
+	for _, d := range []struct {
+		nome    string
+		destino *Data
+	}{{"abertaDe", &f.AbertaDesde}, {"abertaAte", &f.AbertaAte}} {
+		texto := strings.TrimSpace(q.texto(d.nome))
+		if texto == "" {
+			continue
+		}
+		data, ok := lerData(texto)
+		if !ok {
+			return FiltroDaBusca{}, dadosInvalidos("Data de abertura inválida: use AAAA-MM-DD.")
+		}
+		*d.destino = data
+	}
+	if !f.AbertaDesde.Zero() && !f.AbertaAte.Zero() && f.AbertaAte.Antes(f.AbertaDesde) {
+		return FiltroDaBusca{}, dadosInvalidos("A data final de abertura é anterior à inicial.")
 	}
 	return f, nil
 }

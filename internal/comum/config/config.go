@@ -196,7 +196,7 @@ func Carregar() (Config, error) {
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
 	var err error
-	c.ChamadasPorMinutoDoComercial, err = inteiro("MODUL_COMERCIAL_CHAMADAS_POR_MINUTO", 30)
+	c.ChamadasPorMinutoDoComercial, err = inteiro("MODUL_COMERCIAL_CHAMADAS_POR_MINUTO", 60)
 	erros = append(erros, err)
 	c.CotaDiariaDoComercial, err = inteiro("MODUL_COMERCIAL_COTA_DIARIA", 300)
 	erros = append(erros, err)
