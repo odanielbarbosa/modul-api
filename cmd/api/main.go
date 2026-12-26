@@ -136,6 +136,7 @@ func rodar() error {
 	}, comercial.Config{
 		Fonte: cfg.FonteDoComercial, URLDaFonte: cfg.URLDaFonteDoComercial, ChamadasPorMinuto: cfg.ChamadasPorMinutoDoComercial,
 		BuscasPorDia: cfg.CotaDiariaDoComercial, Empresa: empresaDoComercial(cfg.EmpresaDoComercial),
+		ChaveDoBrave: cfg.ChaveDoBrave, BuscasNoInstagramPorDia: cfg.CotaDiariaDoInstagram,
 	})
 	modulos = append(modulos, modComercial)
 	modPlataforma.RegistrarLimpeza(comercial.Tabela.Nome, modComercial.LimparEmpresa)
