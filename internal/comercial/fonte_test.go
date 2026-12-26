@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func TestMinhaReceitaBuscaEPorCnpj(t *testing.T) {
 		switch r.URL.Path {
 		case "/":
 			q := r.URL.Query()
-			if q.Get("uf") != "SC" || q.Get("cnae") != "1091102" || q.Get("limit") != "4" || q.Get("municipio") != "4202404" {
+			if q.Get("uf") != "SC" || q.Get("cnae") != "1091102" || q.Get("limit") != "8" || q.Get("municipio") != "4202404" {
 				t.Errorf("consulta: %s", r.URL.RawQuery)
 			}
 			_, _ = w.Write([]byte(paginaDaFonte))
@@ -58,7 +59,7 @@ func TestMinhaReceitaBuscaEPorCnpj(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 3 itens < 4 pedidos: a fonte acabou (sem cursor); só a ativa entra.
+	// 3 itens < 8 pedidos (no município, páginas maiores): a fonte acabou (sem cursor); só a ativa entra.
 	if len(r.Empresas) != 1 || r.ProximoCursor != "" {
 		t.Fatalf("busca: %+v", r)
 	}
@@ -79,6 +80,51 @@ func TestMinhaReceitaBuscaEPorCnpj(t *testing.T) {
 	}
 	if _, ok, err := f.PorCnpj(ctx, "11222333000181"); err != nil || ok {
 		t.Fatalf("404 = não encontrada: %v %v", ok, err)
+	}
+}
+
+func TestMinhaReceitaEsperaABuscaDaFila(t *testing.T) {
+	var consultas atomic.Int32
+	f, _, esperas := fonteDeTeste(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("job") == "J1" && consultas.Add(1) > 2 {
+			_, _ = w.Write([]byte(paginaDaFonte))
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"job":"J1"}`))
+	})
+	filtro := FiltroDaBusca{UF: "SC", Cnae: "1091102", MunicipioIBGE: 4202404, Limite: 2}
+	r, err := f.Buscar(context.Background(), filtro)
+	if err != nil || len(r.Empresas) != 1 || len(*esperas) != 3 || consultas.Load() != 3 {
+		t.Fatalf("na fila: %+v %v esperas %v", r, err, *esperas)
+	}
+
+	// Nunca termina: 503 com Retry-After, nunca "nenhuma empresa", e nada fica no cache.
+	f, _, _ = fonteDeTeste(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte(`{"job":"J1"}`))
+	})
+	var fonte *FonteIndisponivel
+	for range 2 {
+		if _, err = f.Buscar(context.Background(), filtro); !errors.As(err, &fonte) || fonte.Segundos != 15 {
+			t.Fatalf("fila sem fim: %v", err)
+		}
+	}
+}
+
+func TestMinhaReceitaFalhaDepoisDaPrimeiraPagina(t *testing.T) {
+	pagina := `{"data":[{"cnpj":"11444777000161","situacao_cadastral":2,"data_inicio_atividade":"2015-03-10"},` +
+		strings.TrimSuffix(strings.Repeat(`{"cnpj":"0"},`, 19), ",") + `],"cursor":"abc"}`
+	f, _, _ := fonteDeTeste(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("cursor") != "" {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(pagina))
+	})
+	r, err := f.Buscar(context.Background(), FiltroDaBusca{UF: "SC", Cnae: "1091102", Limite: 10})
+	if err != nil || len(r.Empresas) != 1 || r.ProximoCursor != "abc" {
+		t.Fatalf("o que já veio: %+v %v", r, err)
 	}
 }
 
