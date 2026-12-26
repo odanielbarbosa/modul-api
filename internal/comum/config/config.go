@@ -159,8 +159,8 @@ type Lia struct {
 // Dev diz se é o ambiente de desenvolvimento.
 func (c Config) Dev() bool { return c.Ambiente == "dev" }
 
-// urlDoConsoleEmDev: as telas do console no modul-operacao rodando no ng serve (porta 4300).
-const urlDoConsoleEmDev = "http://localhost:4300/console"
+// urlDoConsoleEmDev: o modul-console rodando no ng serve (porta 4302).
+const urlDoConsoleEmDev = "http://localhost:4302"
 
 // Carregar lê e confere a configuração.
 func Carregar() (Config, error) {

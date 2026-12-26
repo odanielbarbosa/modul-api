@@ -231,7 +231,7 @@ func (m *Modulo) buscarEmpresas(w http.ResponseWriter, r *http.Request) error {
 	resposta := respostaDaBusca{Empresas: make([]empresaEncontrada, 0, len(resultado.Empresas)),
 		ProximoCursor: nulo(resultado.ProximoCursor)}
 	for _, x := range resultado.Empresas {
-		resposta.Empresas = append(resposta.Empresas, empresaEncontrada{Empresa: deEmpresa(x), LeadID: nulo(jaLeads[x.CNPJ])})
+		resposta.Empresas = append(resposta.Empresas, empresaEncontrada{Empresa: deEmpresa(x, hoje), LeadID: nulo(jaLeads[x.CNPJ])})
 	}
 	return web.JSON(w, http.StatusOK, resposta)
 }

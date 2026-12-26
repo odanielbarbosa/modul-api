@@ -1,5 +1,5 @@
 // Package comercial é o Comercial (antes "Rastreador de Clientes"; no Java: leads, código LEADS): a prospecção do
-// próprio ModuLIA. Desde dez/2026 é uma área do app do operador (operacao.modul.ia.br, rotas /operacao/comercial),
+// próprio ModuLIA. Desde dez/2026 é um app do operador (comercial.modul.ia.br, rotas /operacao/comercial),
 // não um módulo vendido às empresas: saiu do catálogo e os dados ficam na partição da empresa do dono, a do
 // MODUL_COMERCIAL_EMPRESA_ID (onde já estavam; nada migrou). Busca empresas ativas na base pública do CNPJ da Receita Federal (o Minha Receita) por ramo (CNAE), local
 // (estado e município) e tempo de mercado, guarda as escolhidas como leads e acompanha cada uma num funil (Novo →
@@ -11,6 +11,7 @@
 //	SK = LEAD#<id>                      o lead: a foto da empresa na base e o acompanhamento do funil
 //	SK = CNPJ#<cnpj>                    o lead daquele CNPJ (a chave única do Java: a mesma empresa entra uma vez)
 //	SK = INTERACAO#<lead>#<id>          uma interação da linha do tempo do lead
+//	SK = MENSAGENS                      as mensagens prontas da abordagem (só depois de alguém mudar as padrão)
 //	SK = USO#<dia>                      quantas buscas a empresa fez na base pública no dia (a cota; TTL de 90 dias)
 //
 // Os leads de uma empresa são poucos (centenas, o front lê até 1.000 no quadro): a lista, o funil e o "para contatar"
@@ -165,8 +166,8 @@ func Novo(d Deps, cfg Config) *Modulo {
 // Tabelas do módulo.
 func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.DefinicaoDeTabela{Tabela} }
 
-// Caminhos das rotas: as do operador (o Comercial é a prospecção do próprio ModuLIA, uma área do app do operador,
-// operacao.modul.ia.br) e as antigas, da época em que era um módulo de negócio das empresas.
+// Caminhos das rotas: as do operador (o Comercial é a prospecção do próprio ModuLIA, no app do operador,
+// comercial.modul.ia.br) e as antigas, da época em que era um módulo de negócio das empresas.
 const (
 	raizDoOperador = "/operacao/comercial"
 	raizAntiga     = "/comercial"
@@ -190,8 +191,13 @@ var caminhos = []struct {
 	{"GET", "/catalogo/municipios", func(m *Modulo) web.Handler { return m.municipios }},
 	{"GET", "/funil", func(m *Modulo) web.Handler { return m.funil }},
 
+	{"GET", "/ritmo", func(m *Modulo) web.Handler { return m.ritmo }},
+	{"GET", "/mensagens", func(m *Modulo) web.Handler { return m.lerMensagens }},
+	{"PUT", "/mensagens", func(m *Modulo) web.Handler { return m.gravarMensagens }},
+
 	{"GET", "/empresas", func(m *Modulo) web.Handler { return m.listar }},
 	{"POST", "/empresas", func(m *Modulo) web.Handler { return m.adicionar }},
+	{"POST", "/empresas/manual", func(m *Modulo) web.Handler { return m.adicionarManual }},
 	{"GET", "/empresas/para-contatar", func(m *Modulo) web.Handler { return m.paraContatar }},
 	{"GET", "/empresas/exportar", func(m *Modulo) web.Handler { return m.exportar }},
 	{"GET", "/empresas/{id}", func(m *Modulo) web.Handler { return m.buscar }},

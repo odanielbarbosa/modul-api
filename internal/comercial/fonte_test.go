@@ -46,8 +46,8 @@ func TestMinhaReceitaBuscaEPorCnpj(t *testing.T) {
 				t.Errorf("consulta: %s", r.URL.RawQuery)
 			}
 			_, _ = w.Write([]byte(paginaDaFonte))
-		case "/11444777000161":
-			_, _ = w.Write([]byte(`{"cnpj":"11444777000161","razao_social":"PADARIA","situacao_cadastral":2}`))
+		case "/45997418000153":
+			_, _ = w.Write([]byte(`{"cnpj":"45997418000153","razao_social":"PADARIA","situacao_cadastral":2,"capital_social":50000.5,"opcao_pelo_mei":true}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -70,7 +70,11 @@ func TestMinhaReceitaBuscaEPorCnpj(t *testing.T) {
 	if _, err := f.Buscar(ctx, filtro); err != nil || chamadas.Load() != 1 {
 		t.Fatalf("cache: %d chamadas, %v", chamadas.Load(), err)
 	}
-	if e, ok, err := f.PorCnpj(ctx, "11444777000161"); err != nil || !ok || e.RazaoSocial != "PADARIA" {
+	// A empresa que veio na busca não gasta outra chamada; a que não veio é consultada.
+	if e, ok, err := f.PorCnpj(ctx, "11444777000161"); err != nil || !ok || e.RazaoSocial != "PADARIA BOM PAO LTDA" || chamadas.Load() != 1 {
+		t.Fatalf("por CNPJ, da busca: %+v %v %v (%d chamadas)", e, ok, err, chamadas.Load())
+	}
+	if e, ok, err := f.PorCnpj(ctx, "45997418000153"); err != nil || !ok || e.RazaoSocial != "PADARIA" || e.CapitalSocial != 50000 || !e.MEI {
 		t.Fatalf("por CNPJ: %+v %v %v", e, ok, err)
 	}
 	if _, ok, err := f.PorCnpj(ctx, "11222333000181"); err != nil || ok {

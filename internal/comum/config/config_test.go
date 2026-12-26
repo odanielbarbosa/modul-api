@@ -20,12 +20,12 @@ func ambienteMinimo(t *testing.T, ambiente string) {
 func TestURLDoConsole(t *testing.T) {
 	t.Run("a do ambiente, sem a barra do fim", func(t *testing.T) {
 		ambienteMinimo(t, "prod")
-		t.Setenv("MODUL_CONSOLE_URL", "https://operacao.modul.ia.br/console/")
+		t.Setenv("MODUL_CONSOLE_URL", "https://console.modul.ia.br/")
 		c, err := Carregar()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.URLDoConsole != "https://operacao.modul.ia.br/console" {
+		if c.URLDoConsole != "https://console.modul.ia.br" {
 			t.Fatalf("URLDoConsole = %q", c.URLDoConsole)
 		}
 	})
@@ -35,7 +35,7 @@ func TestURLDoConsole(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if c.URLDoConsole != "http://localhost:4300/console" {
+		if c.URLDoConsole != "http://localhost:4302" {
 			t.Fatalf("URLDoConsole = %q", c.URLDoConsole)
 		}
 	})

@@ -837,6 +837,45 @@
         "description" : "Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_VISUALIZAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
       }
     },
+    "/operacao/comercial/empresas/manual" : {
+      "post" : {
+        "operationId" : "operadorAdicionarManual",
+        "parameters" : [ {
+          "description" : "Chave (UUID) da intenção do usuário: repetir a mesma operação com a mesma chave devolve a resposta original (header Idempotent-Replayed: true) em vez de executar de novo. 409 COMUM.REQUISICAO_EM_ANDAMENTO = ainda rodando; 409 COMUM.OPERACAO_JA_CONCLUIDA = já concluída, mas a resposta não é guardada (dado sensível, grande demais ou erro depois de gravar): confira e use uma chave nova; 422 COMUM.CHAVE_DE_IDEMPOTENCIA_REUSADA = chave usada em outra operação. Validade: 24 h.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComercialAdicionarLeadManualCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComercialLeadResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "operacao-comercial-controller" ],
+        "description" : "Empresa achada fora da busca, sem CNPJ; pede WhatsApp ou Instagram (repetido = 409 COMERCIAL.JA_E_LEAD). Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_EDITAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
+      }
+    },
     "/operacao/comercial/empresas/para-contatar" : {
       "get" : {
         "operationId" : "operadorParaContatar",
@@ -1095,6 +1134,71 @@
         "tags" : [ "operacao-comercial-controller" ],
         "description" : "Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_VISUALIZAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
       }
+    },
+    "/operacao/comercial/mensagens" : {
+      "get" : {
+        "operationId" : "operadorMensagens",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComercialMensagensResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "operacao-comercial-controller" ],
+        "description" : "As mensagens prontas da abordagem ({empresa}, {cidade} e {meuNome} são trocados no front). Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_VISUALIZAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
+      },
+      "put" : {
+        "operationId" : "operadorGravarMensagens",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ComercialGravarMensagensCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComercialMensagensResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "operacao-comercial-controller" ],
+        "description" : "Troca a lista inteira; vazia volta às padrão. Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_EDITAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
+      }
+    },
+    "/operacao/comercial/ritmo" : {
+      "get" : {
+        "operationId" : "operadorRitmo",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComercialRitmoResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "operacao-comercial-controller" ],
+        "description" : "Conversas registradas hoje e nos últimos 7 dias (sem as notas). Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_VISUALIZAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
+      }
     }
   },
   "components" : {
@@ -1132,6 +1236,26 @@
         },
         "required" : [ "etapa" ]
       },
+      "ComercialAderencia" : {
+        "type" : "object",
+        "properties" : {
+          "motivos" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "nivel" : {
+            "type" : "string",
+            "enum" : [ "QUENTE", "MORNA", "FRIA" ]
+          },
+          "pontos" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "0 a 100: quanto a empresa parece com o cliente do ModuLIA (ramo, porte, contato, tempo de mercado e capital)."
+          }
+        }
+      },
       "ComercialAdicionarLeadCommand" : {
         "type" : "object",
         "properties" : {
@@ -1142,6 +1266,40 @@
           }
         },
         "required" : [ "cnpj" ]
+      },
+      "ComercialAdicionarLeadManualCommand" : {
+        "type" : "object",
+        "properties" : {
+          "anotacoes" : {
+            "type" : "string",
+            "maxLength" : 2000
+          },
+          "instagram" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "municipio" : {
+            "type" : "string",
+            "maxLength" : 120
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "origem" : {
+            "type" : "string",
+            "enum" : [ "INSTAGRAM", "INDICACAO", "GOOGLE", "SITE", "OUTRO" ]
+          },
+          "uf" : {
+            "type" : "string",
+            "maxLength" : 2
+          },
+          "whatsapp" : {
+            "type" : "string",
+            "maxLength" : 40
+          }
+        },
+        "required" : [ "nome" ]
       },
       "ComercialBuscaResponse" : {
         "type" : "object",
@@ -1183,8 +1341,19 @@
       "ComercialEmpresaResponse" : {
         "type" : "object",
         "properties" : {
+          "aderencia" : {
+            "$ref" : "#/components/schemas/ComercialAderencia"
+          },
           "ativa" : {
             "type" : "boolean"
+          },
+          "capitalSocial" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "celular" : {
+            "type" : "string",
+            "description" : "O telefone da Receita pronto para o WhatsApp (55 + DDD + número), quando é celular."
           },
           "cnae" : {
             "type" : "string"
@@ -1193,7 +1362,8 @@
             "type" : "string"
           },
           "cnpj" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Vazio no lead cadastrado à mão."
           },
           "dataAbertura" : {
             "type" : "string",
@@ -1201,6 +1371,9 @@
           },
           "email" : {
             "type" : "string"
+          },
+          "mei" : {
+            "type" : "boolean"
           },
           "municipio" : {
             "type" : "string"
@@ -1225,6 +1398,23 @@
             "type" : "string"
           }
         }
+      },
+      "ComercialGravarMensagensCommand" : {
+        "type" : "object",
+        "properties" : {
+          "mensagens" : {
+            "type" : "array",
+            "maxItems" : 12,
+            "items" : {
+              "$ref" : "#/components/schemas/ComercialMensagem"
+            }
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "mensagens" ]
       },
       "ComercialInteracaoResponse" : {
         "type" : "object",
@@ -1283,6 +1473,10 @@
           "instagram" : {
             "type" : "string"
           },
+          "origem" : {
+            "type" : "string",
+            "description" : "RECEITA, INSTAGRAM, INDICACAO, GOOGLE, SITE ou OUTRO."
+          },
           "proximoContato" : {
             "type" : "string",
             "format" : "date"
@@ -1293,6 +1487,38 @@
           },
           "whatsapp" : {
             "type" : "string"
+          }
+        }
+      },
+      "ComercialMensagem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string",
+            "maxLength" : 60
+          },
+          "texto" : {
+            "type" : "string",
+            "maxLength" : 1000
+          }
+        },
+        "required" : [ "nome", "texto" ]
+      },
+      "ComercialMensagensResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mensagens" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComercialMensagem"
+            }
+          },
+          "versao" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -1349,6 +1575,19 @@
           }
         },
         "required" : [ "texto", "tipo" ]
+      },
+      "ComercialRitmoResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hoje" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seteDias" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "PaginaComercialInteracaoResponse" : {
         "type" : "object",

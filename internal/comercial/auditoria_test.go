@@ -117,7 +117,7 @@ func TestTrilhaDeAuditoria(t *testing.T) {
 		criou.Acao != auditoriaapi.Criou || criou.UsuarioID != a.usuarioA || criou.Empresa != a.empresaA.String() {
 		t.Fatalf("criou: %+v", criou)
 	}
-	if fmt.Sprint(criou.campos()) != "[ativa cnaeCodigo cnpj dataAbertura etapa municipio municipioIbge nomeFantasia "+
+	if fmt.Sprint(criou.campos()) != "[ativa cnaeCodigo cnpj dataAbertura etapa municipio municipioIbge nomeFantasia origem "+
 		"razaoSocial uf]" {
 		t.Fatalf("campos da criação: %v", criou.campos())
 	}

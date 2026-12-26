@@ -17,10 +17,10 @@
 # mesmo container que estava no ar) e para. Deu certo: o container guardado é apagado (só o container; volumes e
 # certificados ficam).
 #
-# A exceção é o console.: ele não precisa responder igual a antes, e sim como o Caddyfile deste repositório manda
-# (308 com certificado válido para https://<OPERACAO_DOMAIN>/console/). Na primeira vez depois da mudança ele sai de
-# 200 (front modul-console) para o 308; dali em diante é 308 antes e depois. O recursos. (Beszel) saiu do Caddyfile e
-# da sondagem.
+# A exceção são os subdomínios do operador novos ou que mudaram (comercial., console. e o console. do domínio antigo):
+# eles não precisam responder igual a antes, e sim como o Caddyfile deste repositório manda (os dois primeiros com 200 e
+# certificado válido; o antigo com o 308 para https://<CONSOLE_DOMAIN>/). Por isso, antes de rodar: o DNS dos dois
+# apontando para a VPS e os containers modul-comercial e modul-console no ar. Sem um deles, o script nem começa a troca.
 #
 # Já trocado? Rodar de novo recria o Caddy deste repositório com o Caddyfile atual (é assim que se aplica uma mudança
 # no Caddyfile daqui), com a mesma conferência dos sites antes e depois. O diff da configuração ("caddy adapt") e os
@@ -52,17 +52,26 @@ dominio() {
 DOMINIO=$(dominio DOMAIN "")
 [ -n "$DOMINIO" ] || erro "DOMAIN vazio em $MODUL_API_ENV"
 OPERACAO=$(dominio OPERACAO_DOMAIN operacao.modul.ia.br)
-CONSOLE=$(dominio CONSOLE_DOMAIN console.modulai.com.br)
+COMERCIAL=$(dominio COMERCIAL_DOMAIN comercial.modul.ia.br)
+CONSOLE=$(dominio CONSOLE_DOMAIN console.modul.ia.br)
+CONSOLE_ANTIGO="console.$(dominio DOMINIO_ANTIGO modulai.com.br)"
+[ "$CONSOLE" != "$CONSOLE_ANTIGO" ] \
+	|| erro "CONSOLE_DOMAIN no $MODUL_API_ENV ainda é o domínio antigo ($CONSOLE): troque por console.modul.ia.br"
 URLS=(
 	"http://$DOMINIO/"
 	"https://$DOMINIO/"
 	"https://$DOMINIO/api/auth/opcoes"
 	"https://$OPERACAO/"
+	"https://$COMERCIAL/"
 	"https://$CONSOLE/"
+	"https://$CONSOLE_ANTIGO/"
 )
-# O console. só redireciona (308) para as telas do console no modul-operacao: é assim que ele tem de responder depois
-# da troca, qualquer que fosse a resposta antes (ver esperado_depois).
-CONSOLE_ESPERADO="https://$CONSOLE/ 308 ok -> https://$OPERACAO/console/"
+# Como os subdomínios do operador têm de responder depois da troca, qualquer que fosse a resposta antes.
+ESPERADOS_FIXOS=(
+	"https://$COMERCIAL/ 200 ok"
+	"https://$CONSOLE/ 200 ok"
+	"https://$CONSOLE_ANTIGO/ 308 ok -> https://$CONSOLE/"
+)
 
 # Uma linha por URL: "<url> <código HTTP> <certificado ok|falhou>[ -> <destino do redirecionamento>]". Sem seguir
 # redirecionamento.
@@ -81,15 +90,20 @@ sondar() {
 		done' sh "${URLS[@]}"
 }
 
-# Como os sites têm de responder depois da troca: igual a antes ($1), menos o console., que tem de responder como o
-# Caddyfile deste repositório manda ($CONSOLE_ESPERADO).
+# Como os sites têm de responder depois da troca: igual a antes ($1), menos os de ESPERADOS_FIXOS.
 esperado_depois() {
-	printf '%s\n' "$1" | awk -v u="https://$CONSOLE/" -v e="$CONSOLE_ESPERADO" '$1 == u { print e; next } { print }'
+	local linha fixo
+	while IFS= read -r linha; do
+		for fixo in "${ESPERADOS_FIXOS[@]}"; do
+			[ "${linha%% *}" != "${fixo%% *}" ] || linha="$fixo"
+		done
+		printf '%s\n' "$linha"
+	done <<< "$1"
 }
 
-# Espera os sites responderem como em $2 (tenta por 40 s); $1 é como respondiam antes. Mostra os três se não bater.
+# Espera os sites responderem como em $2 (tenta por 90 s: certificado novo demora); $1 é como respondiam antes. Mostra os três se não bater.
 esperar_igual() {
-	local antes="$1" esperado="$2" agora="" fim=$((SECONDS + 40))
+	local antes="$1" esperado="$2" agora="" fim=$((SECONDS + 90))
 	while [ "$SECONDS" -lt "$fim" ]; do
 		sleep 2
 		agora=$(sondar)
@@ -165,6 +179,12 @@ esperar_saudavel modul-api 10 || erro "a API Go não está saudável (bash $DIR_
 na_rede modul-api "$REDE_DA_BORDA" || na_rede modul-api "$REDE" \
 	|| erro "a API Go não está na rede $REDE_DA_BORDA nem na $REDE"
 
+# Os sites do operador precisam do container e do DNS antes: sem eles o Caddy subiria com 502 ou sem certificado.
+for par in "modul-comercial:$COMERCIAL" "modul-console:$CONSOLE"; do
+	na_rede "${par%%:*}" "$REDE" || erro "o container ${par%%:*} não está na rede $REDE: publique o front dele antes. Nada foi feito"
+	getent ahostsv4 "${par#*:}" > /dev/null || erro "${par#*:} não tem DNS: crie o registro A para esta VPS antes. Nada foi feito"
+done
+
 compose_caddy config -q
 compose_caddy config --format json | docker run --rm -i "$IMAGEM_FERRAMENTAS" jq -r .configs.caddyfile.content > "$TMP/Caddyfile"
 IMAGEM_CADDY=$(compose_caddy config --format json | docker run --rm -i "$IMAGEM_FERRAMENTAS" jq -r .services.caddy.image)
@@ -199,8 +219,8 @@ grep -q "^https://$DOMINIO/api/auth/opcoes 200 ok$" <<< "$ANTES" \
 	|| erro "https://$DOMINIO/api/auth/opcoes não responde 200 com certificado válido nem com o Caddy de agora: nada foi feito"
 ESPERADO=$(esperado_depois "$ANTES")
 if [ "$ESPERADO" != "$ANTES" ]; then
-	log "depois da troca o console. tem de responder assim (o resto, igual a antes):"
-	printf '    %s\n' "$CONSOLE_ESPERADO"
+	log "depois da troca estes têm de responder assim (o resto, igual a antes):"
+	printf '    %s\n' "${ESPERADOS_FIXOS[@]}"
 fi
 
 # --- troca ---

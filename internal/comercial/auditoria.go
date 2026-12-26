@@ -53,6 +53,7 @@ func (l Lead) naTrilha() map[string]any {
 		"dataAbertura": opcional(l.DataAbertura), "ativa": l.Ativa, "etapa": l.Etapa,
 		"anotacoes": opcional(l.Anotacoes), "proximoContato": opcional(l.ProximoContato),
 		"instagram": opcional(l.Instagram), "whatsapp": opcional(l.Whatsapp),
+		"origem": opcional(l.Origem),
 	}
 }
 
