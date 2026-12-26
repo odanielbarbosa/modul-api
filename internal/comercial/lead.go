@@ -61,6 +61,9 @@ type Empresa struct {
 	Porte         string `dynamodbav:"porte,omitempty"`
 	DataAbertura  string `dynamodbav:"dataAbertura,omitempty"`
 	Ativa         bool   `dynamodbav:"ativa"`
+	// CapitalSocial em reais; MEI = optante hoje. Zero e falso também quando a base não informa.
+	CapitalSocial int64 `dynamodbav:"capitalSocial,omitempty"`
+	MEI           bool  `dynamodbav:"mei,omitempty"`
 }
 
 var (
@@ -102,8 +105,10 @@ type Lead struct {
 	ProximoContato string `dynamodbav:"proximoContato,omitempty"`
 	Instagram      string `dynamodbav:"instagram,omitempty"`
 	Whatsapp       string `dynamodbav:"whatsapp,omitempty"`
-	CriadoEm       int64  `dynamodbav:"criadoEm"`
-	Versao         int64  `dynamodbav:"versao"`
+	// Origem: RECEITA (a busca) ou onde o dono achou a empresa cadastrada à mão, sem CNPJ (origensManuais).
+	Origem   string `dynamodbav:"origem,omitempty"`
+	CriadoEm int64  `dynamodbav:"criadoEm"`
+	Versao   int64  `dynamodbav:"versao"`
 }
 
 func skLead(id string) string   { return "LEAD#" + id }
@@ -189,7 +194,7 @@ func whatsappDe(texto *string) (string, error) {
 // Respostas
 
 type respostaDaEmpresa struct {
-	CNPJ          string  `json:"cnpj"`
+	CNPJ          string  `json:"cnpj"` // "" no lead cadastrado à mão
 	RazaoSocial   string  `json:"razaoSocial"`
 	NomeFantasia  *string `json:"nomeFantasia"`
 	Cnae          *string `json:"cnae"`
@@ -202,6 +207,12 @@ type respostaDaEmpresa struct {
 	Porte         *string `json:"porte"`
 	DataAbertura  Data    `json:"dataAbertura"`
 	Ativa         bool    `json:"ativa"`
+	CapitalSocial *int64  `json:"capitalSocial"`
+	MEI           bool    `json:"mei"`
+	// Celular: o telefone da Receita pronto para o WhatsApp (55 + DDD + número), se for celular.
+	Celular *string `json:"celular"`
+	// Aderencia nula: cadastrada à mão, sem os dados da Receita.
+	Aderencia *aderencia `json:"aderencia"`
 }
 
 func nulo(s string) *string {
@@ -211,11 +222,19 @@ func nulo(s string) *string {
 	return &s
 }
 
-func deEmpresa(e Empresa) respostaDaEmpresa {
+func deEmpresa(e Empresa, hoje Data) respostaDaEmpresa {
 	r := respostaDaEmpresa{CNPJ: e.CNPJ, RazaoSocial: e.RazaoSocial, NomeFantasia: nulo(e.NomeFantasia),
 		Cnae: nulo(e.CnaeCodigo), CnaeDescricao: nulo(e.CnaeDescricao), Municipio: nulo(e.Municipio), UF: nulo(e.UF),
 		Telefone: nulo(e.Telefone), Email: nulo(e.Email), Porte: nulo(e.Porte),
-		DataAbertura: dataGravada(e.DataAbertura), Ativa: e.Ativa}
+		DataAbertura: dataGravada(e.DataAbertura), Ativa: e.Ativa, MEI: e.MEI, Celular: nulo(celularDe(e.Telefone))}
+	if e.CapitalSocial != 0 {
+		v := e.CapitalSocial
+		r.CapitalSocial = &v
+	}
+	if e.CNPJ != "" {
+		a := calcularAderencia(e, hoje)
+		r.Aderencia = &a
+	}
 	if e.MunicipioIBGE != 0 {
 		v := e.MunicipioIBGE
 		r.MunicipioIBGE = &v
@@ -231,12 +250,17 @@ type respostaDoLead struct {
 	ProximoContato Data              `json:"proximoContato"`
 	Instagram      *string           `json:"instagram"`
 	Whatsapp       *string           `json:"whatsapp"`
+	Origem         string            `json:"origem"`
 	CriadoEm       Instante          `json:"criadoEm"`
 	Versao         int64             `json:"versao"`
 }
 
-func deLead(l Lead) respostaDoLead {
-	return respostaDoLead{ID: l.ID, Empresa: deEmpresa(l.Empresa), Etapa: l.Etapa, Anotacoes: nulo(l.Anotacoes),
+func (m *Modulo) deLead(l Lead) respostaDoLead {
+	origem := l.Origem
+	if origem == "" {
+		origem = origemReceita
+	}
+	return respostaDoLead{ID: l.ID, Empresa: deEmpresa(l.Empresa, m.hoje()), Origem: origem, Etapa: l.Etapa, Anotacoes: nulo(l.Anotacoes),
 		ProximoContato: l.proximo(), Instagram: nulo(l.Instagram), Whatsapp: nulo(l.Whatsapp),
 		CriadoEm: Instante(l.CriadoEm), Versao: l.Versao}
 }
@@ -329,7 +353,7 @@ type corpoDoLeadNovo struct {
 
 // leadsPorMinutoPorEmpresa: CNPJs consultados por minuto por empresa ao adicionar lead, abaixo do teto da base
 // pública (30 por minuto, somando todas): uma empresa sozinha não deixa as outras sem consulta.
-const leadsPorMinutoPorEmpresa = 10
+const leadsPorMinutoPorEmpresa = 25
 
 // adicionar guarda a empresa da base pública (pelo CNPJ) como lead NOVO: os dados vêm da base, nunca do cliente.
 // Já é lead → 409 COMERCIAL.JA_E_LEAD; a base não conhece → 404 COMERCIAL.EMPRESA_NAO_ENCONTRADA.
@@ -365,7 +389,10 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 		return naoEncontrado("EMPRESA_NAO_ENCONTRADA", "A base pública não tem a empresa de CNPJ "+cnpjFormatado(cnpj)+".")
 	}
 	daBase.CNPJ = cnpj
-	l := Lead{ID: uuid.NewString(), Empresa: daBase.normalizada(), Etapa: EtapaNovo, CriadoEm: m.agora().UnixMilli()}
+	l := Lead{ID: uuid.NewString(), Empresa: daBase.normalizada(), Etapa: EtapaNovo, Origem: origemReceita,
+		CriadoEm: m.agora().UnixMilli()}
+	// O celular da Receita já entra como WhatsApp: é por ele que a abordagem começa (dá para trocar no acompanhamento).
+	l.Whatsapp = celularDe(l.Telefone)
 	lead, marcaItem, err := m.itensDoLeadNovo(e, l)
 	if err != nil {
 		return err
@@ -384,7 +411,7 @@ func (m *Modulo) adicionar(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	w.Header().Set("Location", raizDa(r)+"/empresas/"+l.ID)
-	return web.JSON(w, http.StatusCreated, deLead(l))
+	return web.JSON(w, http.StatusCreated, m.deLead(l))
 }
 
 func erroJaELead() error {
@@ -400,7 +427,7 @@ func (m *Modulo) buscar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deLead(l))
+	return web.JSON(w, http.StatusOK, m.deLead(l))
 }
 
 type corpoDoAcompanhamento struct {
@@ -455,7 +482,7 @@ func (m *Modulo) acompanhar(w http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
-	return web.JSON(w, http.StatusOK, deLead(l))
+	return web.JSON(w, http.StatusOK, m.deLead(l))
 }
 
 // excluir tira o lead do funil e apaga o histórico dele (o ON DELETE CASCADE do Java). O lead vai por último: até
@@ -484,7 +511,9 @@ func (m *Modulo) excluir(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	t := m.novaTransacao()
-	t.excluir(m.chave(e, skCnpj(l.CNPJ)), "", nil)
+	if l.CNPJ != "" {
+		t.excluir(m.chave(e, skCnpj(l.CNPJ)), "", nil)
+	}
 	t.excluir(m.chave(e, skLead(id)), existe, nil)
 	// Só o lead vai para a trilha: as interações saem em lote (o ON DELETE CASCADE do Java, fora da captura).
 	if err := m.auditar(ctx, t, e, entidadeLead, id, auditoriaapi.Excluiu,
@@ -582,7 +611,7 @@ func (m *Modulo) listar(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return web.JSON(w, http.StatusOK, paginar(leads, p, deLead))
+	return web.JSON(w, http.StatusOK, paginar(leads, p, m.deLead))
 }
 
 // ordenar é o ORDER BY do Java: razão social sem diferenciar maiúsculas; etapa como texto (é VARCHAR no Postgres);

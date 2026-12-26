@@ -18,7 +18,7 @@ import (
 )
 
 // Tipos de interação (a NOTA é um registro interno, sem contato).
-var tiposDeInteracao = []string{"LIGACAO", "WHATSAPP", "EMAIL", "REUNIAO", "VISITA", "NOTA"}
+var tiposDeInteracao = []string{"LIGACAO", "WHATSAPP", "INSTAGRAM", "EMAIL", "REUNIAO", "VISITA", "NOTA"}
 
 const (
 	tamanhoMaximoTexto = 2000
@@ -84,6 +84,25 @@ func (m *Modulo) interacoesDoLead(ctx context.Context, e tenant.EmpresaID, lead 
 		lista = append(lista, i)
 	}
 	return lista, nil
+}
+
+// datasDasConversas é o dia (no fuso do negócio) de cada interação da empresa que foi contato de verdade (sem a NOTA).
+func (m *Modulo) datasDasConversas(ctx context.Context, e tenant.EmpresaID) ([]Data, error) {
+	itens, err := m.doTipo(ctx, e, "INTERACAO#")
+	if err != nil {
+		return nil, err
+	}
+	var datas []Data
+	for _, item := range itens {
+		var i Interacao
+		if err := attributevalue.UnmarshalMap(item, &i); err != nil {
+			return nil, err
+		}
+		if i.Tipo != "NOTA" {
+			datas = append(datas, hojeEm(time.UnixMilli(i.DataHora)))
+		}
+	}
+	return datas, nil
 }
 
 // ultimaPorLead é a data/hora da interação mais recente de cada lead da empresa (para a exportação).

@@ -163,7 +163,7 @@ type Config struct {
 	Versao string
 	// TokenDeBackup (BACKUP_NOTIFICAR_TOKEN): autentica o POST /operacao/backups; vazio = endpoint desligado (404).
 	TokenDeBackup string
-	// URLDoConsole: o link dos e-mails de alerta, as telas do console no modul-operacao (MODUL_CONSOLE_URL;
+	// URLDoConsole: o link dos e-mails de alerta, o modul-console (MODUL_CONSOLE_URL;
 	// em prod, https://<OPERACAO_DOMAIN>/console).
 	URLDoConsole string
 	// EmailConfigurado: há servidor SMTP (sem ele, os e-mails só vão para o log).

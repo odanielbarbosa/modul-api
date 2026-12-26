@@ -39,9 +39,9 @@ monta a imagem com o `Dockerfile.binarios` e roda o `02-subir.sh`; se não ficar
 sozinha). `--so-testar` faz tudo menos trocar a versão. A imagem existe só na VPS, não no GHCR. Com o Actions, o
 `02-subir.sh <sha>` segue valendo.
 
-O Caddy (serviço `caddy` do compose de produção) serve o app (`DOMAIN`) e a gestão (`operacao.`, front
-`modul-operacao` com as telas do console em `/console`), cada um com a `/api`. O `console.` só redireciona (308) para
-`https://operacao.<domínio>/console{uri}`; o `recursos.` (Beszel) saiu. Ver "Um subdomínio só para o operador" no
+O Caddy (serviço `caddy` do compose de produção) serve quatro sites, cada um com a `/api` no próprio domínio: o app
+(`DOMAIN`, `modul-frontend`), a gestão (`operacao.`, `modul-operacao`), a captação de clientes (`comercial.`,
+`modul-comercial`) e o console técnico (`console.`, `modul-console`). Ver "Três sites do operador" no
 [`docs/VIRADA.md`](docs/VIRADA.md).
 
 | Pasta | O que tem |

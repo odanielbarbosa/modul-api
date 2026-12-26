@@ -47,7 +47,7 @@ type MinhaReceita struct {
 const (
 	segundosSemRetryAfter    = 30
 	situacaoAtiva            = 2
-	tamanhoDoCache           = 500
+	tamanhoDoCache           = 2000
 	tempoDoCache             = 6 * time.Hour
 	tempoPorChamada          = 12 * time.Second
 	retryAfterMaximoNo429    = 15
@@ -143,6 +143,12 @@ func (f *MinhaReceita) paginaDaFonte(ctx context.Context, filtro FiltroDaBusca, 
 	r, err := lerBusca(corpo, limite)
 	if err != nil {
 		return ResultadoDaBusca{}, err
+	}
+	// Salvar no funil o que acabou de aparecer na busca não gasta outra chamada: a página já traz a empresa inteira.
+	for _, e := range r.Empresas {
+		if e.Ativa {
+			f.guardar(prefixoDaChaveDoCnpj+e.CNPJ, empresaNoCache{e, true})
+		}
 	}
 	f.guardar(chave, r)
 	return r, nil
@@ -346,6 +352,13 @@ func empresaDoJSON(e map[string]any) (Empresa, bool) {
 			situacao = int(i)
 		}
 	}
+	capital := int64(0)
+	if v, ok := e["capital_social"].(json.Number); ok {
+		if f, err := v.Float64(); err == nil && f > 0 && f < math.MaxInt32*1000 {
+			capital = int64(f)
+		}
+	}
+	mei, _ := e["opcao_pelo_mei"].(bool)
 	abertura := ""
 	if d, ok := lerData(textoDoJSON(e["data_inicio_atividade"])); ok {
 		abertura = d.String()
@@ -355,7 +368,7 @@ func empresaDoJSON(e map[string]any) (Empresa, bool) {
 		CnaeCodigo: cnae, CnaeDescricao: textoDoJSON(e["cnae_fiscal_descricao"]), Municipio: textoDoJSON(e["municipio"]),
 		MunicipioIBGE: ibge, UF: textoDoJSON(e["uf"]), Telefone: telefone(textoDoJSON(e["ddd_telefone_1"])),
 		Email: strings.ToLower(textoDoJSON(e["email"])), Porte: textoDoJSON(e["porte"]), DataAbertura: abertura,
-		Ativa: situacao == situacaoAtiva,
+		Ativa: situacao == situacaoAtiva, CapitalSocial: capital, MEI: mei,
 	}.normalizada(), true
 }
 

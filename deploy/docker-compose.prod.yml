@@ -103,9 +103,8 @@ services:
       MODUL_S3_ENDPOINT: http://s3:3900
       MODUL_S3_CHAVE: ${MODUL_S3_CHAVE}
       MODUL_S3_SEGREDO: ${MODUL_S3_SEGREDO}
-      # Os dois fronts (app e operacao., que tem também as telas do console em /console), cada um com a /api no
-      # próprio domínio. O console. só redireciona para operacao./console: não chama a API.
-      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}
+      # Os quatro fronts (app, operacao., comercial. e console.), cada um com a /api no próprio domínio.
+      MODUL_CORS_ALLOWED_ORIGINS: https://${DOMAIN:?defina DOMAIN no .env},https://${OPERACAO_DOMAIN:-operacao.modul.ia.br},https://${COMERCIAL_DOMAIN:-comercial.modul.ia.br},https://${CONSOLE_DOMAIN:-console.modul.ia.br}
       MODUL_APP_URL: https://${DOMAIN}
       MODUL_SETUP_TOKEN: ${MODUL_SETUP_TOKEN:-}
       MODUL_GOOGLE_CLIENT_ID: ${MODUL_GOOGLE_CLIENT_ID:-}
@@ -134,10 +133,10 @@ services:
       MODUL_LIA_PRECO_ENTRADA_USD: ${MODUL_LIA_PRECO_ENTRADA_USD:-${MODUL_COGNITIVO_PRECO_ENTRADA_USD:-0.30}}
       MODUL_LIA_PRECO_SAIDA_USD: ${MODUL_LIA_PRECO_SAIDA_USD:-${MODUL_COGNITIVO_PRECO_SAIDA_USD:-2.50}}
       # Console de Operação: o token do POST /operacao/backups (vazio = endpoint desligado, 404), o link dos e-mails
-      # de alerta (padrão: as telas do console no modul-operacao, https://<OPERACAO_DOMAIN>/console) e as linhas de
+      # de alerta (padrão: https://<CONSOLE_DOMAIN>, o modul-console) e as linhas de
       # log na aba Logs (padrão ligado).
       BACKUP_NOTIFICAR_TOKEN: ${BACKUP_NOTIFICAR_TOKEN:-}
-      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}/console}
+      MODUL_CONSOLE_URL: ${MODUL_CONSOLE_URL:-https://${CONSOLE_DOMAIN:-console.modul.ia.br}}
       MODUL_LOGS_NO_CONSOLE: ${MODUL_LOGS_NO_CONSOLE:-true}
       # Assinatura pelo Asaas: sem a chave, a cobrança fica desligada (a tela mostra os planos e não deixa assinar).
       # MODUL_ASAAS_URL: o sandbox por padrão; em produção, a URL da API de produção do Asaas (com /v3).
@@ -158,8 +157,8 @@ services:
         aliases: [modul-api]
 
   # Proxy/HTTPS do ModuLIA: o ÚNICO nas portas 80/443 da VPS (veio do compose do Java; docs/VIRADA.md, "Caddy no
-  # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN} e ${CONSOLE_DOMAIN} (este
-  # só redireciona para ${OPERACAO_DOMAIN}/console); /api/* vai para a API sem o prefixo, o resto para o front de cada
+  # modul-api"). Certificado automático (Let's Encrypt) para ${DOMAIN}, ${OPERACAO_DOMAIN}, ${COMERCIAL_DOMAIN} e
+  # ${CONSOLE_DOMAIN}; /api/* vai para a API sem o prefixo, o resto para o front de cada
   # domínio. Os certificados e o estado ficam nos MESMOS volumes do Caddy do Java (modul_caddy-data e
   # modul_caddy-config): nada é reemitido.
   # Mesmo nome de container (modul-caddy): os scripts e o "docker logs modul-caddy" continuam valendo, e um "up caddy"
@@ -242,10 +241,9 @@ configs:
       s3_region = "sa-east-1"
       api_bind_addr = "[::]:3900"
 
-  # O Caddyfile do Caddy acima (/api do app e da operacao. para modul-api:8081; console. só redireciona para
-  # operacao./console). O 06-caddy-para-o-modul-api.sh mostra o diff do "caddy adapt" deste com o do Caddy no ar antes
-  # de recriar. O compose troca ${DOMAIN} (e OPERACAO_DOMAIN, CONSOLE_DOMAIN, com os padrões
-  # operacao./console.modulai.com.br) pelo valor do /opt/modul-api/.env.
+  # O Caddyfile do Caddy acima (/api de cada front para modul-api:8081). O 06-caddy-para-o-modul-api.sh mostra o diff do "caddy adapt" deste com o do Caddy no ar antes
+  # de recriar. O compose troca ${DOMAIN} (e OPERACAO_DOMAIN, COMERCIAL_DOMAIN, CONSOLE_DOMAIN, com os padrões
+  # operacao./comercial./console.modul.ia.br) pelo valor do /opt/modul-api/.env.
   # Corpo da /api limitado a 12 MB (acima disso, 413 já no Caddy): cabe o PDF de 10 MiB da Gestão de Contratos e corta
   # corpo JSON gigante antes de ocupar a memória da API.
   # Os cabeçalhos de segurança das páginas (CSP, X-Frame-Options, nosniff, Referrer-Policy) são do nginx de cada front;
@@ -290,16 +288,46 @@ configs:
       	}
       }
 
-      # Antigo domínio do console técnico: as telas agora são do modul-operacao, em /console. Aqui só o redirecionamento
-      # permanente (308, mantém método e corpo), com o caminho e a query:
-      # console.<dominio>/x?y → operacao.<dominio>/console/x?y.
-      # Nada de /api nem de front neste domínio.
-      ${CONSOLE_DOMAIN:-console.modulai.com.br} {
+      # Comercial do ModuLIA (modul-comercial): a captação de clientes. Precisa do DNS "comercial" (A para a VPS).
+      ${COMERCIAL_DOMAIN:-comercial.modul.ia.br} {
+      	encode zstd gzip
       	header {
       		Strict-Transport-Security "max-age=31536000; includeSubDomains"
       		-Server
       	}
-      	redir https://${OPERACAO_DOMAIN:-operacao.modul.ia.br}/console{uri} 308
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-comercial:80
+      	}
+      }
+
+      # Console técnico (modul-console): erros, deploys, banco, e-mails e logs. Precisa do DNS "console" (A para a VPS).
+      ${CONSOLE_DOMAIN:-console.modul.ia.br} {
+      	encode zstd gzip
+      	header {
+      		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+      		-Server
+      	}
+      	handle_path /api/* {
+      		request_body {
+      			max_size 12MB
+      		}
+      		reverse_proxy modul-api:8081
+      	}
+      	handle {
+      		reverse_proxy modul-console:80
+      	}
+      }
+
+      # O domínio do console antes de 15/12/2026: segue para o de agora, com o caminho e a query.
+      console.${DOMINIO_ANTIGO:-modulai.com.br} {
+      	header -Server
+      	redir https://${CONSOLE_DOMAIN:-console.modul.ia.br}{uri} 308
       }
 
       # www.<dominio> → <dominio> (308, com o caminho e a query). Precisa do registro DNS "www" (A para a VPS): sem ele o

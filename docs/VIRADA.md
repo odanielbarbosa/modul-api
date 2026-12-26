@@ -198,6 +198,19 @@ Java** e para: nesse caso não há nada a voltar. Termina com `ok` e a lista dos
 - `docker logs modul-caddy` continua igual. O Caddy só sobe pelo nome (perfil `caddy` no compose): um `up -d` da
   pilha Go sem nome de serviço não mexe nele.
 
+### Três sites do operador: `operacao.`, `comercial.` e `console.`
+
+Decisão de 25/12/2026, no lugar da de 08/12 logo abaixo: cada um é um front próprio (`modul-operacao`,
+`modul-comercial`, `modul-console`), todos com esta API. O login é separado por subdomínio (o cookie é host-only). Ordem
+para aplicar, porque cada passo depende do anterior:
+
+1. DNS: `comercial.modul.ia.br` e `console.modul.ia.br` (registros A para a VPS).
+2. [VPS] no `/opt/modul-api/.env`: `CONSOLE_DOMAIN=console.modul.ia.br` (era o domínio antigo).
+3. [PC] publicar a API (`scripts/publicar-direto.sh`), que leva a pasta `deploy/` nova, e os dois fronts novos.
+4. [VPS] `bash /opt/modul-api/deploy/virada/06-caddy-para-o-modul-api.sh`: recusa começar sem o DNS ou sem os
+   containers; depois confere os três sites e o redirecionamento do `console.modulai.com.br`.
+5. [PC] publicar o `modul-operacao` sem as telas que mudaram de site (ele redireciona os links antigos).
+
 ### Um subdomínio só para o operador (`console.` → `operacao./console`, sem `recursos.`)
 
 Decisão de 08/12/2026: o operador usa só `operacao.modul.ia.br`. As telas do console técnico passam para o
