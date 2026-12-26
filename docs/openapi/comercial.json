@@ -1181,6 +1181,56 @@
         "description" : "Troca a lista inteira; vazia volta às padrão. Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_EDITAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO. Os dados são os da empresa do MODUL_COMERCIAL_EMPRESA_ID (sem ela, 404 COMERCIAL.EMPRESA_NAO_CONFIGURADA)."
       }
     },
+    "/operacao/comercial/instagram" : {
+      "get" : {
+        "operationId" : "operadorBuscarNoInstagram",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "termo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "uf",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "municipio",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "in" : "query",
+          "name" : "pagina",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ComercialPerfisResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "operacao-comercial-controller" ],
+        "description" : "Perfis do Instagram por ramo e cidade ou pelo nome da empresa (termo e uf obrigatórios; municipio é o código do IBGE; pagina começa em 0). São sugestões do buscador: nada é guardado. Cada página gasta uma busca do dia (422 COMERCIAL.COTA_ESGOTADA). Sem a chave do buscador, 404 COMERCIAL.INSTAGRAM_NAO_CONFIGURADO; buscador fora do ar, 503 COMERCIAL.INSTAGRAM_INDISPONIVEL; chave ou crédito recusados, 422 COMERCIAL.INSTAGRAM_RECUSADO. Só o operador da plataforma (conta sem empresa), com GESTAO_DO_NEGOCIO_VISUALIZAR; membro de empresa recebe 403 COMUM.ACESSO_NEGADO."
+      }
+    },
     "/operacao/comercial/ritmo" : {
       "get" : {
         "operationId" : "operadorRitmo",
@@ -1575,6 +1625,52 @@
           }
         },
         "required" : [ "texto", "tipo" ]
+      },
+      "ComercialPerfilResponse" : {
+        "type" : "object",
+        "properties" : {
+          "bio" : {
+            "type" : "string"
+          },
+          "leadId" : {
+            "type" : "string"
+          },
+          "nome" : {
+            "type" : "string"
+          },
+          "seguidores" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "telefone" : {
+            "type" : "string"
+          },
+          "usuario" : {
+            "type" : "string"
+          },
+          "whatsapp" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ComercialPerfisResponse" : {
+        "type" : "object",
+        "properties" : {
+          "buscasRestantes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "perfis" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ComercialPerfilResponse"
+            }
+          },
+          "proximaPagina" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "ComercialRitmoResponse" : {
         "type" : "object",

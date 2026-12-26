@@ -12,7 +12,7 @@
 //	SK = CNPJ#<cnpj>                    o lead daquele CNPJ (a chave única do Java: a mesma empresa entra uma vez)
 //	SK = INTERACAO#<lead>#<id>          uma interação da linha do tempo do lead
 //	SK = MENSAGENS                      as mensagens prontas da abordagem (só depois de alguém mudar as padrão)
-//	SK = USO#<dia>                      quantas buscas a empresa fez na base pública no dia (a cota; TTL de 90 dias)
+//	SK = USO#<dia>                      quantas buscas a empresa fez no dia, na base pública e no Instagram (as cotas; TTL de 90 dias)
 //
 // Os leads de uma empresa são poucos (centenas, o front lê até 1.000 no quadro): a lista, o funil e o "para contatar"
 // leem a partição e filtram aqui, como os Contratos.
@@ -94,6 +94,8 @@ type Deps struct {
 	Usuarios Usuarios
 	// Base é a base pública de empresas; nil = a da Config (Minha Receita ou a de exemplo).
 	Base BaseDeEmpresas
+	// Perfis é a busca de perfis do Instagram; nil = a da Config (Brave com a chave, a de exemplo, ou desligada).
+	Perfis BuscaDePerfis
 	// Auditoria é a trilha de auditoria (internal/auditoria/api); nil = Desligada.
 	Auditoria auditoriaapi.Trilha
 	// Limites conta os leads adicionados por empresa (a base pública tem um teto por minuto somado de todas as
@@ -113,6 +115,12 @@ type Config struct {
 	BuscasPorDia int
 	// EmpresasPorPagina da busca (padrão 20).
 	EmpresasPorPagina int
+	// ChaveDoBrave liga a busca no Instagram (Brave Search API), o MODUL_COMERCIAL_BRAVE_CHAVE. Vazia = desligada (404
+	// COMERCIAL.INSTAGRAM_NAO_CONFIGURADO).
+	ChaveDoBrave string
+	// BuscasNoInstagramPorDia é o teto diário (cada busca é paga), o MODUL_COMERCIAL_INSTAGRAM_COTA_DIARIA. O padrão,
+	// 30, cabe nas 1.000 buscas por mês do crédito grátis.
+	BuscasNoInstagramPorDia int
 	// Empresa cujos leads o operador acompanha em /operacao/comercial (a do dono, onde os leads já estavam), o
 	// MODUL_COMERCIAL_EMPRESA_ID. Zero = não configurada: as rotas do operador dão 404
 	// COMERCIAL.EMPRESA_NAO_CONFIGURADA e as antigas (/comercial) seguem como antes, para qualquer empresa licenciada.
@@ -127,6 +135,7 @@ type Modulo struct {
 	licencas Licencas
 	usuarios Usuarios
 	base     BaseDeEmpresas
+	perfis   BuscaDePerfis
 	trilha   auditoriaapi.Trilha
 	limites  *limite.Limites
 	cfg      Config
@@ -139,6 +148,9 @@ func Novo(d Deps, cfg Config) *Modulo {
 	}
 	if cfg.EmpresasPorPagina <= 0 {
 		cfg.EmpresasPorPagina = 20
+	}
+	if cfg.BuscasNoInstagramPorDia <= 0 {
+		cfg.BuscasNoInstagramPorDia = 30
 	}
 	if d.Licencas == nil {
 		d.Licencas = LiberaTudo{}
@@ -156,7 +168,15 @@ func Novo(d Deps, cfg Config) *Modulo {
 			d.Base = NovaMinhaReceita(cfg.URLDaFonte, cfg.ChamadasPorMinuto, d.Relogio)
 		}
 	}
-	m := &Modulo{licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, trilha: d.Auditoria, limites: d.Limites, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
+	if d.Perfis == nil {
+		switch {
+		case cfg.Fonte == "exemplo":
+			d.Perfis = PerfisDeExemplo{}
+		case cfg.ChaveDoBrave != "":
+			d.Perfis = NovoBrave("", cfg.ChaveDoBrave)
+		}
+	}
+	m := &Modulo{perfis: d.Perfis, licencas: d.Licencas, usuarios: d.Usuarios, base: d.Base, trilha: d.Auditoria, limites: d.Limites, relogio: d.Relogio, cfg: cfg, c: d.Dynamo}
 	if d.Dynamo != nil {
 		m.tabela = d.Dynamo.Tabela(Tabela.Nome)
 	}
@@ -218,6 +238,9 @@ var caminhos = []struct {
 //     da empresa com COMERCIAL_VISUALIZAR / _EDITAR e a licença do módulo, como antes; com a empresa configurada,
 //     só ela (as outras recebem 404 COMUM.NAO_ENCONTRADO, como um módulo desligado).
 func (m *Modulo) Rotas(rt *web.Roteador) {
+	// Paga por busca e nova: só a rota do operador, sem a antiga.
+	rt.Handle("GET "+raizDoOperador+"/instagram",
+		auth.ExigirAcesso(AcessoDoOperadorVisualizar)(m.doOperador(m.buscarNoInstagram)))
 	for _, c := range caminhos {
 		h := c.handler(m)
 		acesso, acessoDoOperador := AcessoEditar, AcessoDoOperadorEditar

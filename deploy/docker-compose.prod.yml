@@ -116,6 +116,9 @@ services:
       MODUL_COMERCIAL_COTA_DIARIA: ${MODUL_COMERCIAL_COTA_DIARIA:-${MODUL_LEADS_COTA_DIARIA:-300}}
       # A empresa (UUID) cujos leads o operador acompanha em operacao./comercial (a do dono, onde os leads já estavam).
       MODUL_COMERCIAL_EMPRESA_ID: ${MODUL_COMERCIAL_EMPRESA_ID:-}
+      # Busca de perfis no Instagram (Brave Search API): sem a chave fica desligada; cada busca é paga, daí o teto por dia.
+      MODUL_COMERCIAL_BRAVE_CHAVE: ${MODUL_COMERCIAL_BRAVE_CHAVE:-}
+      MODUL_COMERCIAL_INSTAGRAM_COTA_DIARIA: ${MODUL_COMERCIAL_INSTAGRAM_COTA_DIARIA:-30}
       # E-mail transacional (SMTP da Hostinger com a caixa contato@; era o Gmail): os mesmos nomes do Spring que a API lê.
       # O remetente aparece como "ModuLIA <SPRING_MAIL_USERNAME>"; MODUL_EMAIL_REMETENTE no .env troca.
       SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}

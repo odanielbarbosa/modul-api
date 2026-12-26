@@ -97,6 +97,10 @@ type Config struct {
 	URLDaFonteDoComercial        string
 	ChamadasPorMinutoDoComercial int
 	CotaDiariaDoComercial        int
+	// Busca de perfis no Instagram: MODUL_COMERCIAL_BRAVE_CHAVE (Brave Search API; vazia = desligada) e
+	// MODUL_COMERCIAL_INSTAGRAM_COTA_DIARIA (cada busca é paga; 30 por dia cabem no crédito grátis do mês).
+	ChaveDoBrave          string
+	CotaDiariaDoInstagram int
 	// EmpresaDoComercial (MODUL_COMERCIAL_EMPRESA_ID): a empresa cujos leads o operador acompanha em
 	// /operacao/comercial (a do dono, onde os leads já estavam). Vazia = área do operador sem dados (404
 	// COMERCIAL.EMPRESA_NAO_CONFIGURADA) e as rotas antigas /comercial como antes.
@@ -187,6 +191,7 @@ func Carregar() (Config, error) {
 		URLDosIndices:         texto("MODUL_CONTRATOS_INDICES_URL", "https://api.bcb.gov.br/dados/serie"),
 		FonteDoComercial:      texto("MODUL_COMERCIAL_FONTE", "minha-receita"),
 		URLDaFonteDoComercial: texto("MODUL_COMERCIAL_FONTE_URL", "https://minhareceita.org"),
+		ChaveDoBrave:          texto("MODUL_COMERCIAL_BRAVE_CHAVE", ""),
 	}
 	c.RegiaoDoS3 = texto("MODUL_S3_REGIAO", c.Regiao)
 	var erros []error
@@ -194,6 +199,8 @@ func Carregar() (Config, error) {
 	c.ChamadasPorMinutoDoComercial, err = inteiro("MODUL_COMERCIAL_CHAMADAS_POR_MINUTO", 30)
 	erros = append(erros, err)
 	c.CotaDiariaDoComercial, err = inteiro("MODUL_COMERCIAL_COTA_DIARIA", 300)
+	erros = append(erros, err)
+	c.CotaDiariaDoInstagram, err = inteiro("MODUL_COMERCIAL_INSTAGRAM_COTA_DIARIA", 30)
 	erros = append(erros, err)
 	c.EmpresaDoComercial, err = idDeEmpresa("MODUL_COMERCIAL_EMPRESA_ID")
 	erros = append(erros, err)
