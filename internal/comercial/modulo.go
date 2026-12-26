@@ -211,7 +211,7 @@ var caminhos = []struct {
 
 // Rotas do módulo.
 //
-//   - /operacao/comercial/...: só o operador da plataforma (conta sem empresa, que entra com MFA), com
+//   - /operacao/comercial/...: só o operador da plataforma (conta sem empresa; vale a sessão restrita, sem MFA), com
 //     GESTAO_DO_NEGOCIO_VISUALIZAR (GET) ou _EDITAR (o resto), como as outras rotas de operador; os dados são os da
 //     empresa do MODUL_COMERCIAL_EMPRESA_ID (tenant.ParaOperador), sem licença.
 //   - /comercial/... (antigas, deprecated; saem na próxima release, quando o front no ar já não as chama): o membro

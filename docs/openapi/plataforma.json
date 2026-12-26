@@ -150,6 +150,35 @@
         "tags" : [ "identidade-acesso-auth-controller" ]
       }
     },
+    "/auth/login/comercial" : {
+      "post" : {
+        "description" : "Login do comercial.modul.ia.br: só o operador, sem MFA. A sessão é restrita às rotas /operacao/comercial e /operacao/campanhas (fora delas, 403 COMUM.SESSAO_RESTRITA).",
+        "operationId" : "loginDoComercial",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/IdentidadeAcessoAutenticarCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/IdentidadeAcessoTokenResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "identidade-acesso-auth-controller" ]
+      }
+    },
     "/auth/logout" : {
       "post" : {
         "operationId" : "logout",

@@ -105,7 +105,7 @@ type Config struct {
 	// Console de Operação (modul.operacao do Java): BACKUP_NOTIFICAR_TOKEN autentica o POST /operacao/backups do
 	// backup.sh (vazio = endpoint desligado, 404); MODUL_CONSOLE_URL é o link dos e-mails de alerta, as telas do
 	// console no modul-operacao (em prod, https://<OPERACAO_DOMAIN>/console, posto pelo compose; obrigatória em prod;
-	// vazia em dev = http://localhost:4300/console, o ng serve do modul-operacao); MODUL_LOGS_NO_CONSOLE (padrão true)
+	// vazia em dev = http://localhost:4302, o ng serve do modul-operacao); MODUL_LOGS_NO_CONSOLE (padrão true)
 	// manda as linhas de log para a aba Logs.
 	TokenDeBackup string
 	URLDoConsole  string

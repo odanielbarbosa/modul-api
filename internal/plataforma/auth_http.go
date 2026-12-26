@@ -111,6 +111,10 @@ var (
 		"Este usuário foi inativado. Fale com o administrador da sua empresa.")
 	errSessaoEmpresaInativa = erros.Novo(erros.NaoAutorizado, "COMUM.EMPRESA_INATIVA",
 		"A empresa desta conta está inativa. Fale com o suporte.")
+	errSoOperadorNoComercial = erros.Novo(erros.AcessoNegado, "IDENTIDADE_ACESSO.SO_OPERADOR",
+		"Este endereço é só para o operador da plataforma.")
+	errSenhaProvisoriaNoComercial = erros.Novo(erros.AcessoNegado, "IDENTIDADE_ACESSO.SENHA_PROVISORIA",
+		"Sua senha é provisória. Entre primeiro na Operação para criar a definitiva.")
 	errSemHeaderAntiCSRF = erros.Novo(erros.AcessoNegado, "IDENTIDADE_ACESSO.X_REQUESTED_WITH_AUSENTE",
 		"Requisição recusada: envie o header "+HeaderAntiCSRF+" (ex.: XMLHttpRequest).")
 )
@@ -144,21 +148,56 @@ const (
 // login: e-mail e senha → token de acesso no corpo e a sessão no cookie. Além do limite por IP, limita as senhas
 // ERRADAS por e-mail (ver reservarLogin).
 func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
+	u, err := m.entrarComSenha(r)
+	if err != nil {
+		return err
+	}
+	return m.abrirSessaoDoLogin(r.Context(), w, u)
+}
+
+// loginDoComercial é o login do comercial.modul.ia.br: só o operador, com e-mail e senha, sem o MFA (decisão do dono,
+// 26/12/2026). Em troca, a sessão é restrita (auth.EscopoComercial): não abre a gestão nem o console, nem troca a
+// senha. Os limites de tentativas são os mesmos do /auth/login, no mesmo contador.
+func (m *Modulo) loginDoComercial(w http.ResponseWriter, r *http.Request) error {
+	ctx := r.Context()
+	u, err := m.entrarComSenha(r)
+	if err != nil {
+		return err
+	}
+	if !u.Operador() {
+		return errSoOperadorNoComercial
+	}
+	if u.SenhaProvisoria {
+		return errSenhaProvisoriaNoComercial
+	}
+	if err := m.usuarios.registrarAcesso(ctx, u.ID, m.relogio.Agora()); err != nil {
+		return err
+	}
+	token, sessao, err := m.iniciarSessaoComEscopo(ctx, u, auth.EscopoComercial)
+	if err != nil {
+		return err
+	}
+	m.escreverCookie(w, sessao)
+	return web.JSON(w, http.StatusOK, doToken(token))
+}
+
+// entrarComSenha confere e-mail e senha, com os limites de tentativas.
+func (m *Modulo) entrarComSenha(r *http.Request) (Usuario, error) {
 	ctx := r.Context()
 	ip := web.IPDoCliente(r)
 	if err := m.consumir(ctx, limiteDoLogin, ip); err != nil {
-		return err
+		return Usuario{}, err
 	}
 	var pedido pedidoDeLogin
 	if err := web.LerJSONDeSessao(r, &pedido); err != nil {
-		return err
+		return Usuario{}, err
 	}
 	if strings.TrimSpace(pedido.identificacao()) == "" {
-		return errEmailObrigatorio
+		return Usuario{}, errEmailObrigatorio
 	}
 	tentativa, err := m.reservarLogin(ctx, strings.ToLower(pedido.identificacao()), ip)
 	if err != nil {
-		return err
+		return Usuario{}, err
 	}
 	u, err := m.autenticar(ctx, pedido)
 	if !errors.Is(err, errCredenciaisInvalidas) {
@@ -173,9 +212,9 @@ func (m *Modulo) login(w http.ResponseWriter, r *http.Request) error {
 				web.Anotar(ctx, AnotacaoEmpresaDoLogin, u.EmpresaID)
 			}
 		}
-		return err
+		return Usuario{}, err
 	}
-	return m.abrirSessaoDoLogin(ctx, w, u)
+	return u, nil
 }
 
 // abrirSessaoDoLogin abre a sessão de quem passou pela senha ou pelo Google. O operador ainda passa pelo MFA (o
@@ -355,7 +394,7 @@ func (m *Modulo) renovar(ctx context.Context, cookie string) (auth.TokenEmitido,
 	if err := m.usuarios.registrarAcesso(ctx, u.ID, agora); err != nil {
 		return nada, nil, err
 	}
-	token, err := m.emissor.Emitir(u.DadosDoToken())
+	token, err := m.emissor.Emitir(comEscopo(u.DadosDoToken(), sessao.Escopo))
 	if err != nil || abaConcorrente {
 		return token, nil, err
 	}
@@ -364,7 +403,7 @@ func (m *Modulo) renovar(ctx context.Context, cookie string) (auth.TokenEmitido,
 		// Outra aba rotacionou no mesmo instante: o cookie novo já foi para o navegador.
 		return token, nil, err
 	}
-	proxima := novaSessao(u, sessao.Familia, time.UnixMilli(sessao.IniciadaEm), agora,
+	proxima := novaSessao(u, sessao.Escopo, sessao.Familia, time.UnixMilli(sessao.IniciadaEm), agora,
 		m.cfg.ValidadeDaSessao, m.cfg.DuracaoMaximaDaSessao)
 	if err := m.sessoes.gravar(ctx, proxima); err != nil {
 		return nada, nil, err

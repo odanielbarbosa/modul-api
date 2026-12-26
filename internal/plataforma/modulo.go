@@ -134,6 +134,7 @@ func (m *Modulo) Tabelas() []dynamo.DefinicaoDeTabela { return []dynamo.Definica
 // Rotas do módulo.
 func (m *Modulo) Rotas(rt *web.Roteador) {
 	rt.HandleFunc("POST /auth/login", m.login)
+	rt.HandleFunc("POST /auth/login/comercial", m.loginDoComercial)
 	rt.HandleFunc("POST /auth/mfa", m.confirmarMFA)
 	rt.HandleFunc("POST /auth/mfa/cadastro", m.cadastroDoMFA)
 	rt.HandleFunc("POST /auth/refresh", m.refresh)
@@ -220,11 +221,21 @@ func (m *Modulo) Conferir(ctx context.Context, u auth.Usuario) (auth.Situacao, e
 
 // iniciarSessao abre uma família nova (login, troca de senha) e emite o token de acesso.
 func (m *Modulo) iniciarSessao(ctx context.Context, u Usuario) (auth.TokenEmitido, SessaoEmitida, error) {
+	return m.iniciarSessaoComEscopo(ctx, u, "")
+}
+
+// comEscopo restringe o token ao escopo da sessão (vazio = a inteira).
+func comEscopo(d auth.DadosDoToken, escopo string) auth.DadosDoToken {
+	d.Escopo = escopo
+	return d
+}
+
+func (m *Modulo) iniciarSessaoComEscopo(ctx context.Context, u Usuario, escopo string) (auth.TokenEmitido, SessaoEmitida, error) {
 	agora := m.relogio.Agora()
-	emitida := novaSessao(u, uuid.NewString(), agora, agora, m.cfg.ValidadeDaSessao, m.cfg.DuracaoMaximaDaSessao)
+	emitida := novaSessao(u, escopo, uuid.NewString(), agora, agora, m.cfg.ValidadeDaSessao, m.cfg.DuracaoMaximaDaSessao)
 	if err := m.sessoes.gravar(ctx, emitida); err != nil {
 		return auth.TokenEmitido{}, SessaoEmitida{}, err
 	}
-	token, err := m.emissor.Emitir(u.DadosDoToken())
+	token, err := m.emissor.Emitir(comEscopo(u.DadosDoToken(), escopo))
 	return token, emitida, err
 }
