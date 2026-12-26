@@ -3,7 +3,8 @@
 // a virada sem derrubar ninguém.
 //
 // Claims: sub (id do usuário), tipo (MEMBRO | OPERADOR), empresaId (só do membro), acessos, ver (versão do usuário
-// na emissão), senhaProvisoria (só quando verdadeira), iat e exp. Token sem tipo é de membro.
+// na emissão), senhaProvisoria (só quando verdadeira), escopo (só na sessão restrita, ver escopo.go), iat e exp. Token
+// sem tipo é de membro.
 package auth
 
 import (
@@ -31,6 +32,8 @@ type Usuario struct {
 	Acessos         map[string]bool
 	Versao          *int64
 	SenhaProvisoria bool
+	// Escopo da sessão restrita (EscopoComercial); vazio = a sessão inteira.
+	Escopo string
 }
 
 // Operador diz se é o operador da plataforma (sem empresa).
@@ -47,6 +50,8 @@ type DadosDoToken struct {
 	Acessos         []string
 	Versao          *int64
 	SenhaProvisoria bool
+	// Escopo da sessão restrita (EscopoComercial); vazio = a sessão inteira.
+	Escopo string
 }
 
 // TokenEmitido é a resposta do login.
@@ -113,6 +118,9 @@ func (e *Emissor) Emitir(d DadosDoToken) (TokenEmitido, error) {
 	if d.SenhaProvisoria {
 		claims["senhaProvisoria"] = true
 	}
+	if d.Escopo != "" {
+		claims["escopo"] = d.Escopo
+	}
 	token := jwt.NewWithClaims(e.metodo, claims)
 	delete(token.Header, "typ") // o jjwt não põe "typ"
 	assinado, err := token.SignedString(e.chave)
@@ -163,5 +171,12 @@ func (e *Emissor) Autenticar(token string) (Usuario, bool) {
 		u.Versao = &versao
 	}
 	u.SenhaProvisoria = claims["senhaProvisoria"] == true
+	if escopo, tem := claims["escopo"]; tem {
+		texto, ok := escopo.(string)
+		if !ok || texto == "" {
+			return Usuario{}, false
+		}
+		u.Escopo = texto
+	}
 	return u, true
 }

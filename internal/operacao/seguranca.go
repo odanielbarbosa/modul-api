@@ -299,7 +299,7 @@ const (
 )
 
 // eventoDaRequisicao diz que evento de segurança a requisição gerou (tipo vazio = nenhum):
-//   - POST /auth/login com o login recusado → LOGIN_FALHO (e-mail digitado, mascarado; empresa da conta);
+//   - POST /auth/login (e /auth/login/comercial) com o login recusado → LOGIN_FALHO (e-mail digitado, mascarado; empresa da conta);
 //   - POST /auth/google recusado (fora validação e limite) → LOGIN_FALHO;
 //   - POST /auth/mfa com o código errado → LOGIN_FALHO (a senha estava certa: vale olhar);
 //   - POST /auth/refresh com sessão reutilizada → NAO_AUTENTICADO;
@@ -308,7 +308,8 @@ const (
 func eventoDaRequisicao(med web.Medida) (tipo, email, empresa string) {
 	caminho := med.Caminho
 	switch {
-	case med.Metodo == http.MethodPost && caminho == "/auth/login" && med.Anotacoes[anotacaoLoginFalho] != "":
+	case med.Metodo == http.MethodPost && (caminho == "/auth/login" || caminho == "/auth/login/comercial") &&
+		med.Anotacoes[anotacaoLoginFalho] != "":
 		return "LOGIN_FALHO", mascararEmail(med.Anotacoes[anotacaoLoginFalho]), med.Anotacoes[anotacaoEmpresaDoLogin]
 	case med.Metodo == http.MethodPost && caminho == "/auth/google" && med.Status >= 400 &&
 		med.Status != http.StatusTooManyRequests && med.Codigo != "COMUM.DADOS_INVALIDOS" &&

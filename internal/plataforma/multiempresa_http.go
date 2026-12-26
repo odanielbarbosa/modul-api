@@ -219,12 +219,12 @@ func (m *Modulo) trocarEmpresa(w http.ResponseWriter, r *http.Request) error {
 	if err := m.marcarUltimaEmpresa(ctx, pessoa.ID, id); err != nil {
 		return err
 	}
-	proxima := novaSessao(visao, sessao.Familia, time.UnixMilli(sessao.IniciadaEm), agora,
+	proxima := novaSessao(visao, sessao.Escopo, sessao.Familia, time.UnixMilli(sessao.IniciadaEm), agora,
 		m.cfg.ValidadeDaSessao, m.cfg.DuracaoMaximaDaSessao)
 	if err := m.sessoes.gravar(ctx, proxima); err != nil {
 		return err
 	}
-	token, err := m.emissor.Emitir(visao.DadosDoToken())
+	token, err := m.emissor.Emitir(comEscopo(visao.DadosDoToken(), sessao.Escopo))
 	if err != nil {
 		return err
 	}

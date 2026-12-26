@@ -25,6 +25,7 @@ import (
 )
 
 // MFA do operador da plataforma (TOTP). O operador vê e muda todas as empresas: só a senha (ou o Google) não basta.
+// A exceção é o login do Comercial (POST /auth/login/comercial), que abre uma sessão restrita a ele (auth/escopo.go).
 //
 // Login do operador com a senha certa (ou o Google): NÃO abre sessão. Nasce um desafio de uso único e a resposta é
 // 401 IDENTIDADE_ACESSO.MFA_NECESSARIO com dados.desafio e dados.etapa:

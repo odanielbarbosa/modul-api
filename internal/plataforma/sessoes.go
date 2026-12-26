@@ -30,6 +30,8 @@ type Sessao struct {
 	Familia   string `dynamodbav:"familia"`
 	UsuarioID string `dynamodbav:"usuarioId"`
 	EmpresaID string `dynamodbav:"empresaId,omitempty"`
+	// Escopo da sessão restrita (auth.EscopoComercial, sem MFA); vazio = a inteira. Passa de uma rotação para a outra.
+	Escopo string `dynamodbav:"escopo,omitempty"`
 	// Geracao do usuário quando a sessão nasceu: se o usuário encerrou todas as sessões depois, esta não renova.
 	Geracao    int64 `dynamodbav:"geracao"`
 	CriadaEm   int64 `dynamodbav:"criadaEm"`
@@ -67,14 +69,14 @@ type SessaoEmitida struct {
 func (e SessaoEmitida) VenceEm() time.Time { return time.UnixMilli(e.Sessao.VenceEm).UTC() }
 
 // novaSessao emite a sessão de uma família (nova no login; a mesma na rotação).
-func novaSessao(u Usuario, familia string, iniciadaEm, agora time.Time, validade, duracaoMaxima time.Duration) SessaoEmitida {
+func novaSessao(u Usuario, escopo, familia string, iniciadaEm, agora time.Time, validade, duracaoMaxima time.Duration) SessaoEmitida {
 	token := gerarTokenOpaco()
 	vence := agora.Add(validade)
 	if teto := iniciadaEm.Add(duracaoMaxima); teto.Before(vence) {
 		vence = teto
 	}
 	return SessaoEmitida{Token: token, Sessao: Sessao{
-		ID: uuid.NewString(), Familia: familia, UsuarioID: u.ID, EmpresaID: u.EmpresaID, Geracao: u.GeracaoDeSessoes,
+		ID: uuid.NewString(), Familia: familia, UsuarioID: u.ID, EmpresaID: u.EmpresaID, Escopo: escopo, Geracao: u.GeracaoDeSessoes,
 		CriadaEm: agora.UnixMilli(), IniciadaEm: iniciadaEm.UnixMilli(), VenceEm: vence.UnixMilli(),
 	}}
 }

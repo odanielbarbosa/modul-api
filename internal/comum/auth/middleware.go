@@ -47,6 +47,7 @@ const (
 	motivoEmpresaInativa
 	motivoUsuarioInativo
 	motivoSenhaProvisoria
+	motivoSessaoRestrita
 )
 
 type estado struct {
@@ -94,6 +95,8 @@ func Autenticar(emissor *Emissor, conferencia Conferencia, senhaProvisoria RotaC
 				// como token inválido
 			case u.SenhaProvisoria && (senhaProvisoria == nil || !senhaProvisoria(r)):
 				e.motivo = motivoSenhaProvisoria
+			case u.Escopo != "" && !rotaDoEscopo(u.Escopo, r):
+				e.motivo = motivoSessaoRestrita
 			default:
 				e.usuario = &u
 			}
@@ -111,7 +114,8 @@ func Autenticar(emissor *Emissor, conferencia Conferencia, senhaProvisoria RotaC
 }
 
 // Exigir recusa a requisição sem usuário autenticado: 401 com o código do motivo (empresa inativa, usuário
-// inativo, sem token) ou 403 COMUM.TROCA_DE_SENHA_OBRIGATORIA para a senha provisória.
+// inativo, sem token) ou 403 COMUM.TROCA_DE_SENHA_OBRIGATORIA para a senha provisória e COMUM.SESSAO_RESTRITA para a
+// sessão com escopo fora das rotas dele.
 func Exigir(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := UsuarioDoContexto(r.Context()); ok {
@@ -129,6 +133,10 @@ func Exigir(next http.Handler) http.Handler {
 			p = erros.PorStatus(http.StatusForbidden, "Troca de senha obrigatória",
 				"Troque a senha provisória antes de continuar.", caminho)
 			p.Codigo = "COMUM.TROCA_DE_SENHA_OBRIGATORIA"
+		case motivoSessaoRestrita:
+			p = erros.PorStatus(http.StatusForbidden, "Sessão restrita",
+				"Este login só vale para o Comercial. Entre na Operação ou no Console com a verificação em duas etapas.", caminho)
+			p.Codigo = "COMUM.SESSAO_RESTRITA"
 		case motivoUsuarioInativo:
 			p = erros.PorStatus(http.StatusUnauthorized, "Usuário inativo",
 				"Este usuário foi inativado. Fale com o administrador da sua empresa.", caminho)
